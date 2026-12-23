@@ -1382,6 +1382,13 @@ public interface IClinicaRepositorio
     Task<IReadOnlyList<int>> AtendimentosComPacoteAsync(
         IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default);
 
+    /// <summary>
+    /// As sessões realizadas do período com guia, ou debitadas de pacote, que não estão em apuração VIVA nenhuma (D250).
+    /// Só os números: o banco separa as poucas que faltam, em vez de o Repasse do mês ler todos os meses fechados. A
+    /// estornada não entra.
+    /// </summary>
+    Task<IReadOnlyList<int>> SessoesForaDoRepasseAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
     // ---- Repasse por profissional ----
 
     Task<IReadOnlyList<RegraRepasse>> RegrasRepasseAsync(

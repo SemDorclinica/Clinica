@@ -3187,6 +3187,20 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<int>> SessoesForaDoRepasseAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await ConsultaSessoesForaDoRepasse(inicio, fim).ToListAsync(ct);
+
+    // As COLUNAS `CanceladoEm` e `EstornadoEm`, não as derivadas. O item é procurado pelo atendimento, que tem índice.
+    internal IQueryable<int> ConsultaSessoesForaDoRepasse(DateOnly inicio, DateOnly fim)
+        => _db.Atendimentos.AsNoTracking()
+            .Where(a => a.Data >= inicio && a.Data <= fim && a.RealizadoEm != null && a.EstornadoEm == null)
+            .Where(a => _db.Codigos.Any(c => c.AtendimentoId == a.Id && c.Status != StatusCodigo.NaoAplicavel
+                                             && !_db.ItensRepasseApurado.Any(i => i.AtendimentoId == a.Id && i.CodigoFaturamentoId == c.Id && i.CanceladoEm == null))
+                        || (_db.ConsumosPacote.Any(p => p.AtendimentoId == a.Id && p.CanceladoEm == null)
+                            && !_db.ItensRepasseApurado.Any(i => i.AtendimentoId == a.Id && i.CanceladoEm == null)))
+            .OrderBy(a => a.Id)
+            .Select(a => a.Id);
+
     // ---- Repasse por profissional ----
 
     public async Task<IReadOnlyList<RegraRepasse>> RegrasRepasseAsync(

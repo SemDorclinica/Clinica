@@ -264,6 +264,15 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void Sessoes_fora_do_repasse_traduzem_e_trazem_so_o_numero()
+    {
+        // D250 (23/12/2026): o que nenhuma apuração viva pagou, separado no banco.
+        using var db = Postgres();
+        new ClinicaRepositorio(db).ConsultaSessoesForaDoRepasse(new(2026, 12, 1), new(2026, 12, 31)).ToQueryString()
+            .Should().Contain("ItensRepasse").And.Contain("ConsumosPacote").And.Contain("EstornadoEm").And.NotContain("\"Observacoes\"");
+    }
+
+    [Fact]
     public void Contas_vencidas_contadas_e_saidas_pagas_traduzem()
     {
         // Dez/2026 (Gerente v2): o contador de Contas a pagar/receber (antes Entradas/Saídas) conta no banco; Fornecedores lê só as saídas pagas.

@@ -638,6 +638,10 @@ public sealed class RepasseService
     /// é o recebido que ainda não foi pago), e o pagamento que chegou depois da apuração do mês da sessão
     /// entra no primeiro mês aberto a partir do mês do pagamento, com a nota "Paga depois da apuração de …".
     /// A conta de quem já pagou o quê mora em <see cref="CoberturaDoRepasse"/>.
+    ///
+    /// D250 (23/12/2026): a sessão de pacote e a guia de um mês já apurado que não estão em apuração viva nenhuma
+    /// (concluídas ou lançadas depois do fechamento) entram do mesmo jeito, uma vez só, no primeiro mês aberto a partir
+    /// do mês da sessão, com a regra e o preço do dia dela. A linha do mês fechado diz para onde foram e não soma.
     /// </summary>
     public async Task<IReadOnlyList<Modelos.LinhaDoRepasseDoMes>> DoMesAsync(DateOnly mes, CancellationToken ct = default)
     {
@@ -662,7 +666,7 @@ public sealed class RepasseService
                         && c.Status != StatusCodigo.NaoAplicavel)
             .ToList())
             .ToLookup(c => c.AtendimentoId);
-        var tabela = ids.Count == 0 ? [] : (await _repo.PrecosConvenioAsync(true, ct)).Where(p => p.Ativo).ToList();
+        var tabela = ids.Count == 0 ? null : await TabelaAtivaAsync(ct);
         // A sessão sem recebimento que debitou pacote não está aguardando pagamento (D94).
         var semRecebimento = ids.Where(id => pagamentos[id].Sum(l => l.Valor) <= 0m).ToList();
         var dePacote = (semRecebimento.Count == 0 ? [] : await _repo.AtendimentosComPacoteAsync(semRecebimento, ct)).ToHashSet();
@@ -696,27 +700,13 @@ public sealed class RepasseService
 
             if (doAtendimento.Count > 0)
             {
-                // Convênio: um item por código, ao preço da tabela; fixo uma vez por sessão e regra.
-                var fixosPagos = new HashSet<int>();
-                foreach (var c in doAtendimento)
-                {
-                    var chave = ItemRepasseApurado.ChaveDoCodigo(c.Id);
-                    // Passo 2: o código que outra apuração viva já pagou não entra de novo.
-                    if (cobertura.PagaEmOutra(chave, apuracao) is not null) continue;
-                    var pac = c.Atendimento!.Paciente;
-                    var convenio = pac?.ConvenioCodigo ?? pac?.Convenio.ToString() ?? string.Empty;
-                    var data = c.Atendimento.Data;
-                    var preco = PrecoConvenioService.Escolher(tabela, convenio, c.Tipo, data, c.Especialidade)?.Valor ?? 0m;
-                    var especialidade = RegraDoRepasse.EspecialidadeDoCodigo(c);
-                    var regra = RegraDoRepasse.EscolherRegra(regras, profissionalId, data, [convenio], c.Tipo, modalidade, especialidade);
-                    var valor = regra is null ? 0m
-                        : Modelos.ContaDoRepasseDoMes.Valor(regra, preco, regra.Base == BaseRepasse.ValorPorAtendimento && !fixosPagos.Add(regra.Id));
-                    itens.Add(new Modelos.ItemDoRepasseDoMes(atendimentoId, data, pac?.Nome ?? paciente?.Nome ?? "—",
-                        CatalogoConvenios.NomeOuCodigo(convenio),
-                        TipoComEspecialidade(Modelos.AtendimentoDoBalcaoNaTela.RotularTipo(c.Tipo), regra),
-                        preco, valor, regra?.Descricao, convenio, c.Tipo, regra?.Base,
-                        Partes: regra is null ? null : [new Modelos.ParteDoItemDoRepasse(chave, c.Id, null, preco, valor)]));
-                }
+                foreach (var (chave, itemDoCodigo) in ItensDosCodigos(doAtendimento, paciente, profissionalId, modalidade, regras, tabela!, cobertura))
+                    // Passo 2: o que uma apuração viva já pagou (este código, ou a sessão pelo recebimento ou pacote) não
+                    // entra de novo; a sessão continua na lista, dizendo em qual repasse foi (D250: antes ela sumia).
+                    itens.Add(cobertura.JaPaga(atendimentoId, chave, apuracao) is { } outra
+                            ? EmOutroRepasse(itemDoCodigo, Modelos.ContaDoRepasseDoMes.PagaNoRepasseDe(outra.Inicio), OutroMes(outra, apuracao))
+                        : FicouFora(cobertura, apuracao, chave, itemDoCodigo) ? ParaOPrimeiroMesAberto(cobertura, profissionalId, dia, itemDoCodigo)
+                        : itemDoCodigo);
                 continue;
             }
 
@@ -744,21 +734,26 @@ public sealed class RepasseService
                 : pagaEmOutra is not null ? Modelos.ContaDoRepasseDoMes.PagaNoRepasseDe(pagaEmOutra.Inicio)
                 : entraEm is { } m ? Modelos.ContaDoRepasseDoMes.EntraNoRepasseDe(m)
                 : null;
+            var chaveDaSessao = ItemRepasseApurado.ChaveDaSessao(atendimentoId);
+            var pacotePago = cobertura.JaPaga(atendimentoId, chaveDaSessao, apuracao);
             if (ItemParticular(atendimentoId, dia, paciente?.Nome ?? "—",
                     TipoComEspecialidade(CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista), regraP), regraP,
                     aqui, SessaoParticular.Eh(paciente, ag.Particular), dePacote.Contains(atendimentoId),
                     cobertura.FixoJaPago(profissionalId, atendimentoId, dia, pagamentos[atendimentoId], apuracao), motivo,
-                    cobertura.PagaEmOutra(ItemRepasseApurado.ChaveDaSessao(atendimentoId), apuracao)) is { } item)
-                itens.Add(item);
+                    pacotePago) is { } item)
+                itens.Add(item.PartesGravadas.Any(p => p.Chave == chaveDaSessao) && FicouFora(cobertura, apuracao, chaveDaSessao, item)
+                    ? ParaOPrimeiroMesAberto(cobertura, profissionalId, dia, item)
+                    : item.Motivo is null || item.AguardandoPagamento ? item
+                    : item with { NoRepasseDe = pagaEmOutra?.Inicio ?? entraEm ?? OutroMes(pacotePago, apuracao) });
         }
 
         // Passo 3: os pagamentos de sessões de meses JÁ APURADOS que chegaram depois da apuração e entram neste mês.
         if (cobertura.InicioMaisAntigoAntesDe(inicio) is { } desde)
         {
-            var anteriores = UmHorarioPorAtendimento(await _repo.AgendamentosComAtendimentoAsync(desde, inicio.AddDays(-1), ct))
-                .Where(a => !Modelos.CasalNaAgenda.EhParceiro(a)
-                            && cobertura.DaSessao(a.ProfissionalId!.Value, DateOnly.FromDateTime(a.DataHora)) is not null)
+            var deMesFechado = UmHorarioPorAtendimento(await _repo.AgendamentosComAtendimentoAsync(desde, inicio.AddDays(-1), ct))
+                .Where(a => cobertura.DaSessao(a.ProfissionalId!.Value, DateOnly.FromDateTime(a.DataHora)) is not null)
                 .ToList();
+            var anteriores = deMesFechado.Where(a => !Modelos.CasalNaAgenda.EhParceiro(a)).ToList();
             var pagosAntes = anteriores.Count == 0 ? EntradasVazias
                 : (await _repo.LancamentosDosAtendimentosAsync(anteriores.Select(a => a.AtendimentoId!.Value).ToList(), ct))
                     .Where(EntrouNoCaixa).ToLookup(l => l.AtendimentoId!.Value);
@@ -807,6 +802,63 @@ public sealed class RepasseService
                     Nota: Modelos.ContaDoRepasseDoMes.PagaDepoisDaApuracao(dia), DeOutroMes: true,
                     ConvenioSemGuia: !SessaoParticular.Eh(ag.Paciente, ag.Particular)));
             }
+
+            // D250: a guia e a sessão de pacote que o fechamento do mês delas não alcançou. Mês aberto: as que nenhuma
+            // apuração viva pagou, no primeiro mês aberto a partir do mês da sessão. Mês apurado: as que a apuração dele pagou.
+            var ficaramFora = (await _repo.SessoesForaDoRepasseAsync(desde, inicio.AddDays(-1), ct)).ToHashSet();
+            var candidatas = deMesFechado.Where(a =>
+            {
+                var (profissionalId, atendimentoId, dia) = (a.ProfissionalId!.Value, a.AtendimentoId!.Value, DateOnly.FromDateTime(a.DataHora));
+                if (marco is { } m && dia < m) return false;
+                return cobertura.DoMes(profissionalId, inicio, fim) is { } daqui
+                    ? daqui.Itens.Any(i => i.CanceladoEm is null && i.AtendimentoId == atendimentoId)
+                    : ficaramFora.Contains(atendimentoId) && cobertura.DaSessao(profissionalId, dia)!.Itens.Count > 0
+                      && cobertura.MesDeEntrada(profissionalId, dia, dia) == inicio;
+            }).ToList();
+            if (candidatas.Count > 0)
+            {
+                var idsFora = candidatas.Select(a => a.AtendimentoId!.Value).ToHashSet();
+                var guias = (await _repo.CodigosNoPeriodoParaLeituraAsync(MesInteiro(DateOnly.FromDateTime(candidatas.Min(a => a.DataHora))).Inicio, inicio.AddDays(-1), ct))
+                    .Where(c => idsFora.Contains(c.AtendimentoId) && c.Atendimento?.EstornadoEm is null && c.Status != StatusCodigo.NaoAplicavel)
+                    .ToLookup(c => c.AtendimentoId);
+                if (guias.Count > 0) tabela ??= await TabelaAtivaAsync(ct);
+                // A sessão de pacote não tem guia nem recebimento: o dinheiro mora no pacote.
+                var semDinheiro = candidatas.Where(a => !guias.Contains(a.AtendimentoId!.Value) && !Modelos.CasalNaAgenda.EhParceiro(a)
+                        && SessaoParticular.Eh(a.Paciente, a.Particular) && pagosAntes[a.AtendimentoId!.Value].Sum(l => l.Valor) <= 0m)
+                    .Select(a => a.AtendimentoId!.Value).ToList();
+                var pacotesAntes = (semDinheiro.Count == 0 ? [] : await _repo.AtendimentosComPacoteAsync(semDinheiro, ct)).ToHashSet();
+                foreach (var ag in candidatas)
+                {
+                    var profissionalId = ag.ProfissionalId!.Value;
+                    var atendimentoId = ag.AtendimentoId!.Value;
+                    var dia = DateOnly.FromDateTime(ag.DataHora);
+                    var modalidade = ag.ModalidadeCodigo ?? ag.ModalidadePrevista.ToString();
+                    var apuracao = cobertura.DoMes(profissionalId, inicio, fim);
+                    var daSessao = cobertura.DaSessao(profissionalId, dia)!;
+                    bool Entra(string chave, Modelos.ItemDoRepasseDoMes item)
+                        => apuracao is not null ? CoberturaDoRepasse.TemItem(apuracao, chave) : FicouFora(cobertura, daSessao, chave, item);
+
+                    // A sessão que já entrou neste mês pelo recebimento atrasado (D94, acima) não entra de novo pela guia.
+                    var jaEntrou = itensPorProfissional.GetValueOrDefault(profissionalId)?.Any(i => i.AtendimentoId == atendimentoId) == true;
+                    if (!jaEntrou)
+                        foreach (var (chave, item) in ItensDosCodigos(guias[atendimentoId], ag.Paciente, profissionalId, modalidade, regras, tabela ?? [], cobertura))
+                            if (Entra(chave, item))
+                                ItensDe(ag).Add(item with { DeOutroMes = true, Nota = Modelos.ContaDoRepasseDoMes.FicouForaDoFechamentoDe(dia) });
+
+                    if (!pacotesAntes.Contains(atendimentoId)) continue;
+                    var regra = RegraDaSessaoParticular(regras, ag, profissionalId, dia, modalidade);
+                    var chaveDaSessao = ItemRepasseApurado.ChaveDaSessao(atendimentoId);
+                    if (ItemParticular(atendimentoId, dia, ag.Paciente?.Nome ?? "—",
+                            TipoComEspecialidade(CatalogoModalidades.Nome(ag.ModalidadeCodigo, ag.ModalidadePrevista), regra), regra, [],
+                            particular: true, dePacote: true, cobertura.FixoJaPago(profissionalId, atendimentoId, dia, pagosAntes[atendimentoId], apuracao),
+                            motivoSemPagamento: null, pacotePagoEmOutra: null) is { Motivo: null } doPacote && Entra(chaveDaSessao, doPacote))
+                        ItensDe(ag).Add(doPacote with
+                        {
+                            DeOutroMes = true,
+                            Nota = $"{doPacote.Nota} · {Modelos.ContaDoRepasseDoMes.FicouForaDoFechamentoDe(dia)}"
+                        });
+                }
+            }
         }
 
         // A conta a pagar de cada apuração do mês (homologação 21/12/2026): a cancelada fora do Repasse (antes de Contas
@@ -837,6 +889,66 @@ public sealed class RepasseService
             .ToList();
     }
 
+    private async Task<List<PrecoConvenio>> TabelaAtivaAsync(CancellationToken ct)
+        => (await _repo.PrecosConvenioAsync(true, ct)).Where(p => p.Ativo).ToList();
+
+    /// <summary>
+    /// Os itens de convênio de uma sessão: um por código, ao preço da tabela do dia dela, com a regra do dia. O valor
+    /// fixo entra uma vez por sessão e regra; o que uma apuração viva já pagou conta (D250: a segunda guia da mesma
+    /// regra, lançada depois do fechamento, não paga o fixo de novo).
+    /// </summary>
+    private static List<(string Chave, Modelos.ItemDoRepasseDoMes Item)> ItensDosCodigos(IEnumerable<CodigoFaturamento> codigos,
+        Paciente? paciente, int profissionalId, string modalidade, IReadOnlyList<RegraRepasse> regras,
+        IReadOnlyList<PrecoConvenio> tabela, CoberturaDoRepasse cobertura)
+    {
+        var lidos = codigos.OrderBy(c => c.Ordem).ThenBy(c => c.Id).Select(c =>
+        {
+            var pac = c.Atendimento!.Paciente;
+            var convenio = pac?.ConvenioCodigo ?? pac?.Convenio.ToString() ?? string.Empty;
+            var data = c.Atendimento.Data;
+            var chave = ItemRepasseApurado.ChaveDoCodigo(c.Id);
+            return (Codigo: c, Chave: chave, Nome: pac?.Nome ?? paciente?.Nome ?? "—", Convenio: convenio, Data: data,
+                Preco: PrecoConvenioService.Escolher(tabela, convenio, c.Tipo, data, c.Especialidade)?.Valor ?? 0m,
+                Regra: RegraDoRepasse.EscolherRegra(regras, profissionalId, data, [convenio], c.Tipo, modalidade, RegraDoRepasse.EspecialidadeDoCodigo(c)),
+                Pago: cobertura.PagouComValor(c.AtendimentoId, chave));
+        }).ToList();
+        var fixosPagos = lidos.Where(x => x.Pago && x.Regra?.Base == BaseRepasse.ValorPorAtendimento).Select(x => x.Regra!.Id).ToHashSet();
+        return lidos.Select(x =>
+        {
+            var valor = x.Regra is null ? 0m
+                : Modelos.ContaDoRepasseDoMes.Valor(x.Regra, x.Preco, x.Regra.Base == BaseRepasse.ValorPorAtendimento && !x.Pago && !fixosPagos.Add(x.Regra.Id));
+            return (x.Chave, new Modelos.ItemDoRepasseDoMes(x.Codigo.AtendimentoId, x.Data, x.Nome,
+                CatalogoConvenios.NomeOuCodigo(x.Convenio),
+                TipoComEspecialidade(Modelos.AtendimentoDoBalcaoNaTela.RotularTipo(x.Codigo.Tipo), x.Regra),
+                x.Preco, valor, x.Regra?.Descricao, x.Convenio, x.Codigo.Tipo, x.Regra?.Base,
+                Partes: x.Regra is null ? null : [new Modelos.ParteDoItemDoRepasse(x.Chave, x.Codigo.Id, null, x.Preco, valor)]));
+        }).ToList();
+    }
+
+    /// <summary>
+    /// A pergunta da D250, a mesma no mês fechado (para dizer para onde foi) e no mês em que entra (para pagar): o
+    /// fechamento do mês da sessão tem itens e não tem este, nenhuma apuração viva pagou a chave nem a sessão de outra
+    /// forma, e há o que pagar. O percentual sem preço na tabela também passa: quem recusa o R$ 0,00 é o Apurar (D98).
+    /// </summary>
+    private static bool FicouFora(CoberturaDoRepasse cobertura, RepasseApurado? fechamento, string chave, Modelos.ItemDoRepasseDoMes item)
+        => fechamento is not null && item.Regra is not null
+           && (item.Valor > 0m || item is { SemPreco: true, BaseDaRegra: BaseRepasse.PercentualDaReceita })
+           && CoberturaDoRepasse.ForaDa(fechamento, chave) && cobertura.JaPaga(item.AtendimentoId, chave, null) is null;
+
+    private static Modelos.ItemDoRepasseDoMes ParaOPrimeiroMesAberto(CoberturaDoRepasse cobertura, int profissionalId, DateOnly dia, Modelos.ItemDoRepasseDoMes item)
+    {
+        var mes = cobertura.MesDeEntrada(profissionalId, dia, dia);
+        return EmOutroRepasse(item, Modelos.ContaDoRepasseDoMes.FicouForaEntraNoRepasseDe(mes), mes);
+    }
+
+    /// <summary>O item que fica na lista do mês da sessão com R$ 0,00, dizendo em que repasse está, e nada para gravar.</summary>
+    private static Modelos.ItemDoRepasseDoMes EmOutroRepasse(Modelos.ItemDoRepasseDoMes item, string motivo, DateOnly? mes)
+        => item with { Valor = 0m, Partes = null, Nota = null, Motivo = motivo, NoRepasseDe = mes, ValorNoOutroRepasse = item.Valor };
+
+    /// <summary>O mês da apuração que pagou, quando não é a da própria linha: aí nada foi para outro repasse.</summary>
+    private static DateOnly? OutroMes(RepasseApurado? pagou, RepasseApurado? daLinha)
+        => pagou is null || pagou.Id == daLinha?.Id ? null : pagou.Inicio;
+
     private static LancamentoFinanceiro? ContaDe(RepasseApurado? apuracao, IReadOnlyDictionary<int, LancamentoFinanceiro> contas)
         => apuracao?.LancamentoFinanceiroId is { } id ? contas.GetValueOrDefault(id) : null;
 
@@ -860,7 +972,7 @@ public sealed class RepasseService
     /// </summary>
     private static Modelos.ItemDoRepasseDoMes ForaSeAntesDoMarco(Modelos.ItemDoRepasseDoMes item, DateOnly? marco)
         => marco is { } m && item.Data < m
-            ? item with { Valor = 0m, Motivo = Modelos.ContaDoRepasseDoMes.MotivoAntesDoMarco(m), Nota = null, Partes = null, AntesDoMarco = true }
+            ? item with { Valor = 0m, Motivo = Modelos.ContaDoRepasseDoMes.MotivoAntesDoMarco(m), Nota = null, Partes = null, AntesDoMarco = true, NoRepasseDe = null, ValorNoOutroRepasse = 0m }
             : item;
 
     /// <summary>O "profissional" da linha de pendência das sessões sem profissional no horário (D38).</summary>
