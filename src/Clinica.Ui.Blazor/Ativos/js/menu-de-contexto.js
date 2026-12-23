@@ -2,8 +2,8 @@
 //
 // 1) A posição: o menu nasce no ponto do clique e, se passar da borda da janela, é puxado para dentro (para a
 //    esquerda e para cima) — perto da borda direita ou de baixo ele abriria cortado. Medir o menu só dá depois
-//    de desenhado, então é aqui, não no C#. Aberto pelo teclado não há ponto do clique (o navegador diz 0,0): o
-//    menu nasce embaixo do botão que o abriu (D268).
+//    de desenhado, então é aqui, não no C#. Aberto pelo teclado não há ponto do clique (o Chrome, o Edge e o
+//    Firefox dizem 0,0; o Safari diz o centro do botão): o menu nasce embaixo do botão que o abriu (D268).
 // 2) O foco: o primeiro item habilitado recebe o foco, e as setas, Home e End andam entre os habilitados (o Enter
 //    é o clique nativo do botão). A decisão é na hora da tecla, como no conversa-do-whatsapp.js.
 //    Esc, Tab e a escolha devolvem o foco a quem abriu (D268, homologação do PR 112), como o ⋯ dos cartões (D168): sem
@@ -17,8 +17,8 @@ export function posicionar(menu, x, y) {
     if (!menu) return;
     const antes = document.activeElement;
     if (!menu.contains(antes)) quemAbriu = antes && antes !== document.body ? antes : null;
-    if (x === 0 && y === 0 && quemAbriu) {
-        const botao = quemAbriu.getBoundingClientRect();
+    const botao = quemAbriu?.getBoundingClientRect();
+    if (botao && peloTeclado(botao, x, y)) {
         x = botao.left;
         y = botao.bottom + RESPIRO;
     }
@@ -34,6 +34,12 @@ export function posicionar(menu, x, y) {
         menu.addEventListener('keydown', andar);
         menu.addEventListener('click', e => { if (e.target.closest('[role=menuitem]:not([aria-disabled=true])')) devolver(); });
     }
+}
+
+// Quem acerta o centro exato com o mouse também recebe o menu embaixo do botão: não atrapalha ninguém.
+function peloTeclado(botao, x, y) {
+    if (x === 0 && y === 0) return true;
+    return Math.abs(x - (botao.left + botao.right) / 2) < 1 && Math.abs(y - (botao.top + botao.bottom) / 2) < 1;
 }
 
 function devolver() {
