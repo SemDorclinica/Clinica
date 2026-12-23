@@ -348,6 +348,8 @@ svg.icone{width:16px;height:16px;flex:none}
 /* D147: o mesmo anel de 2 px em --foco dos botões, fora do campo (acessibilidade.md). O halo em --acento-tint
    tinha 1,29:1 com o branco e quase não se via: quem usa só Tab perdia o foco ao passar do botão ao campo. */
 .campo:focus{outline:2px solid var(--foco);outline-offset:2px;border-color:var(--foco)}
+/* D244: a borda diz qual campo está errado; a frase embaixo diz por quê. */
+.campo[aria-invalid="true"]{border-color:var(--erro)}
 .campo:disabled,.campo[readonly]{background:var(--cinza-100);color:var(--texto-secundario)}
 textarea.campo{resize:vertical;min-height:72px;line-height:1.45}
 select.campo{appearance:none;padding-right:32px;cursor:pointer;
@@ -370,6 +372,12 @@ input.campo.valor{text-align:right;font-variant-numeric:tabular-nums}
 .filtros{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-3);padding:var(--space-4) var(--space-6);
   border-bottom:1px solid var(--borda)}
 .filtros .campo-bloco{min-width:180px}
+/* Filtro com dica ou erro embaixo do campo (D244): a linha alinha por cima, e a frase desce sem empurrar os vizinhos.
+   Os botões ficam em .filtros-acoes, que reserva em cima a altura de um rótulo: caem na linha dos campos. */
+.filtros.com-ajuda{align-items:flex-start}
+.filtros-acoes{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;gap:6px var(--space-3)}
+.filtros-acoes::before{content:"\00a0";grid-column:1 / -1;font-size:13px;font-weight:600}
+.filtros-acoes > .botao{grid-row:2}
 .filtros .resumo-filtro{color:var(--texto-secundario);font-size:var(--text-small-size);padding-bottom:9px}
 .busca{position:relative}
 .busca .icone{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--texto-secundario)}
@@ -671,6 +679,9 @@ td .selo{margin-left:0}
   .filtros .campo,.filtros select,.filtros input:not([type=checkbox]):not([type=radio]){width:100%;max-width:none}
   .filtros .busca{flex:1 1 100%}
   .filtros > .botao{flex:1 1 auto;justify-content:center}
+  .filtros-acoes{display:flex;flex:1 1 100%}
+  .filtros-acoes::before{content:none}
+  .filtros-acoes > .botao{flex:1 1 auto;justify-content:center}
 
   /* Segmentado e seletor de mês ocupam a linha e não cortam opção. */
   .segmentado{display:flex;width:auto;max-width:100%;overflow-x:auto;scrollbar-width:none} /* bloco: ocupa a linha sem somar a margem a 100% */
