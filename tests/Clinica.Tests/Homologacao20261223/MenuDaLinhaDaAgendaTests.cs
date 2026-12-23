@@ -85,6 +85,21 @@ public sealed class MenuDaLinhaDaAgendaTests : IClassFixture<BancoDasTelas>, IDi
             ctx.Services.Remove(d);
         ctx.Services.AddDbContext<ClinicaDbContext>(o => o.UseSqlite(_banco.Conexao));
         ctx.Services.AddTelasBlazor();
+        ctx.Services.AddSingleton<IHostDaTela>(new HostMudo());
         return ctx;
+    }
+
+    private sealed class HostMudo : IHostDaTela
+    {
+        public Task<bool> NavegarAsync(string chave) => Task.FromResult(true);
+        public Task<string?> ExportarCsvAsync(IReadOnlyList<string> c, IReadOnlyList<IReadOnlyList<string>> l, string n) => Task.FromResult<string?>(null);
+        public Task<string?> SalvarEAbrirAsync(byte[] c, string n, string f, string e) => Task.FromResult<string?>(null);
+        public Task<ArquivoEscolhido?> EscolherArquivoAsync(string f, string t) => Task.FromResult<ArquivoEscolhido?>(null);
+        public Task<bool> CopiarAsync(string texto) => Task.FromResult(true);
+        public Task<bool> AbrirEnderecoAsync(string url) => Task.FromResult(false);
+        public Task<bool> AbrirFichaDoPacienteAsync(int pacienteId) => Task.FromResult(false);
+        public Task<string?> PerguntarOndeSalvarAsync(string n, string f, string e) => Task.FromResult<string?>(null);
+        public Task<string?> PerguntarPastaAsync(string t) => Task.FromResult<string?>(null);
+        public Task<string?> GravarArquivoAsync(string c, byte[] b) => Task.FromResult<string?>(null);
     }
 }
