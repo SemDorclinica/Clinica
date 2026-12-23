@@ -479,6 +479,9 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<CodigoFaturamento>> CodigosBaixadosSemLoteAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
         => await _db.Codigos
             .Include(c => c.Atendimento!).ThenInclude(a => a.Paciente!)
+            // A guia ANS conferida na baixa é quem diz o modelo (D56), o aviso de "sem conferência" e os dados do XML.
+            // Sem ela carregada, o lote nascia como se ninguém tivesse conferido nada, e só a 2ª via saía certa.
+            .Include(c => c.GuiaAns)
             .Where(c => c.DataBaixa != null && c.LoteTissId == null
                         && c.Atendimento!.Data >= inicio && c.Atendimento!.Data <= fim)
             .OrderBy(c => c.Atendimento!.Data)

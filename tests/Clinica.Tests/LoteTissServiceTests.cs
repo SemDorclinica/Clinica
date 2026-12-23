@@ -87,6 +87,58 @@ public class LoteTissServiceTests : IDisposable
         (await _lotes.CandidatasAsync(inicio, fim)).Should().ContainSingle();
     }
 
+    /// <summary>
+    /// D281: a guia ANS conferida na baixa tem de chegar ao lote de quem abre a tela depois (outro contexto). Sem ela, a
+    /// Petrobras com consulta e SP/SADT saía num lote só, a tela dizia "sem a guia ANS conferida" e o XML ia sem os dados.
+    /// </summary>
+    [Fact]
+    public async Task D281_a_guia_ANS_conferida_na_baixa_chega_ao_lote_de_quem_abre_a_tela_depois()
+    {
+        var consulta = GuiaConferida("9101", modelo: null);
+        GuiaConferida("9102", GuiaAnsNaBaixa.ModeloGuiaSpSadt);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        var inicio = new DateOnly(2026, 7, 1);
+        var fim = new DateOnly(2026, 7, 31);
+
+        var candidatas = await _lotes.CandidatasAsync(inicio, fim);
+
+        ExportacaoLoteTiss.AvisoDeGuiasSemConferencia(candidatas).Should().BeNull("as duas foram conferidas na baixa");
+        ExportacaoLoteTiss.Agrupar(candidatas).Select(g => g.Modelo)
+            .Should().BeEquivalentTo(new ModeloDaGuiaTiss?[] { ModeloDaGuiaTiss.Consulta, ModeloDaGuiaTiss.SpSadt });
+
+        _db.ChangeTracker.Clear();
+        var lote = await _lotes.CriarAsync(inicio, fim, "422631", convenioCodigo: "Petrobras", somenteCodigos: [consulta.Id]);
+        var xml = new TissExportService().GerarLoteXml(lote!.Codigos.ToList(), new DadosPrestador(), "1");
+        xml.Should().Contain("guiaConsulta").And.Contain("Dra. Fictícia").And.Contain("139.00");
+    }
+
+    /// <summary>Uma guia da Petrobras baixada com a guia ANS conferida: "sp-sadt" ou nulo (guia de consulta).</summary>
+    private CodigoFaturamento GuiaConferida(string numero, string? modelo)
+    {
+        var dia = new DateOnly(2026, 7, 10);
+        var codigo = new CodigoFaturamento
+        {
+            Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Primeiro, Status = StatusCodigo.Baixado, DataPrevistaFaturamento = dia,
+            DataBaixa = dia.AddDays(1), NumeroGuiaReal = numero,
+            GuiaAns = new GuiaTissConsulta
+            {
+                ModeloGuia = modelo, RegistroAns = "422631", NumeroCarteira = "000000000001", NomeBeneficiario = "Fictício",
+                CodigoPrestadorNaOperadora = "12345678000190", Cnes = GuiaAnsNaBaixa.CnesDeQuemNaoTem, NomeProfissional = "Dra. Fictícia",
+                ConselhoProfissional = "06", NumeroConselho = "521234", UfConselho = "33", Cbos = "225105",
+                IndicacaoAcidente = GuiaAnsNaBaixa.AcidentePadrao, RegimeAtendimento = GuiaAnsNaBaixa.RegimePadrao, DataAtendimento = dia,
+                CodigoTabela = GuiaAnsNaBaixa.TabelaPadrao, TipoConsulta = "1", CodigoProcedimento = "10101012", ValorProcedimento = 139m,
+                DescricaoProcedimento = "Procedimento fictício", TipoAtendimento = "03", CaraterAtendimento = "1"
+            }
+        };
+        _db.Add(new Atendimento
+        {
+            Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples, Codigos = { codigo },
+            Paciente = new Paciente { Nome = "P " + numero, Convenio = Convenio.Petrobras, ConvenioCodigo = "Petrobras", Carteirinha = "000000000001" }
+        });
+        return codigo;
+    }
+
     [Fact]
     public async Task CriarLote_PorOperadora_SeparaAsGuias_ENaoPrendeAsDasOutras()
     {
