@@ -73,6 +73,7 @@
                         <p class="suave">Fora da soma: convênio sem prazo de pagamento <b class="numero">@Formato.Dinheiro(p.ConvenioSemPrazo)</b>, @DinheiroNaTela.OndeFicaOSemPrazo(p)
                             @if (p.ConvenioSemPrazoDoMes > 0m)
                             {
+                                @(" ")@* o Razor tira o espaço antes do if: sem isto sai "emQuanto entra em dezembro" *@
                                 <button type="button" class="link" @onclick='() => IrParaAsync("painel-direcao")'>@PrevisaoPorOrigemNaTela.TituloDaCaixa(RegraDaPrevisao.PrimeiroDia(p.Hoje), p.Hoje)</button>
                             }
                         </p>

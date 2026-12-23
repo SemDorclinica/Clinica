@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using Bunit;
+using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Infrastructure;
@@ -126,6 +128,26 @@ public sealed class ContasDaGestaoBlazorTests : IDisposable
             Lado(tela, "Lado das contas", daConta).GetAttribute("aria-pressed").Should().Be("true");
             tela.Find("tbody").TextContent.Should().Contain("TESTE D249");
         }, Prazo);
+    }
+
+    /// <summary>D258: sem o espaço escrito, o Razor colava a frase no link ("por suposição emQuanto entra em dezembro").</summary>
+    [Fact]
+    public async Task D258_a_frase_do_convenio_sem_prazo_nao_cola_no_link_da_mesa()
+    {
+        using (var db = Db())
+        {
+            db.Convenios.Add(new ConvenioCadastro { Codigo = "Unimed", Nome = "Unimed TESTE", Familia = Convenio.UnimedPadrao, Ativo = true });
+            db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = "Unimed", Tipo = TipoCodigo.Acupuntura, Valor = 100m });
+            var paciente = new Paciente { Nome = "Paciente TESTE", Convenio = Convenio.UnimedPadrao, ConvenioCodigo = "Unimed" };
+            db.Add(paciente);
+            db.SaveChanges();
+            var repo = new ClinicaRepositorio(db);
+            await new AtendimentoService(repo).LancarAsync(paciente.Id, Hoje, ModalidadeAtendimento.AcupunturaSimples);
+            await repo.SalvarAsync();
+        }
+        var tela = _ctx.RenderComponent<CaixaDosProximosDias>();
+        tela.WaitForAssertion(() => Regex.Replace(tela.Find("[aria-label='Semana a semana'] .cartao-titulo").TextContent, @"\s+", " ")
+            .Should().Contain("por suposição em Quanto entra em"), Prazo);
     }
 
     private static IElement Lado(IRenderedComponent<Contas> tela, string grupo, string lado)
