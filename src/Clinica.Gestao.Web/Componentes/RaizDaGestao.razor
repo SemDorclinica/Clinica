@@ -12,6 +12,7 @@
 @inject OpcoesDaGestaoWeb Opcoes
 @inject IJSRuntime JS
 @inject PedidoDaFichaDoBalcao PedidoDaFicha
+@inject PedidoDeAcao PedidoDeAcao
 @inject Notificacoes Notificacoes
 @*
   A raiz da gestão no navegador (nov/2026). Confere a sessão do portal pelo id, faz a fotografia
@@ -62,7 +63,8 @@ else
         var catalogo = await EscolherCatalogoAsync(valida.Usuario.Login, valida.Usuario.Perfil);
         var moldura = new MolduraDaGestao(catalogo, Conexao.Sessao, () => _ = SairAsync(), abrirPosto, TelaInicial)
         {
-            NavegacaoV2 = ReferenceEquals(catalogo, CatalogoV2.Catalogo)
+            NavegacaoV2 = ReferenceEquals(catalogo, CatalogoV2.Catalogo),
+            PedirAcao = PedidoDeAcao.Definir
         };
         // R1-A5: a ficha do balcão do endereço só ganha o paciente se ESTE acesso a abriu (a moldura
         // decidiu); o pedido entra antes de a moldura aparecer, então a ficha nasce com a pessoa.
@@ -115,9 +117,9 @@ else
         }
         catch (Exception ex)
         {
-            // A chave nunca tranca a clínica fora: sem leitura, fica o menu de sempre.
+            // A chave nunca tranca a clínica fora: sem leitura, fica o padrão (a v2 para o Gerente, desde 21/12/2026).
             Clinica.Application.Diagnostico.Registrar("Gestão web — chave do Gerente v2", ex);
-            return Catalogo;
+            return Clinica.Application.Servicos.ChaveDoGerenteV2.ValeNaGestaoWeb(null, login, perfil) ? CatalogoV2.Catalogo : Catalogo;
         }
     }
 

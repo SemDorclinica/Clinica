@@ -3,8 +3,8 @@
 
 A gestão no navegador mostra as MESMAS telas do app Gerente Geral. Dois catálogos saem daqui:
   · `catalogo-gestao.json` — o de SEMPRE, em quatro áreas (Gestão, Financeiro, Recepção, Clínico);
-  · `catalogo-gestao-v2.json` — o do Gerente v2 (#15), em três áreas (Gestão — a Mesa da direção, a
-    gestão e as finanças, num grupo só, em dez setores —, Recepção e Clínico). Só abre para quem a chave
+  · `catalogo-gestao-v2.json` — o do Gerente v2 (#15), em três áreas (Gestão — a Visão geral, a
+    gestão e as finanças, num grupo só, em oito setores e quatro colunas —, Recepção e Clínico). Só abre para quem a chave
     `GerenteV2Navegacao` da clínica alcança (a mesma do app); sem ela, vale o de sempre. O menu do app mora nos módulos WPF
 (`Clinica.Modulo.*`, net8.0-windows), que o servidor Linux não carrega. Em vez de uma segunda
 lista escrita à mão — a que a próxima tela nova esquece —, este script LÊ os módulos:
@@ -44,6 +44,7 @@ MODULOS_V2 = [(m, 'Gestão' if a in ('Financeiro', 'Gestão') else a) for m, a i
 AREAS_V2 = ['Gestão', 'Recepção', 'Clínico']
 SAIDA_V2 = SRC / 'Clinica.Gestao.Web' / 'catalogo-gestao-v2.json'
 NAVEGACAO_V2 = SRC / 'Clinica.Desktop.Shell' / 'Modulos' / 'NavegacaoGerenteV2.cs'
+TELAS_RETIRADAS = SRC / 'Clinica.Desktop.Shell' / 'Modulos' / 'TelasRetiradas.cs'
 
 
 def mapa_v2(consts):
@@ -75,14 +76,35 @@ def mapa_v2(consts):
     fora = t[t.index('ForaDaV2 ='):]
     fora = fora[:fora.index('};')]
     fora_da_v2 = {resolver(x, consts) for x in re.findall(r'("[^"]+"|ChavesSuite\.\w+)', fora)}
+    # As telas que saíram da Gestão: o endereço antigo abre o destino (nem linha, nem aba, nem busca).
+    sub = t[t.index('Substituidas ='):]
+    sub = sub[:sub.index('};')]
+    substituidas = dict(re.findall(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', sub))
     rot = t[t.index('Rotulos ='):]
     rot = rot[:rot.index('};')]
     rotulos = {c: texto(r) for c, r in re.findall(r'\{\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}', rot)}
-    # As telas de um setor que não cabem nas seis abas (D23): a busca as acha com o setor no caminho.
+    # As telas de um setor que não são aba dele (D23): a busca as acha com o setor no caminho.
     ata = t[t.index('Atalhos ='):]
     ata = ata[:ata.index('];')]
     atalhos = re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)', ata)
-    return setores, escondidos - na_recepcao, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos
+    # As quatro colunas do menu Gestão e as ações do Ctrl K (21/12/2026).
+    col = t[t.index('Colunas ='):]
+    col = col[:col.index('];')]
+    colunas = {s: (texto(c), texto(d)) for c, s, d in re.findall(
+        r'\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)', col)}
+    for st in setores:
+        if st['chave'] not in colunas:
+            raise ValueError(f'Setor sem coluna em NavegacaoGerenteV2.Colunas: {st["chave"]}')
+        st['coluna'], st['descricao'] = colunas[st['chave']]
+    if len(colunas) != len(setores):
+        raise ValueError('NavegacaoGerenteV2.Colunas cita um setor que não está no Mapa')
+    aco = t[t.index('Acoes ='):]
+    aco = aco[:aco.index('];')]
+    acoes = [{'id': i, 'rotulo': texto(r), 'tela': c, 'requerAlgum': sorted(re.findall(r'Permissao\.(\w+)', p)),
+              'palavras': [x.strip() for x in texto(w).split(',')]}
+             for i, r, c, p, w in re.findall(
+                 r'new\("([^"]+)",\s*"((?:[^"\\]|\\.)*)",\s*"([^"]+)",\s*([^"]+?),\s*"((?:[^"\\]|\\.)*)"\)', aco)]
+    return (setores, acoes), escondidos - na_recepcao, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos, substituidas
 
 
 def texto(s):
@@ -203,6 +225,12 @@ def faturamento(arquivo, consts):
     return itens, {c: t for c, _, t, _ in destinos}
 
 
+def telas_retiradas():
+    """As telas que saíram do sistema inteiro (`TelasRetiradas.cs`): valem nos dois catálogos."""
+    t = re.sub(r'//[^\n]*', '', TELAS_RETIRADAS.read_text(encoding='utf-8'))
+    return dict(re.findall(r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}', t))
+
+
 def gerar(modulos=MODULOS, areas=AREAS, v2=False):
     consts = constantes((SRC / 'Clinica.Desktop.Shell/Modulos/ChavesSuite.cs').read_text(encoding='utf-8'), 'ChavesSuite.')
     itens, componentes, area_de = {}, {}, {}
@@ -242,8 +270,8 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
                 area_de[a['chave']] = area_de[i['chave']]
     if v2:
         # O Gerente v2: os setores do mapa viram itens (as abas vêm da mesma fonte que o app) e os compostos antigos saem.
-        setores, escondidos, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos = mapa_v2(consts)
-        for chave in fora_da_v2:
+        (setores, acoes), escondidos, (chave_rel, abas_rel), rotulos, fora_da_v2, atalhos, substituidas = mapa_v2(consts)
+        for chave in fora_da_v2 | set(substituidas):
             itens.pop(chave, None)
             for i in itens.values():
                 i['abas'] = [a for a in i['abas'] if a['chave'] != chave]
@@ -258,6 +286,12 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
             itens[chave_rel]['abas'] = itens[chave_rel]['abas'] + [a for a in abas_rel if a['chave'] in itens and a['chave'] not in ja]
         # O atalho é de uma tela que existe, sem linha na barra e que não é aba de setor: senão seria a segunda porta.
         das_abas = {a['chave'] for st in setores for a in st['abas']}
+        for velha, nova in substituidas.items():
+            if nova not in itens or nova in substituidas or nova in fora_da_v2:
+                raise ValueError(f'Destino inválido em NavegacaoGerenteV2.Substituidas: ({velha}, {nova})')
+        for a in acoes:
+            if a['tela'] not in itens:
+                raise ValueError(f'Ação sem tela em NavegacaoGerenteV2.Acoes: {a["id"]} ({a["tela"]})')
         for setor, chave in atalhos:
             if setor not in {st['chave'] for st in setores} or chave not in itens or not itens[chave]['oculto'] or chave in das_abas:
                 raise ValueError(f'Atalho inválido em NavegacaoGerenteV2.Atalhos: ({setor}, {chave})')
@@ -266,7 +300,7 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
             sem_exigencia = any(not (b['requer'] or b['requerAlgum']) for b in base)
             bits = sorted({x for b in base for x in b['requer'] + b['requerAlgum']})
             itens[st['chave']] = {
-                'chave': st['chave'], 'rotulo': st['rotulo'], 'descricao': None, 'oculto': False,
+                'chave': st['chave'], 'rotulo': st['rotulo'], 'descricao': st['descricao'], 'coluna': st['coluna'], 'oculto': False,
                 'requer': [], 'requerAlgum': [] if sem_exigencia else bits, 'perfilExclusivo': None,
                 'abas': st['abas'], 'componente': None, '_inicial': st['chave'] == setores[0]['chave'],
             }
@@ -283,7 +317,7 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
         # (ShellViewModel ordena pelo Inicial): antes, "Pagamentos" aparecia acima de "Início" (R1-D8).
         lista = [i['chave'] for i in sorted(visiveis, key=lambda i: not i.get('_inicial'))
                  if area_de[i['chave']] == area and i['chave'] not in abas_de_visiveis]
-        # No v2 a Mesa da direção abre o grupo único (a Direção deixa de ser um grupo à parte).
+        # No v2 a Visão geral abre o grupo único (a Direção deixa de ser um grupo à parte).
         if v2 and area == 'Gestão':
             ordem = [st['chave'] for st in setores]
             lista = ordem + [c for c in lista if c not in ordem]
@@ -299,10 +333,19 @@ def gerar(modulos=MODULOS, areas=AREAS, v2=False):
         barra.append(grupo)
     for i in itens.values():
         i.pop('_inicial', None)
-    return [{
+    app = {
         'app': 'gestao', 'nome': 'Gestão', 'perfil': 'Gerente', 'barra': barra,
         'itens': sorted(itens.values(), key=lambda i: i['chave']),
-    }]
+    }
+    retiradas = telas_retiradas()
+    for velha, nova in retiradas.items():
+        if velha in itens or nova not in itens:
+            raise ValueError(f'Tela retirada inválida em TelasRetiradas.Destinos: ({velha}, {nova})')
+    app['substituidas'] = dict(sorted({**(substituidas if v2 else {}), **retiradas}.items()))
+    app['retiradas'] = sorted(retiradas)
+    if v2:
+        app['acoes'] = acoes
+    return [app]
 
 
 def main():

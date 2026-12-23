@@ -59,7 +59,7 @@ public sealed class ModuloGerente : IModuloApp
     /// <summary>
     /// A verificação da comissão de recuperação (out/2026, pedido da clínica): o VALOR e a
     /// VALIDAÇÃO moram aqui, na gestão; a recepção e o faturamento só assumem e falam com o
-    /// paciente na fila do Acompanhamento, sem ver dinheiro.
+    /// paciente (o "Como foi?" da conversa), sem ver dinheiro.
     /// </summary>
     public const string ChaveComissaoRecuperacao = "comissao-recuperacao";
 
@@ -83,6 +83,11 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveGrupoDinheiro = "direcao-dinheiro";
     public const string ChaveGrupoProducao = "direcao-producao";
     /// <summary>
+    /// Rentabilidade (21/12/2026): quanto cada atendimento rende — a produção pela tabela, a margem por sessão
+    /// e o convênio por inteiro. Saiu do Dinheiro e do Desempenho, que tinham cinco abas cada.
+    /// </summary>
+    public const string ChaveGrupoRentabilidade = "direcao-rentabilidade";
+    /// <summary>
     /// A produção DA GESTÃO (dez/2026): sessões de convênio realizadas e o que valem pela tabela.
     /// Chave própria, e não a do Financeiro (<see cref="ChavesSuite.Producao"/>), que conta guias
     /// baixadas para a conferência do balcão. São duas perguntas, então são duas portas.
@@ -104,11 +109,15 @@ public sealed class ModuloGerente : IModuloApp
     /// </summary>
     public const string ChaveAjuda = ChavesSuite.Ajuda;
 
-    // As quatro telas do Gerente v2 (#15). São itens OCULTOS: só a navegação v2 as mostra, como abas.
-    public const string ChavePendencias = "gestao-pendencias";
+    // As telas do Gerente v2 (#15). São itens OCULTOS: só a navegação v2 as mostra, como abas. A aba
+    // Pendências (guias a pedir ao paciente) saiu em 21/12/2026: "Guias não é baseamento para nada".
     public const string ChaveCircuito = "gestao-circuito";
     public const string ChaveApuracao = "gestao-apuracao";
     public const string ChavePrevisaoConvenio = "gestao-previsao-convenio";
+    /// <summary>Resultados › Previsão de recebimento (nova Gestão, dez/2026): o que entra por mês e por origem, sem saldo.</summary>
+    public const string ChavePrevisaoRecebimento = "previsao-recebimento";
+    /// <summary>Resultados › Indicadores e metas (nova Gestão, dez/2026): metas, tendência, margem e retorno numa tela.</summary>
+    public const string ChaveIndicadoresMetas = "indicadores-metas";
 
     // As telas da etapa B do Gerente v2 (#108). Também ocultas: são abas dos setores.
     /// <summary>Folgas e férias da equipe: o fechamento de agenda de cada profissional, lido por pessoa e por ano.</summary>
@@ -118,23 +127,41 @@ public sealed class ModuloGerente : IModuloApp
     public const string ChaveDemonstrativos = "demonstrativos-convenio";
     /// <summary>Repasse do mês pelo ATENDIMENTO (18/12/2026): sessões × regra, apurar e cancelar.</summary>
     public const string ChaveRepasseDoMes = ChavesSuite.RepasseDoMes;
+    /// <summary>Gestão nova (21/12/2026): faltas, confirmações e sessões sem evolução numa página.</summary>
+    public const string ChavePendenciasDaAgenda = "agenda-pendencias";
+    /// <summary>Gestão nova (21/12/2026): login e cadastro de atendimento da mesma pessoa na mesma ficha.</summary>
+    public const string ChavePessoas = "pessoas-acessos";
+    /// <summary>Gestão nova (21/12/2026): alterações, documentos emitidos e guarda do prontuário num filtro só.</summary>
+    public const string ChaveRegistros = "registros";
+
+    // As telas da nova Gestão (21/12/2026), área Convênios e repasse. Ocultas: são abas dos setores da v2.
+    /// <summary>Quanto cada profissional recebe por atendimento: a grade em reais ou percentual.</summary>
+    public const string ChaveValoresDoRepasse = ChavesSuite.ValoresDoRepasse;
+    /// <summary>O que cada convênio deve e já pagou, por mês de atendimento, com a diferença e a glosa.</summary>
+    public const string ChaveConveniosAReceber = "convenios-a-receber";
+    /// <summary>A tabela do particular e dos convênios numa grade só, com o prazo no cabeçalho.</summary>
+    public const string ChavePrecosEPrazos = "precos-e-prazos";
+    /// <summary>Os profissionais, as salas e as folgas e férias numa tela só.</summary>
+    public const string ChaveProfissionais = "profissionais";
 
     public string Nome => "Direção";
 
     public IReadOnlyList<ItemMenuModulo> Itens { get; } =
     [
-        // ===== DIREÇÃO (reorganizada em out/2026) =====
-        // Sete entradas, uma pergunta cada, na ordem do uso da direção:
+        // ===== DIREÇÃO (reorganizada em out/2026; menos abas em 21/12/2026) =====
+        // Uma pergunta por entrada, na ordem do uso da direção, e no máximo três abas em cada
+        // (Lucas, 21/12/2026: "tem muita sub-aba dentro de aba"):
         //   Mesa ............ como estamos e o que decidir hoje;
-        //   Dinheiro ........ quanto entra, sai e sobra — e quanto custa receber (todas as abas
-        //                     são do bit VerFinanceiro: o resultado, a projeção, a margem, a
-        //                     rentabilidade por convênio e o custo de taxas e impostos);
-        //   Desempenho ...... quanto a clínica produz e se bate o que combinou (indicadores,
-        //                     tendências, produção e metas — as metas medem sessões e ocupação
-        //                     além de faturamento, por isso saíram do Dinheiro) e como a equipe
-        //                     atende no WhatsApp (a auditoria do atendimento, 26/10);
+        //   Dinheiro ........ quanto entra, sai e sobra, e quanto custa receber (todas as abas
+        //                     são do bit VerFinanceiro: o resultado, a projeção e o custo de taxas e impostos);
+        //   Desempenho ...... quanto a clínica faz e se bate o que combinou (indicadores,
+        //                     tendências e metas — as metas medem sessões e ocupação além de produção);
+        //   Rentabilidade ... quanto cada atendimento rende (a produção pela tabela, a margem por
+        //                     sessão e o convênio por inteiro);
+        //   Auditoria do atendimento: como a equipe atende no WhatsApp (26/10), tela própria;
         //   Pacientes ....... de onde vêm, como trazê-los de volta e quanto isso custa;
-        //   Tabela de preços  o que a clínica cobra (convênio e particular);
+        //   Tabela de preços  o que a clínica cobra (convênio e particular). As regras de repasse
+        //                     moram no Repasse do mês (uma tela só, 21/12/2026);
         //   Conformidade .... o que a auditoria pergunta: quem mexeu, o que saiu, o que está guardado;
         //   Administração ... o que se mexe raramente: configurações, acessos e a importação.
         // Nenhuma tela some e nenhuma CHAVE muda: cada tela é aba do item que responde a pergunta
@@ -142,7 +169,7 @@ public sealed class ModuloGerente : IModuloApp
         // e cada aba confere o bit dela (o "bit mais frouxo" de cada grupo é a própria união).
         new ItemMenuModulo
         {
-            Chave = ChavePainel, Rotulo = "Mesa da direção", Glifo = "\uF246", Icone = "painel",
+            Chave = ChavePainel, Rotulo = "Visão geral", Glifo = "\uF246", Icone = "painel",
             Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerIndicadores, Inicial = true
         },
         new ItemMenuModulo
@@ -153,8 +180,6 @@ public sealed class ModuloGerente : IModuloApp
             [
                 new AbaMenu("Resultado do mês", ChavesSuite.Resultado),
                 new AbaMenu("Próximos 90 dias", ChaveProjecaoCaixa),
-                new AbaMenu("Margem por sessão", ChaveMargem),
-                new AbaMenu("Por convênio", ChaveRentabilidade),
                 new AbaMenu("Custo de receber", ChaveCusto)
             ]
         },
@@ -166,20 +191,27 @@ public sealed class ModuloGerente : IModuloApp
             [
                 new AbaMenu("Indicadores", ChaveIndicadores),
                 new AbaMenu("Tendências", ChavesSuite.Tendencias),
-                new AbaMenu("Produção pela tabela", ChaveProducaoAtendimento),
-                new AbaMenu("Metas", ChaveMetas),
-                new AbaMenu("Atendimento", ChaveAuditoriaAtendimento)
+                new AbaMenu("Metas", ChaveMetas)
             ]
         },
-        // A produção pela tabela (dez/2026) é aba do Desempenho. O item existe para a aba achar a tela;
+        new ItemMenuModulo
+        {
+            Chave = ChaveGrupoRentabilidade, Rotulo = "Rentabilidade", Glifo = "\uE9F3", Icone = "pizza",
+            Grupo = GrupoSidebar.Direcao,
+            Abas =
+            [
+                new AbaMenu("Produção pela tabela", ChaveProducaoAtendimento),
+                new AbaMenu("Margem por sessão", ChaveMargem),
+                new AbaMenu("Por convênio", ChaveRentabilidade)
+            ]
+        },
+        // A produção pela tabela (dez/2026) é aba da Rentabilidade. O item existe para a aba achar a tela;
         // quem a mostra no menu é o pai. Valor em reais: VerFinanceiro, como a Produção do Financeiro.
         new ItemMenuModulo
         {
             Chave = ChaveProducaoAtendimento, Rotulo = "Produ\u00e7\u00e3o pela tabela", Glifo = "\uE9D2", Icone = "barras",
             Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFinanceiro, Oculto = true
         },
-        // O Acompanhamento NÃO entra aqui: ele é aba do "Relacionamento" da Recepção, e dois
-        // compostos com a mesma tela seriam dois caminhos para o mesmo lugar.
         new ItemMenuModulo
         {
             Chave = ChaveGrupoPacientes, Rotulo = "Pacientes e campanhas", Glifo = "\uE716", Icone = "equipe",
@@ -199,8 +231,7 @@ public sealed class ModuloGerente : IModuloApp
             [
                 new AbaMenu("Convênios", ChavePrecos),
                 new AbaMenu("Prazos", ChavePrazos),
-                new AbaMenu("Particular", ChavesSuite.PrecosParticular),
-                new AbaMenu("Regras de repasse", ChavesSuite.RepasseMedico)
+                new AbaMenu("Particular", ChavesSuite.PrecosParticular)
             ]
         },
         // As perguntas de quem fiscaliza: quem MEXEU (auditoria), o que SAIU (documentos) e o
@@ -242,7 +273,8 @@ public sealed class ModuloGerente : IModuloApp
         new ItemMenuModulo
         {
             Chave = ChaveConfiguracoes, Rotulo = "Configurações da clínica", Glifo = "\uE713", Icone = "engr",
-            Grupo = GrupoSidebar.Direcao, Requer = Permissao.GerenciarUsuarios
+            // VerFinanceiro: as maquininhas (22/12/2026) moram aqui com o bit de antes; quem só tem esse vê só elas.
+            Grupo = GrupoSidebar.Direcao, RequerAlgum = Permissao.GerenciarUsuarios | Permissao.ConfigurarFaturamento | Permissao.VerFinanceiro
         },
         new ItemMenuModulo
         {
@@ -276,12 +308,12 @@ public sealed class ModuloGerente : IModuloApp
             Chave = ChavesSuite.PrecosParticular, Rotulo = "Pre\u00E7os do particular", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
-        // Regras de repasse (nov/2026; até o D99 se chamava "Repasse médico"): a mesma regra do item acima — tela do shell, declarada
-        // OCULTA, que o composto "Tabela de preços" reivindica. O Financeiro publica a MESMA
-        // chave (destino do botão "Regras de repasse" do Repasse do mês); no Gerente Geral a dedupe mantém uma.
+        // Regras de repasse (nov/2026; até o D99 se chamava "Repasse médico"): OCULTA, sem aba em composto nenhum
+        // desde 21/12/2026 — as regras moram no Repasse do mês (uma tela, uma porta), e a chave antiga abre a
+        // MESMA tela, com o nome dela (D217). O Financeiro publica a mesma chave; no Gerente Geral a dedupe mantém uma.
         new ItemMenuModulo
         {
-            Chave = ChavesSuite.RepasseMedico, Rotulo = "Regras de repasse", Glifo = "\uE8EF", Icone = "etiqueta",
+            Chave = ChavesSuite.RepasseMedico, Rotulo = "Repasse", Glifo = "\uE8EF", Icone = "etiqueta",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
         new ItemMenuModulo
@@ -308,10 +340,11 @@ public sealed class ModuloGerente : IModuloApp
         // tela lê conversas de pacientes e julga a equipe — a mesma natureza da trilha de auditoria —, e os 31 bits
         // do inteiro já estão em uso (um bit próprio pediria trocar o tipo gravado). O CRM tem a segunda tranca:
         // só a gestão (administrador ou supervisor) lê /api/quality.
+        // Linha própria na Direção desde 21/12/2026 (era a quinta aba do Desempenho).
         new ItemMenuModulo
         {
             Chave = ChaveAuditoriaAtendimento, Rotulo = "Auditoria do atendimento", Glifo = "\uE8BD", Icone = "balao",
-            Grupo = GrupoSidebar.Inteligencia, Requer = Permissao.VerAuditoria
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerAuditoria
         },
         new ItemMenuModulo
         {
@@ -369,11 +402,6 @@ public sealed class ModuloGerente : IModuloApp
         // ===== Gerente v2 (#15): telas novas, ocultas; a navegação v2 as reivindica como abas =====
         new ItemMenuModulo
         {
-            Chave = ChavePendencias, Rotulo = "Pendências", Glifo = "\uE8C7", Icone = "recibo",
-            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFaturamento, Oculto = true
-        },
-        new ItemMenuModulo
-        {
             Chave = ChaveCircuito, Rotulo = "Conferência do circuito", Glifo = "\uE8C7", Icone = "recibo",
             Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFaturamento, Oculto = true
         },
@@ -386,6 +414,16 @@ public sealed class ModuloGerente : IModuloApp
         {
             Chave = ChavePrevisaoConvenio, Rotulo = "Previsão por convênio e faixa", Glifo = "\uE787", Icone = "cal",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChavePrevisaoRecebimento, Rotulo = "Previsão de recebimento", Glifo = "\uE787", Icone = "cal",
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveIndicadoresMetas, Rotulo = "Indicadores e metas", Glifo = "\uE9D2", Icone = "grafico",
+            Grupo = GrupoSidebar.Direcao, Requer = Permissao.VerIndicadores, Oculto = true
         },
 
         new ItemMenuModulo
@@ -408,8 +446,49 @@ public sealed class ModuloGerente : IModuloApp
 
         new ItemMenuModulo
         {
-            Chave = ChaveRepasseDoMes, Rotulo = "Repasse do mês", Glifo = "\uE716", Icone = "pessoas",
+            Chave = ChaveRepasseDoMes, Rotulo = "Repasse", Glifo = "\uE716", Icone = "pessoas",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+
+        new ItemMenuModulo
+        {
+            Chave = ChavePendenciasDaAgenda, Rotulo = "Faltas e pendências", Glifo = "\uE787", Icone = "cal",
+            Grupo = GrupoSidebar.Financeiro, RequerAlgum = Permissao.VerAgenda | Permissao.VerProntuario, Oculto = true
+        },
+
+        new ItemMenuModulo
+        {
+            Chave = ChavePessoas, Rotulo = "Pessoas e acessos", Glifo = "\uE716", Icone = "pessoas",
+            Grupo = GrupoSidebar.Financeiro, RequerAlgum = Permissao.GerenciarUsuarios | Permissao.GerenciarEquipe, Oculto = true
+        },
+
+        new ItemMenuModulo
+        {
+            Chave = ChaveRegistros, Rotulo = "Registros", Glifo = "\uE8F1", Icone = "doc",
+            Grupo = GrupoSidebar.Financeiro, RequerAlgum = Permissao.VerAuditoria | Permissao.VerDocumentos, Oculto = true,
+            // É tela da direção (os documentos da clínica INTEIRA): a Recepção tem VerDocumentos e não a alcança pelo endereço.
+            PerfilExclusivo = PerfilAcesso.Gerente
+        },
+
+        new ItemMenuModulo
+        {
+            Chave = ChaveValoresDoRepasse, Rotulo = "Valores do repasse", Glifo = "\uE8EF", Icone = "repasse",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveConveniosAReceber, Rotulo = "A receber dos convênios", Glifo = "\uE8C7", Icone = "recibo",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChavePrecosEPrazos, Rotulo = "Preços e prazos", Glifo = "\uE8EF", Icone = "etiqueta",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            Chave = ChaveProfissionais, Rotulo = "Profissionais", Glifo = "\uE716", Icone = "pessoas",
+            Grupo = GrupoSidebar.Financeiro, RequerAlgum = Permissao.GerenciarEquipe | Permissao.EditarAgenda, Oculto = true
         },
 
         // AJUDA E SUPORTE — tela do shell, sem `Requer` de propósito (o padrão é
@@ -442,8 +521,8 @@ public sealed class ModuloGerente : IModuloApp
         ChavePrazos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrazosPorConvenio), servicos),
         // Blazor desde out/2026 (a mesma tela que a Recepção publica pela mesma chave).
         ChavesSuite.PrecosParticular => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrecosDoParticular), servicos),
-        // A mesma tela que o Financeiro publica pela mesma chave (nov/2026).
-        ChavesSuite.RepasseMedico => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse), servicos),
+        // As regras de repasse moram no Repasse do mês (21/12/2026): a chave antiga abre a MESMA tela.
+        ChavesSuite.RepasseMedico => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
         ChaveCusto => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.CustoDeTaxasEImpostos), servicos),
         ChaveRentabilidade => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RentabilidadePorConvenio), servicos),
         ChaveProducaoAtendimento => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ProducaoPorAtendimento), servicos),
@@ -454,6 +533,8 @@ public sealed class ModuloGerente : IModuloApp
         ChaveConfiguracoes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ConfiguracoesDaClinica), servicos),
         ChaveMetas => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.MetasDaClinica), servicos),
         ChaveAuditoriaAtendimento => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.AuditoriaDoAtendimento), servicos),
+        ChavePrevisaoRecebimento => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrevisaoPorMesEOrigem), servicos),
+        ChaveIndicadoresMetas => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.IndicadoresEMetas), servicos),
         ChaveProjecaoCaixa => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ProjecaoEFluxo), servicos),
         ChaveMargem => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.MargemPorSessao), servicos),
         ChaveSaudePacientes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.SaudeDosPacientes), servicos),
@@ -462,13 +543,19 @@ public sealed class ModuloGerente : IModuloApp
         ChaveImportacao => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ImportacaoDePacientes), servicos),
         // Tela do shell, ESTÁTICA: conteúdo literal, sem ViewModel — não há o que resolver.
         ChaveAjuda => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.AjudaESuporte), servicos),
-        ChavePendencias => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PendenciasDaMesa), servicos),
         ChaveCircuito => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.CircuitoDaMesa), servicos),
         ChaveApuracao => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.AtendimentosEApuracao), servicos),
         ChavePrevisaoConvenio => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrevisaoPorConvenioEFaixa), servicos),
         ChaveFornecedores => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Fornecedores), servicos),
         ChaveDemonstrativos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Demonstrativos), servicos),
         ChaveRepasseDoMes => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
+        ChavePendenciasDaAgenda => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FaltasEPendencias), servicos),
+        ChavePessoas => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PessoasEAcessos), servicos),
+        ChaveRegistros => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.Registros), servicos),
+        ChaveValoresDoRepasse => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ValoresDoRepasse), servicos),
+        ChaveConveniosAReceber => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ConveniosAReceber), servicos),
+        ChavePrecosEPrazos => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.PrecosEPrazos), servicos),
+        ChaveProfissionais => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.ProfissionaisDaClinica), servicos),
         ChaveFolgasFerias => Clinica.Desktop.Blazor.HospedagemBlazor.Tela(typeof(Clinica.Ui.Blazor.Telas.FolgasEFerias), servicos),
         _ => null
     };

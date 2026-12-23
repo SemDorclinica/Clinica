@@ -28,7 +28,7 @@
 @inherits TelaBase
 
 <div class="pagina rec-ocupacao @(Carregando && _dados is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Recepção · Agenda" Titulo="Visão geral da agenda"
+    <CabecalhoPagina Sobretitulo="Recepção · Agenda" Titulo="@(Aba == "Ocupação" ? Aba : "Visão geral da agenda")"
                      Subtitulo="Como está a agenda da equipe: atendimentos, quanto do horário de atendimento está ocupado e o tempo livre — por dia, semana ou mês.">
         <span class="rec-oc-menu">
             <button type="button" class="botao" aria-expanded="@(_menuAberto ? "true" : "false")" @onclick="() => _menuAberto = !_menuAberto"
@@ -53,6 +53,18 @@
                 @onclick="AgendarAsync"><Icone Nome="mais" />Marcar atendimento</button>
     </CabecalhoPagina>
 
+    @* 21/12/2026: a mesma pergunta por dois lados. "Por tipo" era uma aba (Ocupação por tipo de atendimento). *@
+    <div class="segmentado rec-oc-lado" role="group" aria-label="Ver a ocupação">
+        <button type="button" aria-pressed="@Bool(!_porTipo)" @onclick="() => _porTipo = false">Por profissional</button>
+        <button type="button" aria-pressed="@Bool(_porTipo)" @onclick="() => _porTipo = true">Por tipo de atendimento</button>
+    </div>
+
+    @if (_porTipo)
+    {
+        <OcupacaoPorEspecialidade Embutida="true" />
+    }
+    else
+    {
     @if (!string.IsNullOrWhiteSpace(_mensagem))
     {
         <Aviso Tom="@(_mensagemEhErro ? "erro" : "info")" Texto="@_mensagem" />
@@ -469,6 +481,7 @@
             @Equipe("O mesmo mês, com o horário de atendimento de cada um.")
         }
     }
+    }
 </div>
 
 @if (_horarioAberto)
@@ -498,6 +511,8 @@
 }
 
 @code {
+    /// <summary>Na Gestão a aba desta tela é "Ocupação", e o título acompanha; na Recepção segue "Visão geral da agenda".</summary>
+    [CascadingParameter(Name = CabecalhoPagina.AbaDaNavegacao)] public string? Aba { get; set; }
     [Inject] private IServiceProvider Servicos { get; set; } = default!;
 
     private DateOnly _dia = DateOnly.FromDateTime(DateTime.Today);
@@ -537,6 +552,8 @@
     private string? _mensagem;
     private bool _mensagemEhErro;
     private bool _menuAberto;
+    /// <summary>O mapa por tipo de atendimento no lugar da visão por profissional.</summary>
+    private bool _porTipo;
     private int _geracao;
     private readonly int _usuario = SessaoUsuario.Atual.UsuarioId;
     private System.Threading.Timer? _relogio;
@@ -656,7 +673,7 @@
                 var lidos = doDia.Concat(daLista).DistinctBy(a => a.Id)
                     .Where(a => filtro is null || a.ProfissionalId == filtro).ToList();
                 var todos = await ActivatorUtilities.CreateInstance<LeituraDeVencidos>(escopo.ServiceProvider)
-                    .NosHorariosAsync(lidos, hojeDosVencidos);
+                    .NosHorariosAsync(lidos);
                 vencidos = AvisosDaVisaoGeral.Recorte(todos, doDia.Select(a => a.Id));
                 // O outro do casal sai da lista INTEIRA (o filtro de profissional não esconde o nome dele).
                 avisos = AvisosDaVisaoGeral.PorHorario(daLista, todos);
@@ -664,7 +681,7 @@
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Clinica.Application.Diagnostico.Registrar("Blazor — Visão geral: vencidos do dia não puderam ser conferidos", ex);
-                vencidos = VencidosDosHorarios.Nenhum with { GuiasVerificadas = false, ConsultasVerificadas = false };
+                vencidos = VencidosDosHorarios.Nenhum with { ConsultasVerificadas = false };
             }
             if (geracao != _geracao || Descartada || SessaoUsuario.Atual.UsuarioId != _usuario) return;
 
@@ -825,7 +842,7 @@
         if (linhas.Count == 0)
         {
             <EstadoVazio Titulo="@($"Nenhum horário de {VisaoGeralDaAgendaNaTela.Rotulo(_procedimento)} aqui")" Icone="filtro"
-                         Descricao="@($"Há {_horarios.Count} horário(s) de outros procedimentos. Escolha Todos para vê-los.")" />
+                         Descricao="@($"Há {Plural.Contar(_horarios.Count, "horário", "horários")} de outros procedimentos. Escolha Todos para {Plural.Palavra(_horarios.Count, "vê-lo", "vê-los")}.")" />
         }
         else
         {

@@ -154,10 +154,6 @@ public class ConformidadeProntuarioTests : IDisposable
         metodos.Should().NotIntersectWith(proibidos,
             "registro clínico se CANCELA com motivo; enquanto o método existir, "
             + "alguma tela futura vai chamá-lo");
-
-        // A Escuta pós-sessão (nov/2026) tem serviço próprio: ele cancela, nunca apaga nem edita.
-        typeof(Clinica.Application.Abstracoes.IEscutaPosSessaoService).GetMethods().Select(m => m.Name)
-            .Should().NotContain(n => n.StartsWith("Remover") || n.StartsWith("Excluir") || n.StartsWith("Apagar") || n.StartsWith("Editar") || n.StartsWith("Alterar"));
     }
 
     [Fact]

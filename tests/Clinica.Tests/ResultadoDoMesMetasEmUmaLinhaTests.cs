@@ -4,20 +4,27 @@ using Xunit;
 namespace Clinica.Tests;
 
 /// <summary>
-/// QA de design (#63): as metas apareciam no Resultado do mês e na tela Metas. Agora moram só
-/// em Metas; o Resultado do mês fica com a aba "Teto de gasto".
+/// O Resultado do mês é UMA conta (nova Gestão, dez/2026): sem abas dentro da tela, sem um segundo resultado por
+/// competência ao lado, com o teto de gasto como coluna. As metas continuam numa porta só (QA de design, #63).
 /// </summary>
 public class ResultadoDoMesMetasEmUmaLinhaTests
 {
     [Fact]
     public void Resultado_do_mes_nao_repete_as_metas()
     {
-        var razor = File.ReadAllText(Path.Combine(Raiz(), "src/Clinica.Ui.Blazor/Telas/ResultadoDoMes.razor"));
-
-        razor.Should().NotContain("IrParaMetasAsync").And.NotContain("Ver metas")
+        Razor().Should().NotContain("IrParaMetasAsync").And.NotContain("Ver metas")
             .And.NotContain("Editar metas").And.NotContain("in _metas").And.NotContain("<th>Meta</th>");
-        razor.Should().Contain("Teto de gasto");
+        Razor().Should().Contain("Teto de gasto");
     }
+
+    [Fact]
+    public void Resultado_do_mes_tem_uma_conta_so_e_nenhuma_aba_dentro()
+    {
+        Razor().Should().NotContain("role=\"tablist\"").And.NotContain("CompetenciaDoMesAsync")
+            .And.Contain("DreGerencialService");
+    }
+
+    private static string Razor() => File.ReadAllText(Path.Combine(Raiz(), "src/Clinica.Ui.Blazor/Telas/ResultadoDoMes.razor"));
 
     private static string Raiz()
     {

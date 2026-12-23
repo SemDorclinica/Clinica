@@ -267,7 +267,7 @@ public class HomologacaoRecepcaoCorrecoesTests : IDisposable
         await contas.LancarContaAsync(TipoLancamento.Entrada, "Sessão fictícia", 100m, vencimento: hoje.AddDays(-20), pacienteId: devedor);
         (await elegibilidade.ConferirAsync(devedor, hoje.AddDays(100))).Alertas
             .Should().ContainSingle(a => a.Motivo == ImpedimentoElegibilidade.PacienteEmDebito)
-            .Which.Descricao.Should().Contain("vencida há 20 dia(s)").And.NotContain("O paciente está aqui");
+            .Which.Descricao.Should().Contain("vencida há 20 dias").And.NotContain("O paciente está aqui");
     }
 
     // ───────────── O comprovante vai para a mão do paciente (R15-A2) ─────────────

@@ -65,9 +65,9 @@ public class RentabilidadeECustoNaTelaTests
     public void Resumo_diz_quantos_tem_pendencia()
     {
         RentabilidadeNaTela.Montar([], Periodo).Resumo.Should().Be("Nenhum atendimento de convênio no período.");
-        RentabilidadeNaTela.Montar([Conv("A", 2, 200m, 200m)], Periodo).Resumo.Should().Be("1 convênio(s) no período.");
+        RentabilidadeNaTela.Montar([Conv("A", 2, 200m, 200m)], Periodo).Resumo.Should().Be("1 convênio no período.");
         RentabilidadeNaTela.Montar([Conv("A", 2, 200m), Conv("B", 1, 90m, 90m)], Periodo).Resumo
-            .Should().Be("2 convênio(s) · 1 com atendimento sem preço ou sem pagamento registrado.");
+            .Should().Be("2 convênios · 1 com atendimento sem preço ou sem pagamento registrado.");
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class RentabilidadeECustoNaTelaTests
         var p = CustoTransacaoNaTela.Montar([], new ResumoCustoTransacao(1000m, 32m, 0m, adquirentes[0]), adquirentes, faixas,
             (new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31)));
 
-        p.Resumo.Should().Be("1 origem(ns) · 1 com taxa efetiva ACIMA do teto de tabela.");
+        p.Resumo.Should().Be("1 origem · 1 com taxa efetiva ACIMA do teto de tabela.");
         p.Adquirentes.Single().ValorRotulo.Should().Be("R$ 32,00 de R$ 1.000,00 (4)");
         p.MaisCara.Should().Be("Adquirente que mais descontou: Rede (R$ 32,00)");
 

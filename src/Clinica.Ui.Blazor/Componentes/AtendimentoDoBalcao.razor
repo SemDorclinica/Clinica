@@ -2,7 +2,7 @@
   LANÇAR E MARCAR ATENDIMENTO (out/2026 — migrada do NovoAtendimentoView/ViewModel WPF).
 
   UM componente para as DUAS abas: "Lançar" (o paciente está no balcão — encaixe com check-in
-  e a guia nasce agora; ou SOBRE o horário que ele já tem no dia) e "Marcar" (o horário entra
+  e o atendimento é registrado agora; ou SOBRE o horário que ele já tem no dia) e "Marcar" (o horário entra
   na agenda de quem atende). No WPF era o MESMO ViewModel com o modo fixado por quem montava a
   aba (FixarModo); aqui é o mesmo componente com o parâmetro Marcar, e as telas LancarAtendimento
   e MarcarAtendimento são cascas — dois componentes divergiriam na primeira correção da prévia,
@@ -11,8 +11,8 @@
   O desenho é o aprovado (mockup 05 + "6 · Marcar"): sem paciente, a tela É a busca
   (BuscaDePacienteNaTela, com a sugestão "com horário hoje"); escolhido, o formulário à
   esquerda (1 QUEM · 2 O QUE FOI FEITO/PEDIDO · 3 QUEM ATENDEU/QUANDO E COM QUEM) e a
-  CONSEQUÊNCIA à direita (resumo, avisos antes de lançar, o pagamento do particular, a guia
-  que vai nascer e o BOTÃO que diz o número de guias).
+  CONSEQUÊNCIA à direita (resumo, avisos antes de lançar, o pagamento do particular e o BOTÃO
+  que diz o que vai acontecer). Guia não aparece aqui (dez/2026, pedido do dono).
 
   A tela não decide regra: grava pelos MESMOS serviços (AgendaService.LancarAvulsoAsync /
   LancarNoHorarioAsync / AgendarAsync, FechamentoSessaoService), e o que ela AFIRMA mora em
@@ -113,7 +113,6 @@
                     <div id="ra-alvo-Modalidade" class="ra-modalidades @Destaque(OndeFalta.Modalidade)" role="radiogroup" aria-label="Modalidade">
                         @foreach (var m in _modalidades)
                         {
-                            var c = _consequencias.GetValueOrDefault(m.Codigo, ConsequenciaDaModalidade.Calculando);
                             var escolhida = m.Codigo == _modalidade?.Codigo;
                             <button type="button" role="radio" aria-checked="@(escolhida ? "true" : "false")"
                                     class="ra-modalidade @AtendimentoDoBalcaoNaTela.ClasseDaFamilia(m.Base) @(escolhida ? "escolhida" : null)"
@@ -125,11 +124,6 @@
                                         <span class="ra-habitual">@MarcacaoDoBalcaoNaTela.ODeSempre(_paciente.Sexo)</span>
                                     }
                                 </span>
-                                @if (MostraGuias)
-                                {
-                                    <span class="ra-mod-guias">@c.QuantasGuias</span>
-                                    <span class="ra-mod-quando @(c.TemSegundoCodigo ? "segundo" : null)">@c.Quando</span>
-                                }
                             </button>
                         }
                     </div>
@@ -138,7 +132,7 @@
                         @if (EhConsulta)
                         {
                             <div id="ra-alvo-Especialidade" class="@Destaque(OndeFalta.Especialidade)">
-                            <Campo Rotulo="Especialidade da consulta" Dica="Fica registrada na guia e nos relatórios." Obrigatorio="true">
+                            <Campo Rotulo="Especialidade da consulta" Dica="Fica registrada no atendimento e nos relatórios." Obrigatorio="true">
                                 @* D72 (homologação 19/12/2026): trocando o profissional, as opções se redesenham e o navegador
                                    ficava com outra escolhida (Acupuntura) enquanto o resumo e a gravação diziam Psicologia — o
                                    value não mudou e o Blazor não o reaplica. Com @key a caixa nasce de novo com as opções novas. *@
@@ -152,7 +146,7 @@
                             </Campo>
                             </div>
                             @* COLETA DE PREVENTIVO (out/2026): conta na agenda paralela do profissional
-                               (teto por dia) e gera a 2ª guia. A recusa é do AgendaService; aqui só se
+                               (teto por dia) e registra a coleta. A recusa é do AgendaService; aqui só se
                                mostra a conta antes, para a secretária oferecer outro dia à paciente.
                                Não aparece no casal, na infertilidade nem para paciente homem (R1-D17). *@
                             @if (OferecePreventivo)
@@ -161,7 +155,7 @@
                                 <label class="ra-preventivo-linha">
                                     <input type="checkbox" checked="@_preventivo" @onchange="TrocarPreventivo" />
                                     <span class="ra-preventivo-texto"><strong>Coleta de preventivo</strong>
-                                        <small>Gera a 2ª guia (preventivo) e conta no limite de coletas do dia de quem atende.</small></span>
+                                        <small>Registra a coleta do preventivo e conta no limite de coletas do dia de quem atende.</small></span>
                                     @if (_preventivo && _vagasPreventivo is { } vp)
                                     {
                                         <Selo Tom="@(vp.Lotado ? "perigo" : vp.Restantes == 1 ? "aviso" : "sucesso")">@PreventivoNaTela.Selo(vp)</Selo>
@@ -305,41 +299,19 @@
                 </fieldset>
 
                 @* ============ o desfecho ============ *@
-                @* O casal sem guia, sem aviso e sem capa: o cartão só repetiria o sucesso que já está ao lado (QA do Design). *@
-                @if (_lancado && !(EmCasal && _codigos.Count == 0 && _avisos.Count == 0 && _resumoBaixas is null && _ultimoAtendimentoId == 0))
+                @* O casal sem aviso e sem capa: o cartão só repetiria o sucesso que já está ao lado (QA do Design). *@
+                @if (_lancado && !(EmCasal && _avisos.Count == 0 && _ultimoAtendimentoId == 0))
                 {
                     <section class="cartao ra-passo ra-resultado" aria-live="polite">
                         <div class="ra-resultado-topo">
                             <div>
                                 <strong>@_tituloResultado</strong>
-                                @if (_resumoBaixas is not null)
-                                {
-                                    <span class="secundario">@_resumoBaixas</span>
-                                }
                             </div>
                             @if (_ultimoAtendimentoId != 0)
                             {
                                 <button type="button" class="botao" @onclick="GerarCapaAsync"><Icone Nome="imprimir" />Capa inicial (PDF)</button>
                             }
                         </div>
-                        @if (_codigos.Count > 0)
-                        {
-                            <table class="lista ra-codigos">
-                                <thead><tr><th>Guia</th><th>Especialidade</th><th>Ordem</th><th>Faturar em</th><th>Como obter</th></tr></thead>
-                                <tbody>
-                                    @foreach (var c in _codigos)
-                                    {
-                                        <tr>
-                                            <td><span class="principal">@c.Tipo</span><span class="secundario @(c.Baixado ? "ra-ok" : c.TemImpedimento ? "ra-espera" : null)">@c.Situacao</span></td>
-                                            <td>@c.Especialidade</td>
-                                            <td>@c.Ordem</td>
-                                            <td class="nao-quebra">@c.FaturarEm</td>
-                                            <td>@c.ComoObter</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        }
                         @foreach (var a in _avisos)
                         {
                             <div class="ra-traco @AtendimentoDoBalcaoNaTela.TomDoAviso(a)">@a</div>
@@ -358,7 +330,6 @@
                         <dt>Atendimento</dt><dd>@resumo.Atendimento</dd>
                         <dt>Quando</dt><dd>@resumo.Quando</dd>
                         <dt>Com</dt><dd>@resumo.Com</dd>
-                        <dt>Guias</dt><dd class="ra-dd-frase">@resumo.Guias</dd>
                     </dl>
 
                     @if (TemAvisos && !_lancado)
@@ -403,10 +374,6 @@
                             {
                                 <div class="ra-traco @(_autorizacaoCritica ? "tom-perigo" : _autorizacaoNaUltima ? "tom-aviso" : "tom-info")">@_saldoAutorizacao</div>
                             }
-                            @if (_avisoPendencias is not null)
-                            {
-                                <div class="ra-traco tom-aviso">@_avisoPendencias</div>
-                            }
                             @foreach (var a in _alertas)
                             {
                                 <div class="ra-traco @(a.Vermelho ? "tom-perigo" : "tom-aviso")">
@@ -436,41 +403,6 @@
                         }
                     }
 
-                    @if (MostrarPrevia)
-                    {
-                        <div class="ra-guia-cab">
-                            <h3 class="ra-lado-titulo">A guia</h3>
-                            <button type="button" class="botao mini fantasma" @onclick="() => _guiaAberta = !_guiaAberta">@(_guiaAberta ? "Ocultar a guia" : "Ver a guia")</button>
-                        </div>
-                        <p class="ra-guia-curta">@(_resumoCurto.Length > 0 ? _resumoCurto : _resumoPrevia)</p>
-                        @if (_guiaAberta)
-                        {
-                            <div class="ra-guia" aria-label="Prévia da guia">
-                                <div class="ra-guia-tarja"><span>PRÉVIA — NADA FOI GRAVADO AINDA</span>@if (SemConvenioNaSessao) { <Selo Tom="perigo">sem convênio</Selo> }</div>
-                                <dl class="ra-guia-campos">
-                                    <div class="@(SemConvenioNaSessao ? "falta" : null)"><dt>Convênio</dt><dd>@SessaoParticular.PagadorComFicha(_paciente, _particular)</dd></div>
-                                    <div><dt>Carteirinha</dt><dd>@_carteirinha</dd></div>
-                                    <div><dt>Beneficiário</dt><dd>@_paciente.Nome</dd></div>
-                                    <div class="@(_avisoCarteirinha is null ? null : "falta")"><dt>Validade</dt><dd>@_validade</dd></div>
-                                    <div class="@(ExecutanteADefinir ? "a-definir" : null)"><dt>Executante</dt><dd>@(_profissional?.Rotulo ?? "a definir")</dd></div>
-                                    <div><dt>Nº da guia</dt><dd class="secundario">ao baixar</dd></div>
-                                </dl>
-                                <p class="ra-guia-resumo">@_resumoPrevia</p>
-                                @foreach (var l in _previa)
-                                {
-                                    <div class="ra-guia-codigo @(l.EhSegundo ? "segundo" : null)">
-                                        <span><b>@l.Tipo</b> <span class="secundario">@l.Ordem · faturar em @l.FaturarEm · @l.ComoObter</span></span>
-                                        @if (l.Especialidade != AtendimentoDoBalcaoNaTela.Travessao) { <span class="secundario">@l.Especialidade</span> }
-                                        <span class="ra-nota">@l.Nota</span>
-                                    </div>
-                                }
-                            </div>
-                        }
-                    }
-                    else if (!string.IsNullOrEmpty(_resumoPrevia) && _previaFalhou)
-                    {
-                        <p class="ra-guia-curta">@_resumoPrevia</p>
-                    }
                 </div>
 
                 <div class="ra-lado-rodape">
@@ -490,7 +422,7 @@
                         @* O botão só APAGA sem acesso ou gravando (nov/2026). Faltando algo, ele DIZ o
                            quê e o clique leva até o campo — apagado e mudo era o "não libera" do vídeo. *@
                         <button type="button" class="botao primario ra-acao @(Falta is null ? null : "ra-acao-falta")" disabled="@(_ocupado || !PodeGravar)" @onclick="LancarAsync"
-                                title="@(PodeGravar ? Falta?.Mensagem : Marcar ? "Marcar exige acesso de edição à agenda (e ao lançamento, com a guia na marcação)." : "Lançar exige o acesso de lançamento de atendimento.")">
+                                title="@(PodeGravar ? Falta?.Mensagem : Marcar ? "Marcar exige acesso de edição à agenda (e ao lançamento, com o registro na marcação ligado)." : "Lançar exige o acesso de lançamento de atendimento.")">
                             @(_ocupado ? "Gravando…" : Falta?.Botao ?? RotuloDoBotao)
                         </button>
                         @if (!PodeGravar)
@@ -662,22 +594,18 @@
     private ResumoDoBalcao? _resumoGravado;
     /// <summary>O dia da marcação anterior que o "Marcar outro" manteve (R19-D1) — a dica some quando a data muda.</summary>
     private DateOnly? _dataDaMarcacaoAnterior;
-    private bool _comoEncaixe, _jaRealizado, _guiaNaMarcacao, _guiaAberta, _ocupado;
+    private bool _comoEncaixe, _jaRealizado, _guiaNaMarcacao, _ocupado;
     private string? _contextoDoPedido;
 
     private List<PilulaDeHorario> _horas = [];
     private string? _avisoHoras;
     private List<AvisoDeChoque> _conflitos = [];
 
-    private Dictionary<string, ConsequenciaDaModalidade> _consequencias = [];
-    private IReadOnlyDictionary<string, PreviaLancamento>? _ultimaPrevia;
-    private List<LinhaPreviaGuia> _previa = [];
-    private string _resumoPrevia = string.Empty, _resumoCurto = string.Empty, _valorPrevisto = string.Empty;
-    private bool _oferecerVenderPacote, _previaFalhou;
-    private int? _totalGuias;
+    private string _valorPrevisto = string.Empty;
+    private bool _oferecerVenderPacote;
 
     private string _carteirinha = AtendimentoDoBalcaoNaTela.Travessao, _validade = AtendimentoDoBalcaoNaTela.Travessao;
-    private string? _avisoCarteirinha, _avisoConsulta, _avisoPendencias, _avisoJaLancado, _saldoAutorizacao;
+    private string? _avisoCarteirinha, _avisoConsulta, _avisoJaLancado, _saldoAutorizacao;
     private bool _consultaVencida, _autorizacaoCritica, _autorizacaoNaUltima;
     private HorarioEmAberto? _horarioDoDia;
     private int _outrosHorarios;
@@ -686,15 +614,14 @@
 
     private bool _lancado;
     private int _ultimoAtendimentoId;
-    private string? _numeroAtendimento, _tituloResultado, _resumoBaixas;
-    private List<CodigoGeradoNaTela> _codigos = [];
+    private string? _numeroAtendimento, _tituloResultado;
     private List<string> _avisos = [];
     private string? _mensagem;
     private string _tomMensagem = "info";
 
     private ResultadoBuscaDeVagas? _vagas;
 
-    private int _gPrevia, _gHoras, _gConflitos, _gElegibilidade, _gJaLancado, _gHorarioDoDia, _gConsulta, _gAutorizacao, _gPendencias;
+    private int _gPrevia, _gHoras, _gConflitos, _gElegibilidade, _gJaLancado, _gHorarioDoDia, _gConsulta, _gAutorizacao;
 
     // ==================== derivados ====================
     private ModalidadeAtendimento Base => _modalidade?.Base ?? ModalidadeAtendimento.AcupunturaComEletro;
@@ -703,9 +630,6 @@
     private bool SemProfissionalEscolhido => Marcar && _profissional is null && _profissionais.Count > 0;
     private bool ExecutanteADefinir => _profissional is null && _profissionais.Count > 0;
     private bool UsarHorarioDoDia => _horarioDoDia is not null && !Marcar && !_criarEncaixeSeparado;
-
-    /// <summary>A contagem de guias só aparece onde a guia NASCE neste clique.</summary>
-    private bool MostraGuias => AtendimentoDoBalcaoNaTela.MostraPrevia(Marcar, _guiaNaMarcacao);
 
     /// <summary>A hora vale como a recepção digita ("14", "14h30", "1430") — o campo a reescreve em HH:mm ao sair dele.</summary>
     private bool HoraOk => AtendimentoDoBalcaoNaTela.NormalizarHora(_hora) is not null;
@@ -767,13 +691,12 @@
     /// <summary>Hora fora do expediente de quem atende, ou fora da grade (R2-D5): aviso, a agenda aceita.</summary>
     private string? AvisoDoExpediente => AtendimentoDoBalcaoNaTela.NormalizarHora(_hora) is { } h && TimeOnly.TryParse(h, out var hora)
         ? MarcacaoDoBalcaoNaTela.AvisoForaDoExpediente(_profissional, _data, hora) : null;
-    private bool MostrarPrevia => _previa.Count > 0 && !_lancado && AtendimentoDoBalcaoNaTela.MostraPrevia(Marcar, _guiaNaMarcacao);
     private static bool PodeCadastrar => Pode(Permissao.EditarPaciente);
 
     /// <summary>
     /// A metade VISÍVEL da permissão do botão. No lançar, <c>LancarAtendimento</c>; no marcar,
-    /// <c>EditarAgenda</c> — e também <c>LancarAtendimento</c> quando a chave "guia no
-    /// agendamento" está ligada (marcar CRIA as guias). A guarda do clique relê a chave.
+    /// <c>EditarAgenda</c>, e também <c>LancarAtendimento</c> quando a chave "registro na
+    /// marcação" está ligada (marcar CRIA o atendimento). A guarda do clique relê a chave.
     /// </summary>
     private bool PodeGravar => Marcar
         ? Pode(Permissao.EditarAgenda) && (!_guiaNaMarcacao || Pode(Permissao.LancarAtendimento))
@@ -786,14 +709,14 @@
         || AvisoHorarioDoDia is not null
         || (!_particular && (_avisoCarteirinha is not null || _avisoConsulta is not null || _saldoAutorizacao is not null))
         || MarcacaoDoBalcaoNaTela.AvisoSemCarteirinha(_paciente, _particular) is not null
-        || _avisoPendencias is not null || _alertas.Count > 0);
+        || _alertas.Count > 0);
 
     private string QuandoPorExtenso => AtendimentoDoBalcaoNaTela.QuandoPorExtenso(_data, _hora);
 
     private string RotuloDoBotao => EmCasal ? CasalNaTela.RotuloDoBotao(Marcar) : AtendimentoDoBalcaoNaTela.RotuloDoBotao(
-        Marcar, _guiaNaMarcacao, _totalGuias, QuandoPorExtenso, UsarHorarioDoDia ? _horarioDoDia!.Hora : null);
+        Marcar, QuandoPorExtenso, UsarHorarioDoDia ? _horarioDoDia!.Hora : null);
 
-    private ResumoDoBalcao ResumoAoVivo => new(ResumoPaciente, ResumoAtendimento, ResumoQuando, ResumoCom, ResumoGuias);
+    private ResumoDoBalcao ResumoAoVivo => new(ResumoPaciente, ResumoAtendimento, ResumoQuando, ResumoCom);
 
     /// <summary>Gravou: o quadro passa a dizer o que FOI gravado, e não o que o formulário diz depois (R14-D1).</summary>
     private void Gravado()
@@ -819,15 +742,6 @@
             return com.Count == 0 ? "a definir" : string.Join(" · ", com);
         }
     }
-
-    private string ResumoGuias => EmCasal && _parceiro is { } par
-        ? CasalNaTela.GuiasDoCasal(_paciente!.Nome, par.Nome, TitularParticular, ParceiroParticular)
-        // TitularParticular, e não só _particular: o paciente particular PELA FICHA também não tem guia
-        // (homologação, dez/2026 — Recepção D4; o resumo prometia "nascem quando o profissional finalizar").
-        : TitularParticular ? AtendimentoDoBalcaoNaTela.GuiasDoParticular
-        : !MostraGuias ? AtendimentoDoBalcaoNaTela.GuiasNoFinalizar
-        : _modalidade is not null && _consequencias.TryGetValue(_modalidade.Codigo, out var c)
-        ? $"{c.QuantasGuias.Replace(" guias", "").Replace(" guia", "")} · {c.Quando}" : AtendimentoDoBalcaoNaTela.Travessao;
 
     // Só o contexto do PEDIDO (o vão da grade, a conversa): o subtítulo do cabeçalho já diz o que a
     // tela faz, e repeti-lo sob "Quem vai ser marcado?" punha a mesma frase duas vezes (dez/2026).
@@ -1008,7 +922,6 @@
                    ?? _modalidades.FirstOrDefault(m => m.Base == ModalidadeAtendimento.AcupunturaComEletro)
                    ?? _modalidades.FirstOrDefault();
         DefinirModalidade(nova, prever: false);
-        if (_ultimaPrevia is { } ultima) AplicarNasLinhas(ultima);
     }
 
     /// <summary>Muda quando as opções da caixa Especialidade mudam (D72): a caixa é refeita com a escolha certa.</summary>
@@ -1044,7 +957,6 @@
         _outrosHorarios = 0;
         _horarioNaoVerificado = false;
         _criarEncaixeSeparado = false;
-        _avisoPendencias = null;
         _avisoConsulta = null;
         _consultaVencida = false;
         _alertas = [];
@@ -1060,13 +972,10 @@
 
         // A prévia guardada é do paciente ANTERIOR: mostrar o número dele no cartão do novo é pior
         // que "calculando…" — é sobre esse número que a recepcionista decide.
-        _ultimaPrevia = null;
-        _consequencias = [];
         LimparPrevia();
 
         var id = paciente.Id;
         Disparar(PreverAsync);
-        Disparar(() => VerificarPendenciasAsync(id));
         Disparar(() => VerificarAutorizacaoAsync(id));
         Disparar(() => VerificarConsultaAsync(id));
         Disparar(() => VerificarJaLancadoAsync(id));
@@ -1097,10 +1006,8 @@
         _notaDoParticular = null;
         LimparCasal();
         _contextoDoPedido = null;
-        _gPrevia++; _gElegibilidade++; _gJaLancado++; _gHorarioDoDia++; _gConsulta++; _gAutorizacao++; _gPendencias++;
+        _gPrevia++; _gElegibilidade++; _gJaLancado++; _gHorarioDoDia++; _gConsulta++; _gAutorizacao++;
         LimparPrevia();
-        _consequencias = [];
-        _ultimaPrevia = null;
     }
 
     /// <summary>O termo da busca sem resultado já preenche o nome, o CPF ou o telefone (R3-D2).</summary>
@@ -1158,7 +1065,7 @@
     }
 
     /// <summary>
-    /// Convênio ↔ particular: muda as guias (a prévia), o dinheiro (preço de tabela) e quais
+    /// Convênio ↔ particular: muda o dinheiro (preço de tabela) e quais
     /// avisos do plano valem — tudo relido, com os contadores de geração de cada leitura.
     /// </summary>
     private void TrocarParticular(bool particular)
@@ -1373,9 +1280,8 @@
     }
 
     /// <summary>
-    /// Roda o motor de regras SEM gravar: a lista de guias e a frase de cada modalidade, e a
-    /// cobrança do particular (preço da tabela ou o PACOTE que a cobre — CobrancaDaSessao).
-    /// Falha nunca impede o lançamento, e não deixa número velho na tela.
+    /// A cobrança do particular SEM gravar (preço da tabela ou o PACOTE que a cobre, CobrancaDaSessao).
+    /// Não conta guia (dez/2026). Falha nunca impede o lançamento, e não deixa número velho na tela.
     /// </summary>
     private async Task PreverAsync()
     {
@@ -1389,16 +1295,10 @@
         var particular = _particular;
         var baseMod = modalidade.Base;
         var especialidade = EhConsulta ? _especialidade?.Codigo : null;
-        var primeiro = EhDupla ? _primeiroCodigo : null;
-        var codigos = _modalidades.Select(m => m.Codigo).ToList();
         try
         {
             using var escopo = Escopo();
             var sp = escopo.ServiceProvider;
-            var (previa, porModalidade) = await sp.GetRequiredService<AtendimentoService>().PreverComModalidadesAsync(
-                paciente.Id, data, baseMod, codigos, primeiroCodigo: primeiro,
-                modalidadeCodigo: modalidade.Codigo, especialidadeConsultaCodigo: especialidade,
-                coletaPreventivo: ComPreventivo, particular: particular);
 
             // ⚠️ Sequencial, nunca WhenAll — é o mesmo DbContext do escopo.
             var cobranca = CobrancaDaSessao.Nenhuma;
@@ -1424,40 +1324,20 @@
             _debitaDoPacote = cobranca.DebitaDePacote;
             _precoDoTipo = precoDoTipo;
             _oferecerVenderPacote = ehParticular;
-            _previa = AtendimentoDoBalcaoNaTela.LinhasDaPrevia(previa).ToList();
-            _totalGuias = AtendimentoDoBalcaoNaTela.TotalDeGuias(previa);
-            _resumoPrevia = AtendimentoDoBalcaoNaTela.ResumoPrevia(previa);
-            _resumoCurto = AtendimentoDoBalcaoNaTela.ResumoCurtoPrevia(previa);
-            _previaFalhou = false;
-            AplicarNasLinhas(porModalidade);
         }
         catch (Exception ex)
         {
             if (g != _gPrevia) return;
-            Clinica.Application.Diagnostico.Registrar("Recepção — prévia das guias não pôde ser calculada", ex);
+            Clinica.Application.Diagnostico.Registrar("Recepção — a cobrança da sessão não pôde ser calculada", ex);
             LimparPrevia();
-            _previaFalhou = true;
-            _resumoPrevia = AtendimentoDoBalcaoNaTela.PreviaFalhou;
-            _consequencias = _modalidades.ToDictionary(m => m.Codigo, _ => ConsequenciaDaModalidade.NaoCalculada);
         }
-    }
-
-    private void AplicarNasLinhas(IReadOnlyDictionary<string, PreviaLancamento> porModalidade)
-    {
-        _ultimaPrevia = porModalidade;
-        _consequencias = _modalidades.ToDictionary(m => m.Codigo,
-            m => porModalidade.TryGetValue(m.Codigo, out var p) ? AtendimentoDoBalcaoNaTela.Consequencia(p, Marcar) : ConsequenciaDaModalidade.SemPrevia);
     }
 
     private void LimparPrevia()
     {
-        _previa = [];
         _valorPrevisto = string.Empty;
         _debitaDoPacote = false;
         _oferecerVenderPacote = false;
-        _resumoPrevia = _resumoCurto = string.Empty;
-        _totalGuias = null;
-        _previaFalhou = false;
     }
 
     /// <summary>Os alertas de elegibilidade que a tela NÃO diz por conta própria (dívida, glosa, pacote, termo…).</summary>
@@ -1589,27 +1469,6 @@
         }
     }
 
-    private async Task VerificarPendenciasAsync(int pacienteId)
-    {
-        var g = ++_gPendencias;
-        try
-        {
-            using var escopo = Escopo();
-            var pendencias = escopo.ServiceProvider.GetRequiredService<PendenciaService>();
-            var hoje = DateOnly.FromDateTime(DateTime.Today);
-            var lista = await pendencias.PendenciasDoPacienteAsync(pacienteId, hoje);
-            var ncs = await pendencias.NaoConformidadesDoPacienteAsync(pacienteId, hoje);
-            if (g != _gPendencias || _paciente?.Id != pacienteId) return;
-            _avisoPendencias = AtendimentoDoBalcaoNaTela.AvisoPendencias(lista, ncs.Count);
-        }
-        catch (Exception ex)
-        {
-            if (g != _gPendencias) return;
-            Clinica.Application.Diagnostico.Registrar("Recepção — pendências do paciente não puderam ser lidas", ex);
-            _avisoPendencias = null;
-        }
-    }
-
     // ==================== as janelas da Recepção ====================
 
     private async Task EscolherConvenioAsync()
@@ -1624,8 +1483,8 @@
     }
 
     /// <summary>
-    /// A ficha acabou de ganhar convênio: o que a tela mostra sobre ele muda junto — a prévia
-    /// sobretudo (a mesma modalidade gera 2 guias numa operadora e 1 noutra).
+    /// A ficha acabou de ganhar convênio: o que a tela mostra sobre ele muda junto (a cobrança e
+    /// a elegibilidade).
     /// </summary>
     private async Task RelerPacienteAsync(int pacienteId)
     {
@@ -1635,8 +1494,6 @@
             if (await escopo.ServiceProvider.GetRequiredService<PacienteService>().ObterAsync(pacienteId) is not { } p) return;
             _paciente = p;
             AtualizarFicha(p);
-            _ultimaPrevia = null;
-            _consequencias = [];
             Disparar(PreverAsync);
             Disparar(() => VerificarElegibilidadeAsync(p.Id));
         }
@@ -1784,7 +1641,6 @@
         int agendamentoId;
         try
         {
-            _codigos = [];
             _avisos = [];
             _mensagem = null;
             StateHasChanged();
@@ -1809,9 +1665,6 @@
                     particular: _particular, infertilidadeGuiaDe: GuiaDaInfertilidade);
 
             agendamentoId = agendamento.Id;
-            var hoje = DateOnly.FromDateTime(DateTime.Today);
-            _codigos = AtendimentoDoBalcaoNaTela.CodigosGerados(lancamento.Atendimento.Codigos, hoje).ToList();
-            _resumoBaixas = AtendimentoDoBalcaoNaTela.ResumoBaixas(lancamento.Atendimento.Codigos, hoje);
             _avisos = lancamento.Avisos.ToList();
             _ultimoAtendimentoId = lancamento.Atendimento.Id;
             _numeroAtendimento = lancamento.Atendimento.Numero;
@@ -1829,7 +1682,7 @@
 
         if (!_jaRealizado)
         {
-            Avisar("Atendimento e guias registrados. A sessão continua aberta para o profissional atender e finalizar.", "sucesso");
+            Avisar("Atendimento registrado. A sessão continua aberta para o profissional atender e finalizar.", "sucesso");
             return;
         }
 
@@ -1843,30 +1696,30 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Recepção — proposta de fechamento não pôde ser montada", ex);
-            Avisar("Atendimento registrado e guia gerada. O passo de pacote/caixa não pôde abrir — dá para resolver pela Fila ou pelo Financeiro.", "atencao");
+            Avisar("Atendimento registrado. O passo de pacote/caixa não pôde abrir — dá para resolver pela Fila ou pelo Financeiro.", "atencao");
             return;
         }
 
         // Pacote, insumo e caixa: a MESMA janela da Fila, e só quando há o que decidir.
         if (!registro.TemDecisao)
         {
-            Avisar(AtendimentoDoBalcaoNaTela.DesfechoSemDecisao(registro.GuiasGeradas), "sucesso");
+            Avisar(AtendimentoDoBalcaoNaTela.DesfechoSemDecisao, "sucesso");
             return;
         }
         try
         {
             if (await _fechamento.AbrirAsync(agendamentoId) is not { } resultado)
             {
-                Avisar("Atendimento registrado e guia gerada. O pacote/caixa NÃO foram registrados — dá para resolver pela Fila ou pelo Financeiro.", "atencao");
+                Avisar("Atendimento registrado. O pacote/caixa NÃO foram registrados — dá para resolver pela Fila ou pelo Financeiro.", "atencao");
                 return;
             }
             _avisos.AddRange(resultado.Avisos);
-            Avisar(AtendimentoDoBalcaoNaTela.DesfechoSemDecisao(registro.GuiasGeradas), _avisos.Count > 0 ? "atencao" : "sucesso");
+            Avisar(AtendimentoDoBalcaoNaTela.DesfechoSemDecisao, _avisos.Count > 0 ? "atencao" : "sucesso");
         }
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Recepção — fechamento não pôde ser concluído", ex);
-            Avisar($"Atendimento registrado e guia gerada, mas o pacote/caixa falhou: {ex.Message}. Resolva pela Fila ou pelo Financeiro.", "atencao");
+            Avisar($"Atendimento registrado, mas o pacote/caixa falhou: {ex.Message}. Resolva pela Fila ou pelo Financeiro.", "atencao");
         }
     }
 
@@ -1907,7 +1760,6 @@
 
         try
         {
-            _codigos = [];
             _avisos = [];
             _mensagem = null;
             StateHasChanged();
@@ -1926,21 +1778,17 @@
 
             if (ag.Atendimento is { } atendimento)
             {
-                var hoje = DateOnly.FromDateTime(DateTime.Today);
-                _codigos = AtendimentoDoBalcaoNaTela.CodigosGerados(atendimento.Codigos, hoje).ToList();
-                _resumoBaixas = AtendimentoDoBalcaoNaTela.ResumoBaixas(atendimento.Codigos, hoje);
                 _ultimoAtendimentoId = atendimento.Id;
                 _numeroAtendimento = atendimento.Numero;
                 _tituloResultado = $"Atendimento nº {atendimento.Numero} marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}";
                 Gravado();
-                var guias = atendimento.Codigos.Count(c => c.Status != StatusCodigo.NaoAplicavel);
-                Avisar(AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(dataHora, guias), "sucesso");
+                Avisar(AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(dataHora, atendimentoRegistrado: true, TitularParticular), "sucesso");
             }
             else
             {
                 _tituloResultado = $"Horário marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}";
                 Gravado();
-                Avisar(AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(dataHora, null, TitularParticular), "sucesso");
+                Avisar(AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(dataHora, atendimentoRegistrado: false, TitularParticular), "sucesso");
             }
 
             // As pílulas do dia passam a mostrar o horário que acabou de ser marcado (bateria leiga, dez/2026:
@@ -1989,7 +1837,6 @@
 
         try
         {
-            _codigos = [];
             _avisos = [];
             _mensagem = null;
             StateHasChanged();
@@ -2124,7 +1971,6 @@
         _gConflitos++;
         _observacoes = null;
         _comoEncaixe = false;
-        _guiaAberta = false;
         if (Marcar)
         {
             _hora = string.Empty;
@@ -2163,15 +2009,14 @@
         Disparar(MontarHorasAsync);
     }
 
-    /// <summary>O desfecho do último gravar sai da tela: o título, as guias, os avisos e a trava do formulário.</summary>
+    /// <summary>O desfecho do último gravar sai da tela: o título, os avisos e a trava do formulário.</summary>
     private void ZerarResultado()
     {
         _lancado = false;
         _resumoGravado = null;
-        _numeroAtendimento = _tituloResultado = _resumoBaixas = null;
+        _numeroAtendimento = _tituloResultado = null;
         _ultimoAtendimentoId = 0;
         _jaRealizado = false;
-        _codigos = [];
         _avisos = [];
         _mensagem = null;
     }

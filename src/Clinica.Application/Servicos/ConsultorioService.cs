@@ -183,7 +183,10 @@ public sealed class ConsultorioService
     }
 
     /// <summary>
-    /// Sessões de dias ANTERIORES que aconteceram e continuam sem evolução escrita.
+    /// Sessões de dias ANTERIORES que aconteceram e continuam sem evolução escrita — a EVOLUÇÃO PENDENTE, pela
+    /// regra única <see cref="PoliticaRegistroPendente.Pendente"/>: realizada (a concluída sozinha pela regra do
+    /// profissional inclusive) ou com o paciente chegado e o horário ainda Agendado. É a mesma lista do aviso do
+    /// Meu dia, da tela Sessões sem evolução, do painel da direção e do posto web.
     ///
     /// O dia de hoje fica fora de propósito: a sessão das 14h ainda não tem evolução às
     /// 14h05 porque o paciente ainda está na sala, e cobrá-la ali transformaria a lista
@@ -216,8 +219,9 @@ public sealed class ConsultorioService
         var evolucoes = await lerEvolucoes();
 
         return agendamentos
-            .Where(a => a.Status == StatusAgendamento.Realizado)
-            .Select(a => (Agendamento: a, Sessao: Montar(a, evolucoes, porPacienteDia)))
+            .Where(a => a.Status is StatusAgendamento.Realizado
+                        || a.Status == StatusAgendamento.Agendado && a.ChegadaEm is not null)
+            .Select(a => (Agendamento: a, Sessao: Montar(a, evolucoes, porPacienteDia, hoje)))
             .Where(x => x.Sessao.RegistroPendente)
             .OrderBy(x => x.Agendamento.DataHora)
             .Select(x => new RegistroPendente(
@@ -228,7 +232,9 @@ public sealed class ConsultorioService
                 CatalogoModalidades.NomeDoHorario(x.Agendamento),
                 x.Agendamento.AtendimentoId)
             {
-                Profissional = x.Agendamento.Profissional?.Nome
+                Profissional = x.Agendamento.Profissional?.Nome,
+                SemConclusao = x.Agendamento.Status == StatusAgendamento.Agendado,
+                ConcluidaPeloSistema = x.Agendamento.ConcluidoAutomaticamenteEm is not null
             })
             .ToList();
     }
@@ -473,7 +479,7 @@ public sealed class ConsultorioService
     /// <summary>A sessão do dia com a evolução casada.</summary>
     private static SessaoDoDia Montar(
         Agendamento a, IReadOnlyList<Evolucao> evolucoes,
-        Dictionary<(int PacienteId, DateOnly Dia), List<Agendamento>> porPacienteDia)
+        Dictionary<(int PacienteId, DateOnly Dia), List<Agendamento>> porPacienteDia, DateOnly? hoje = null)
     {
         var dia = DateOnly.FromDateTime(a.DataHora);
         var irmas = porPacienteDia.TryGetValue((a.PacienteId, dia), out var lista)
@@ -509,7 +515,8 @@ public sealed class ConsultorioService
             FimAtendimentoEm = a.FimAtendimentoEm,
             ConcluidoAutomaticamenteEm = a.ConcluidoAutomaticamenteEm,
             Observacoes = string.IsNullOrWhiteSpace(a.Observacoes) ? null : a.Observacoes.Trim(),
-            DuracaoMinutos = a.DuracaoEfetiva
+            DuracaoMinutos = a.DuracaoEfetiva,
+            Hoje = hoje ?? DateOnly.FromDateTime(HoraDaClinica.Agora())
         };
     }
 }

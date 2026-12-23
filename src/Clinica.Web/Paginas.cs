@@ -5,6 +5,7 @@ using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Web;
 
@@ -175,7 +176,7 @@ public static class Paginas
         var ocupando = horarios.Count(a => a.OcupaAgenda);
         var miolo = $"""
             <h1>O dia</h1>
-            <p class="suave">{ocupando} horário(s) em {dia:dd/MM/yyyy}. Cancelados e faltas
+            <p class="suave">{Plural.Contar(ocupando, "horário", "horários")} em {dia:dd/MM/yyyy}. Cancelados e faltas
                ficam na lista, apagados — some da lista é o que faz alguém achar que o
                horário nunca existiu.</p>
             <form class="busca" method="get" action="/dia">
@@ -234,8 +235,7 @@ public static class Paginas
                 <div class="suave">{p.TotalDevidoPorPacientes:C}</div></div>
               <div class="cartao"><div class="rotulo">Sessões sem evolução</div>
                 <div class="valor">{p.SessoesSemEvolucao}</div>
-                <div class="suave">Controle desde {PoliticaRegistroPendente.DataInicio:dd/MM/yyyy} ·
-                  {p.SessoesSemEvolucaoComGuia} já com guia</div></div>
+                <div class="suave">Controle desde {PoliticaRegistroPendente.DataInicio:dd/MM/yyyy}</div></div>
             </div>
             {alertas}
             """;

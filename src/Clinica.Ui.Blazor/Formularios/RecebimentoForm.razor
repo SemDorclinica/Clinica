@@ -17,7 +17,16 @@
         else
         {
             <dl class="pares">
-                <dt>Saldo da conta</dt><dd>@Formato.Dinheiro(_lancamento.Valor)</dd>
+                @if (JaPago > 0m)
+                {
+                    <dt>Valor da conta</dt><dd>@Formato.Dinheiro(_lancamento.Valor + JaPago)</dd>
+                    <dt>@(EhSaida ? "Já pago" : "Já entrou")</dt><dd>@Formato.Dinheiro(JaPago)</dd>
+                    <dt>Falta</dt><dd>@Formato.Dinheiro(_lancamento.Valor)</dd>
+                }
+                else
+                {
+                    <dt>Valor da conta</dt><dd>@Formato.Dinheiro(_lancamento.Valor)</dd>
+                }
                 @if (_lancamento.DataVencimento is { } v) { <dt>Vencimento</dt><dd>@Formato.Data(v)</dd> }
             </dl>
             <div class="campos">
@@ -34,12 +43,12 @@
                     </select>
                 </Campo>
                 <Campo Rotulo="@ContasDaTela.RotuloDoValorDaBaixa(_lancamento.Tipo)" Obrigatorio="true"
-                       Dica="Menor que o saldo = pagamento parcial; o resto continua em aberto.">
+                       Dica="@(EhSaida ? "Pode pagar só uma parte: o resto continua na lista." : "Pode receber só uma parte: o resto continua na lista.")">
                     <input class="campo valor" @bind="_valorPago" @bind:event="oninput" inputmode="decimal" />
                 </Campo>
                 @if (EhParcial)
                 {
-                    <Campo Rotulo="Novo vencimento do saldo" Dica="@($"Ficam em aberto {Formato.Dinheiro(_lancamento.Valor - _valorLido)}.")">
+                    <Campo Rotulo="O resto vence em" Dica="@($"Fica faltando {Formato.Dinheiro(_lancamento.Valor - _valorLido)}.")">
                         <input type="date" class="campo" @bind="_vencimentoSaldo" />
                     </Campo>
                 }
@@ -59,6 +68,13 @@
                     }
                 }
             </div>
+            @if (OfereceRecibo)
+            {
+                <label class="marcar">
+                    <input type="checkbox" @bind="_comRecibo" />
+                    <span>@(EhParcial ? $"Gerar o recibo de {Formato.Dinheiro(_valorLido)}, dizendo que faltam {Formato.Dinheiro(_lancamento.Valor - _valorLido)}" : "Gerar o recibo")</span>
+                </label>
+            }
             <Aviso Tom="erro" Texto="@_mensagem" />
         }
     </ChildContent>
@@ -67,7 +83,7 @@
         <button type="button" class="botao primario" @onclick="ConfirmarAsync"
                 disabled="@(_lancamento is null || _ocupado || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite registrar pagamentos.")">
-            <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Confirmar")
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : _valorLido > 0m ? $"{(EhSaida ? "Pagar" : "Receber")} {Formato.Dinheiro(_valorLido)}" : EhSaida ? "Pagar" : "Receber")
         </button>
     </Rodape>
 </Modal>
@@ -78,6 +94,8 @@
 
     /// <summary>Depois da baixa, o que ficou em aberto da conta (zero na quitação), antes do <see cref="AoConcluir"/> (D11).</summary>
     [Parameter] public EventCallback<decimal> AoBaixar { get; set; }
+    /// <summary>Quem sabe gerar o recibo recebe o lançamento, ANTES do <see cref="AoConcluir"/>; sem isto a opção não aparece.</summary>
+    [Parameter] public EventCallback<LancamentoFinanceiro> AoPedirRecibo { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
     private LancamentoFinanceiro? _lancamento;
@@ -91,9 +109,15 @@
     private int _parcelas = 1;
     private string? _mensagem;
     private bool _ocupado;
+    private bool _comRecibo;
+    /// <summary>O que já foi pago desta conta antes de agora (as outras linhas da mesma obrigação).</summary>
+    private decimal JaPago { get; set; }
 
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
-    private string Titulo => _lancamento?.Tipo == TipoLancamento.Saida ? "Confirmar pagamento" : "Confirmar recebimento";
+    private bool EhSaida => _lancamento?.Tipo == TipoLancamento.Saida;
+    private string Titulo => EhSaida ? "Pagar conta" : "Receber conta";
+    private bool OfereceRecibo => AoPedirRecibo.HasDelegate && _lancamento is { Tipo: TipoLancamento.Entrada } l
+                                  && _forma != FormaPagamento.Convenio && !DocumentoFinanceiroService.ReceitaDeConvenio(l);
     private bool EhCartao => _lancamento?.Tipo == TipoLancamento.Entrada
                              && _forma is FormaPagamento.CartaoCredito or FormaPagamento.CartaoDebito;
     private decimal _valorLido => LeituraDeValores.TentarLerNumeroExato(_valorPago, out var v) ? v : 0m;
@@ -104,15 +128,19 @@
         try
         {
             using var escopo = Escopos.CreateScope();
-            _lancamento = await escopo.ServiceProvider.GetRequiredService<Clinica.Application.Abstracoes.IClinicaRepositorio>()
-                .ObterLancamentoAsync(LancamentoId);
+            var repo = escopo.ServiceProvider.GetRequiredService<Clinica.Application.Abstracoes.IClinicaRepositorio>();
+            var lancamento = await repo.ObterLancamentoAsync(LancamentoId);
+            if (lancamento?.GrupoObrigacao is { } grupo)
+                JaPago = (await repo.LancamentosDaObrigacaoAsync(grupo)).Where(x => x.Status == StatusLancamento.Realizado).Sum(x => x.Valor);
+            _lancamento = lancamento;
             if (_lancamento is null) { _falha = "Lançamento não encontrado — ele pode ter sido cancelado em outra máquina."; return; }
             _forma = _lancamento.FormaPagamento;
             _adquirente = _lancamento.Adquirente;
             _bandeira = _lancamento.Bandeira;
             _parcelas = _lancamento.Parcelas ?? 1;
             _valorPago = Formato.ParaCampo(_lancamento.Valor);
-            _vencimentoSaldo = _lancamento.DataVencimento ?? DateOnly.FromDateTime(DateTime.Today);
+            // Homologação 21/12/2026: numa conta vencida o saldo nascia com o vencimento que já passou (09/11/2026).
+            _vencimentoSaldo = ContasDaTela.VencimentoSugeridoDoSaldo(_lancamento.DataVencimento, DateOnly.FromDateTime(DateTime.Today));
         }
         catch (Exception ex)
         {
@@ -141,6 +169,7 @@
                 parcelas: forma == FormaPagamento.CartaoCredito ? _parcelas : 1,
                 valorConferido: _lancamento.Valor, valorPago: valorPago, vencimentoSaldo: _vencimentoSaldo);
             await AoBaixar.InvokeAsync(Math.Max(0m, _lancamento.Valor - valorPago));
+            if (_comRecibo && OfereceRecibo) await AoPedirRecibo.InvokeAsync(_lancamento);
             await AoConcluir.InvokeAsync();
         }
         catch (Exception ex) { _mensagem = FalhaNaTela.Frase(ex); }

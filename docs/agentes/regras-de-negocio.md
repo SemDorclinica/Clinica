@@ -2291,7 +2291,10 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   lê**; a dívida é sempre **amarela** — vermelho neste serviço significa "a guia vai ser
   recusada", e dívida é assunto de conversa, não impedimento de atender.
 - **O VENCIDO em azul neon na agenda (guia e consulta)** (dez/2026 — o dono: "a secretária
-  está falando que não está enxergando"). A regra mora em `AvisosDeVencido` (Application, com
+  está falando que não está enxergando"). **21/12/2026: a guia vencida saiu inteira** (o dono:
+  "retire até os avisos de guias vencidas no sistema"): o neon é só da consulta, e o campo
+  "Guia vencida na agenda" e o `ObterDiasGuiaVencidaAsync` saíram (a linha no banco fica). O
+  registro abaixo é o de antes. A regra mora em `AvisosDeVencido` (Application, com
   `AvisosDeVencidoTests`): **guia vencida** = código pendente de baixa (a MESMA regra do selo
   "Guia pendente") há MAIS de N dias desde a data prevista, com N em Parâmetros
   (`ParametrosService.ObterDiasGuiaVencidaAsync`, chave `DiasGuiaVencidaNaAgenda`, padrão 10 —
@@ -5298,7 +5301,7 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
     Glosadas 0 (D39, `LoteTissService.GlosadasParaMostrar`); reabrir NC duas vezes recusa a segunda
     sem nova auditoria (D57); item inativo não pede reposição (D54); código de barras repetido é
     recusado quando MUDA, para não travar itens que já nasceram repetidos (D55); Pix sem chave aponta
-    "Configurações da clínica → aba Clínica → Pix" (D10, `PixService.SemChaveCadastrada`).
+    "Configurações da clínica → A clínica → Pix" (D10, `PixService.SemChaveCadastrada`).
   - **Sobras dos retestes de 11/12**: a lista de sugestões de paciente fecha com o Esc SEM o Esc subir
     ao `Modal` (`SeletorDePaciente`, `stopPropagation` só com a lista aberta; A30); o código de barras
     perde TODOS os espaços, também os do meio, e a conferência de repetido compara essa forma
@@ -5351,6 +5354,12 @@ este clique faz"; reusá-lo para a segunda pergunta é o booleano reusado do `CL
   - É a fonte ÚNICA do Recebido: Demonstrativos, Previsão (`DemonstrativosDoMes.AplicarNaPrevisao`,
     quita o mais antigo primeiro, previsto intocado) e Mesa (`PrevisaoDeRecebimentoDoMes.Montar`, tira do
     a apurar e depois do validado). Teste: `DemonstrativosDoMesTests`.
+  - **Convênio que pagou menos (21/12/2026, Convênios › A receber)**: a diferença fica em aberto até alguém marcar
+    a **glosa**, com motivo. Ela mora num lugar só, a tabela `GlosaDoConvenioNoMes`, e só o `FechamentoDoMesService` grava nela:
+    marcada em Convênios, aparece em Contas a pagar/receber, e o contrário também. ⚠️ Não é lançamento: não muda caixa, resultado nem repasse. Se o recurso for pago depois, a glosa
+    encolhe sozinha. Só dá para decidir depois de um pagamento parcial ou do vencimento. Vencimento do mês = último dia dele +
+    prazo do convênio; "depois do envio da cobrança" e sem prazo não têm data e nunca ficam atrasados.
+    `ConveniosAReceberNaTela` (conta) e `ConveniosAReceberService` (leitura e as duas barreiras). Teste: `ConveniosAReceberTests`.
   - Não use `Baixado`, lote ou número de guia como condição para ter VALOR na Gestão. Guia/TISS ficam
     no setor Guias. Direção completa em `docs/gerente-v2-direcao.md`.
   - **A guia, na SemDor, serve só para COBRAR o paciente** de trazê-la (às vezes atende-se sem ela):

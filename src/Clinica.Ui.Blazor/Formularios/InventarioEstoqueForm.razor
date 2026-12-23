@@ -11,6 +11,11 @@
   - contagem igual ao saldo NÃO vira movimento (o serviço devolve nada, e a tela diz);
   - item que exige lote/validade, ou medicamento, pede o lote (e a validade) da diferença —
     quem decide é TelaDoEstoque, a mesma regra do ViewModel.
+
+  Homologação 21/12/2026 (2ª rodada): a diferença (contado − saldo) aparece ENQUANTO se digita
+  (TelaDoEstoque.Contagem), e motivo, lote e validade só aparecem quando há diferença. O lote e a validade
+  são exigidos só quando a contagem achou A MAIS — é quando o acerto entra como saldo novo (a mesma regra do
+  serviço, EstoqueService.ExigeLoteNaEntrada); achando a menos, o lote é opcional e sugere os lotes com saldo.
 *@
 @inject IServiceScopeFactory Escopos
 
@@ -18,7 +23,7 @@
     <ChildContent>
         <dl class="pares inventario-saldo">
             <dt>O sistema diz</dt>
-            <dd>@SaldoAtual</dd>
+            <dd>@TelaDoEstoque.QuantidadeComUnidade(Saldo, Unidade)</dd>
         </dl>
         @if (_carregando)
         {
@@ -27,25 +32,42 @@
         else
         {
             <Campo Rotulo="Quanto você CONTOU na prateleira?" Obrigatorio="true" Dica="Não pode ser negativa.">
-                <input class="campo valor" @bind="_contado" maxlength="14" inputmode="decimal" placeholder="0" />
+                <input class="campo valor" aria-label="Quantidade contada" @bind="_contado" @bind:event="oninput" maxlength="14" inputmode="decimal" placeholder="0" />
             </Campo>
-            <Campo Rotulo="Por que a contagem não bateu?" Obrigatorio="true"
-                   Dica="Escreva o que você encontrou (ex.: “frasco quebrado não lançado”, “entrada digitada em dobro em maio”).">
-                <textarea class="campo" rows="3" @bind="_motivo" maxlength="250"></textarea>
-            </Campo>
-            @if (_pedeLote)
+            @if (ContagemDigitada.Frase is { } frase)
             {
-                <div class="campos">
-                    <Campo Rotulo="Lote contado" Obrigatorio="true" Dica="O lote responsável pela diferença. A contagem acima continua sendo o total do produto.">
-                        <input class="campo" @bind="_lote" maxlength="60" />
-                    </Campo>
-                    @if (_pedeValidade)
-                    {
-                        <Campo Rotulo="Validade do lote" Obrigatorio="true">
-                            <input type="date" class="campo" value="@(_validade?.ToString("yyyy-MM-dd"))" @onchange="e => _validade = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : null" />
+                <Aviso Tom="@(ContagemDigitada.Diferenca is null ? "atencao" : ContagemDigitada.TemDiferenca ? "info" : "sucesso")" Texto="@frase" />
+            }
+            @if (ContagemDigitada.TemDiferenca)
+            {
+                <Campo Rotulo="Por que a contagem não bateu?" Obrigatorio="true"
+                       Dica="Escreva o que você encontrou (ex.: “frasco quebrado não lançado”, “entrada digitada em dobro em maio”).">
+                    <textarea class="campo" rows="3" @bind="_motivo" maxlength="250"></textarea>
+                </Campo>
+                @if (_pedeLote)
+                {
+                    <div class="campos">
+                        <Campo Rotulo="Lote contado" Obrigatorio="@AchouAMais"
+                               Dica="@(AchouAMais ? "O lote responsável pela diferença. A contagem acima continua sendo o total do produto." : "Opcional: o lote de onde saiu a diferença. Em branco, sai do que vence primeiro.")">
+                            <input class="campo" aria-label="Lote contado" @bind="_lote" maxlength="60" list="@(AchouAMais || _lotes.Count == 0 ? null : IdDosLotes)" />
+                            @if (!AchouAMais && _lotes.Count > 0)
+                            {
+                                <datalist id="@IdDosLotes">
+                                    @foreach (var l in _lotes.Where(l => !string.IsNullOrWhiteSpace(l.Lote)))
+                                    {
+                                        <option value="@l.Lote">@TelaDoEstoque.DescricaoDoLoteComSaldo(l, Unidade)</option>
+                                    }
+                                </datalist>
+                            }
                         </Campo>
-                    }
-                </div>
+                        @if (_pedeValidade && AchouAMais)
+                        {
+                            <Campo Rotulo="Validade do lote" Obrigatorio="true">
+                                <input type="date" class="campo" value="@(_validade?.ToString("yyyy-MM-dd"))" @onchange="e => _validade = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : null" />
+                            </Campo>
+                        }
+                    </div>
+                }
             }
         }
         <Aviso Tom="erro" Texto="@_mensagem" />
@@ -62,7 +84,9 @@
 @code {
     [Parameter, EditorRequired] public int ItemId { get; set; }
     [Parameter] public string Item { get; set; } = string.Empty;
-    [Parameter] public string SaldoAtual { get; set; } = "—";
+    /// <summary>O saldo do sistema, para a diferença aparecer enquanto se digita.</summary>
+    [Parameter] public decimal Saldo { get; set; }
+    [Parameter] public string Unidade { get; set; } = string.Empty;
     /// <summary>Recebe o movimento de ajuste, ou null quando a contagem bateu.</summary>
     [Parameter] public EventCallback<MovimentoEstoque?> AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
@@ -71,6 +95,11 @@
     private DateOnly? _validade;
     private bool _pedeLote, _pedeValidade, _carregando = true, _cargaFalhou, _salvando;
     private string? _mensagem;
+    private IReadOnlyList<LoteComSaldo> _lotes = [];
+    private string IdDosLotes => $"lotes-inventario-{ItemId}";
+
+    private ContagemNaTela ContagemDigitada => TelaDoEstoque.Contagem(_contado, Saldo, Unidade);
+    private bool AchouAMais => ContagemDigitada.Diferenca is > 0m;
 
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
 
@@ -83,6 +112,7 @@
                 ?? throw new InvalidOperationException("Item não encontrado.");
             _pedeLote = TelaDoEstoque.InventarioPedeLote(item);
             _pedeValidade = TelaDoEstoque.InventarioPedeValidade(item);
+            if (_pedeLote) _lotes = await escopo.ServiceProvider.GetRequiredService<EstoqueService>().LotesComSaldoAsync(ItemId);
         }
         catch (Exception ex)
         {
@@ -119,11 +149,14 @@
                 _mensagem = "Diferença de inventário sem motivo é indistinguível de erro de digitação seis meses depois. Escreva o que você encontrou.";
                 return;
             }
-            if (_pedeLote && string.IsNullOrWhiteSpace(_lote)) { _mensagem = "Informe o lote responsável pela diferença."; return; }
-            if (_pedeValidade && _validade is null) { _mensagem = "Informe uma data de validade válida."; return; }
+            // O lote e a validade são do saldo NOVO: só a contagem que achou a mais os exige (a regra do serviço).
+            var aMais = quantidade > Saldo;
+            if (_pedeLote && aMais && string.IsNullOrWhiteSpace(_lote)) { _mensagem = "Informe o lote responsável pela diferença."; return; }
+            if (_pedeValidade && aMais && _validade is null) { _mensagem = "Informe uma data de validade válida."; return; }
             var movimento = await estoque.AjustarInventarioAsync(
                 ItemId, quantidade, _motivo!, SessaoUsuario.Atual.Operador,
-                lote: _pedeLote ? _lote!.Trim() : null, validade: _pedeValidade ? _validade : null);
+                lote: _pedeLote && !string.IsNullOrWhiteSpace(_lote) ? _lote.Trim() : null,
+                validade: _pedeValidade && aMais ? _validade : null);
             await AoConcluir.InvokeAsync(movimento);
         }
         catch (Exception ex)

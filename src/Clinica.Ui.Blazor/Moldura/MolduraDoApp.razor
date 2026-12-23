@@ -1,6 +1,6 @@
 @*
   A MOLDURA dos apps (out/2026 — era a ShellWindow do WPF). Cabeçalho com a marca, o menu do
-  topo, a busca (Ctrl+F), o sino, a conta conectada e, embaixo, as abas da tela composta e o
+  topo, a busca (Ctrl+F; Ctrl K também, desde 21/12/2026), o sino, a conta conectada e, embaixo, as abas da tela composta e o
   PALCO com as telas — tudo no MESMO navegador da janela. A navegação, o filtro de permissões
   e o sino continuam no ShellViewModel; esta moldura só desenha e repassa os cliques.
 
@@ -23,8 +23,11 @@
     <header class="moldura-topo @(Moldura.NavegacaoV2 ? "navegacao-v2" : null)">
         <div class="moldura-marca">
             <img src="img/logo-cor.png" alt="Clínica SemDor" />
-            <span class="moldura-separador" aria-hidden="true"></span>
-            <span class="moldura-app" title="@Moldura.NomeDoApp">@Moldura.NomeDoApp</span>
+            @if (!Moldura.NavegacaoV2)
+            {
+                <span class="moldura-separador" aria-hidden="true"></span>
+                <span class="moldura-app" title="@Moldura.NomeDoApp">@Moldura.NomeDoApp</span>
+            }
         </div>
 
         <nav class="moldura-nav" aria-label="Navegação principal" @onmouseleave="() => _grupoAberto = null">
@@ -44,24 +47,35 @@
                         {
                             <button type="button" role="menuitem" aria-haspopup="true" aria-expanded="@(aberto ? "true" : "false")"
                                     @onclick="() => Alternar(g)">
-                                @g.Rotulo@Contador(g.Contador) <Icone Nome="abaixo" />
+                                @g.Rotulo@Contador(g.Contador, g.Colunas.Count > 0 ? DicaDoSetor(g.Contador) : null) <Icone Nome="abaixo" />
                             </button>
-                            @if (aberto)
+                            @if (aberto && g.Colunas is { Count: > 0 } colunas)
+                            {
+                                @* O menu Gestão em colunas por área (21/12/2026): os mesmos itens, com o título da área. *@
+                                <ul class="moldura-submenu em-colunas" role="menu" aria-label="@g.Rotulo">
+                                    @foreach (var (titulo, itens) in colunas)
+                                    {
+                                        <li class="moldura-coluna" role="none">
+                                            <span class="moldura-coluna-titulo" id="@($"coluna-{colunas.ToList().FindIndex(c => c.Titulo == titulo)}")">@titulo</span>
+                                            <ul role="group" aria-labelledby="@($"coluna-{colunas.ToList().FindIndex(c => c.Titulo == titulo)}")">
+                                                @foreach (var i in itens)
+                                                {
+                                                    <li role="none">@ItemDoSubmenu(i)</li>
+                                                }
+                                            </ul>
+                                        </li>
+                                    }
+                                    <li class="moldura-colunas-rodape" role="none">
+                                        <span>Não achou? Aperte <kbd>Ctrl</kbd> <kbd>K</kbd> e escreva o nome, mesmo o antigo.</span>
+                                    </li>
+                                </ul>
+                            }
+                            else if (aberto)
                             {
                                 <ul class="moldura-submenu" role="menu" aria-label="@g.Rotulo">
                                     @foreach (var item in g.Itens)
                                     {
-                                        var i = item;
-                                        <li>
-                                            <button type="button" role="menuitem" class="@(i.Ativo ? "ativo" : null)"
-                                                    @onclick="() => Navegar(i.Chave)">
-                                                <span class="moldura-item-rotulo">@i.Rotulo@Contador(i.Contador)</span>
-                                                @if (!string.IsNullOrWhiteSpace(i.Descricao))
-                                                {
-                                                    <span class="moldura-item-descricao">@i.Descricao</span>
-                                                }
-                                            </button>
-                                        </li>
+                                        <li>@ItemDoSubmenu(item)</li>
                                     }
                                 </ul>
                             }
@@ -74,8 +88,8 @@
         <div class="moldura-busca" @onfocusout="AoSairDaBusca">
             <div class="busca">
                 <Icone Nome="busca" />
-                <input id="pesquisa-global" class="campo" type="search" placeholder="Buscar tela (Ctrl+F)"
-                       aria-label="Buscar tela" autocomplete="off" spellcheck="false"
+                <input id="pesquisa-global" class="campo" type="search" placeholder="@Moldura.RotuloDaBusca"
+                       aria-label="@(Moldura.BuscaComAcoes ? "Ir para ou fazer" : "Buscar tela")" autocomplete="off" spellcheck="false"
                        role="combobox" aria-autocomplete="list" aria-controls="pesquisa-resultados"
                        aria-expanded="@(Moldura.PesquisaAberta && Moldura.ResultadosPesquisa.Count > 0 ? "true" : "false")"
                        aria-activedescendant="@(IndiceDaBusca(Moldura.ResultadosPesquisa.Count) is int ativo ? $"pesquisa-r{ativo}" : null)"
@@ -91,6 +105,10 @@
                     {
                         var res = resultados[n];
                         var esta = n == marcado;
+                        if (Moldura.BuscaComAcoes && (n == 0 || resultados[n - 1].Acao != res.Acao))
+                        {
+                            <li class="moldura-resultados-grupo" role="presentation">@(res.Acao ? "Fazer" : "Ir para")</li>
+                        }
                         <li>
                             @* As setas marcam a linha e o Enter abre a MARCADA (antes o Enter só abria a primeira,
                                e as setas não faziam nada). O botão não leva o foco: quem digita continua no campo. *@
@@ -98,7 +116,7 @@
                                     aria-selected="@(esta ? "true" : "false")" @onmousedown:preventDefault="true"
                                     @onclick="() => AbrirResultado(res)">
                                 <span>@res.Rotulo</span>
-                                @if (res.Caminho is { } caminho)
+                                @if (res.CaminhoCompleto is { } caminho)
                                 {
                                     @* "Caixa › Fechamento": sem o caminho, quem procurou não entende por que caiu noutra tela. *@
                                     <span class="texto-secundario"> — em @caminho</span>
@@ -398,7 +416,9 @@
         @* D48 (homologação 19/12/2026): na v2 o sobretítulo de cada tela diz o SETOR da barra, e não o lugar
            da navegação antiga, que é texto fixo em cada tela ("Financeiro · Caixa"). Fora da v2, nulo: vale o da tela. *@
         <CascadingValue Name="@CabecalhoPagina.SetorDaNavegacao" Value="@SetorDaNavegacao">
-            <PalcoDeTelas Palco="Moldura.Palco" />
+            <CascadingValue Name="@CabecalhoPagina.AbaDaNavegacao" Value="@AbaDaNavegacao">
+                <PalcoDeTelas Palco="Moldura.Palco" />
+            </CascadingValue>
         </CascadingValue>
         @if (Moldura.FalhaDaTela is { } falha)
         {
@@ -421,8 +441,21 @@
 </div>
 
 @code {
+    /// <summary>Um item do submenu (a lista comum e o menu em colunas desenham o mesmo botão).</summary>
+    private RenderFragment ItemDoSubmenu(ItemDaBarra i) => @<button type="button" role="menuitem" class="@(i.Ativo ? "ativo" : null)"
+            @onclick="() => Navegar(i.Chave)">
+        <span class="moldura-item-rotulo">@i.Rotulo@Contador(i.Contador, i.Coluna is null ? null : DicaDoSetor(i.Contador))</span>
+        @if (!string.IsNullOrWhiteSpace(i.Descricao))
+        {
+            <span class="moldura-item-descricao">@i.Descricao</span>
+        }
+    </button>;
+
     /// <summary>O setor ativo da barra da v2 (D48, D99); nulo fora da v2 ou numa tela que não está na barra.</summary>
     private string? SetorDaNavegacao => SetorDaBarra.Do(Moldura.NavegacaoV2, Moldura.Barra);
+
+    /// <summary>O rótulo da aba à vista na v2, para a tela que mora em dois setores dizer o nome da aba; nulo fora dela.</summary>
+    private string? AbaDaNavegacao => Moldura.NavegacaoV2 ? Moldura.Abas.FirstOrDefault(a => a.Ativa)?.Rotulo : null;
 
     [Parameter, EditorRequired] public IMolduraDoApp Moldura { get; set; } = default!;
 
@@ -468,12 +501,12 @@
     };
 
     /// <summary>O número ao lado do rótulo do menu (quem espera resposta no "WhatsApp", 25/10); nada sem número.</summary>
-    private static RenderFragment Contador(string? n) => b =>
+    private static RenderFragment Contador(string? n, string? dica = null) => b =>
     {
         if (string.IsNullOrEmpty(n)) return;
         b.OpenElement(0, "span");
         b.AddAttribute(1, "class", "moldura-contador");
-        b.AddAttribute(2, "title", n == "1" ? "1 paciente espera resposta" : $"{n} pacientes esperam resposta");
+        b.AddAttribute(2, "title", dica ?? (n == "1" ? "1 paciente espera resposta" : $"{n} pacientes esperam resposta"));
         b.AddContent(3, n);
         b.CloseElement();
     };
@@ -529,6 +562,9 @@
         _grupoAberto = null;
         StateHasChanged();
     });
+
+    /// <summary>A dica do número de um setor da Gestão: é pendência a resolver, não paciente esperando resposta.</summary>
+    private static string DicaDoSetor(string? n) => n == "1" ? "1 item para resolver" : $"{n} itens para resolver";
 
     private void AoPassar(GrupoDaBarra g)
     {

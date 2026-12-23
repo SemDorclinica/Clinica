@@ -372,7 +372,6 @@ public class CircuitoCompletoTests : IDisposable
     {
         var parametros = new ParametrosService(_repo);
         var contas = new ContasService(_repo);
-        var pendencias = new PendenciaService(_repo, parametros);
 
         return new PainelDirecaoService(
             _repo,
@@ -380,9 +379,7 @@ public class CircuitoCompletoTests : IDisposable
             contas,
             new RecebiveisService(_repo),
             new FechamentoCaixaService(_repo),
-            pendencias,
             new InadimplenciaService(_repo, _financeiro),
-            _receitaGlosada,
             new MetaService(_repo, _financeiro, new IndicadoresService(_repo, parametros)),
             new OrcamentoService(_repo, contas),
             new ConsultorioService(_repo),
@@ -424,12 +421,12 @@ public class CircuitoCompletoTests : IDisposable
     }
 
     /// <summary>
-    /// A glosa também atravessa até a direção: o painel tem um alerta próprio para
-    /// "receita que o convênio recusou e ainda está contada". Sem ele, a única pessoa que
-    /// pode decidir recorrer descobriria o buraco no fechamento do mês.
+    /// A glosa NÃO atravessa até a direção desde 21/12/2026 (decisão da direção: "guias não é
+    /// baseamento para nada"): a guia glosada continua no app do Faturamento, e a mesa não abre
+    /// alerta nem conta receita por ela.
     /// </summary>
     [Fact]
-    public async Task Receita_glosada_aparece_como_alerta_proprio_no_painel()
+    public async Task Receita_glosada_nao_vira_alerta_no_painel_da_direcao()
     {
         var pacienteId = await CriarPacienteAsync();
         var agendamento = await MarcarAsync(pacienteId, new TimeOnly(9, 0));
@@ -450,9 +447,9 @@ public class CircuitoCompletoTests : IDisposable
 
         var painel = await MontarPainel().MontarAsync(Dia);
 
-        painel.GuiasComReceitaGlosada.Should().Be(1);
-        painel.ValorReceitaGlosada.Should().Be(150m,
-            "receita fantasma é a pior espécie de número errado, porque tem cara de exato");
+        painel.Alertas.Should().NotContain(a => a.Titulo.Contains("glosa", StringComparison.OrdinalIgnoreCase),
+            "a mesa da direção não se baseia em guia");
+        painel.NaoVerificados.Should().NotContain("Receita glosada");
     }
 
     /// <summary>
@@ -537,14 +534,12 @@ public class CircuitoCompletoTests : IDisposable
     }
 
     /// <summary>
-    /// A guia já faturada sem evolução é OUTRO alerta — mais grave.
-    ///
-    /// A sessão sem registro é prontuário incompleto; a guia sem registro é uma cobrança
-    /// sem o documento que a sustenta, e é ela que o convênio pede quando audita. O painel
-    /// precisa distinguir as duas, senão a direção trata as duas do mesmo jeito.
+    /// A sessão sem evolução é o MESMO alerta com ou sem guia emitida (21/12/2026: "guias não é
+    /// baseamento para nada"): antes a guia subia o alerta a perigo e a Mesa dizia "já com guia
+    /// emitida". Agora conta a sessão, e a guia não muda a gravidade.
     /// </summary>
     [Fact]
-    public async Task Guia_faturada_sem_evolucao_sobe_como_perigo()
+    public async Task Sessao_sem_evolucao_com_guia_e_o_mesmo_aviso_de_sempre()
     {
         var paciente = await CriarPacienteAsync();
         var ontem = DiaComCorte.AddDays(-1);
@@ -558,10 +553,10 @@ public class CircuitoCompletoTests : IDisposable
 
         var painel = await MontarPainel().MontarAsync(DiaComCorte);
 
-        painel.SessoesSemEvolucaoComGuia.Should().Be(1);
+        painel.SessoesSemEvolucao.Should().Be(1);
         painel.Alertas.Should().Contain(a =>
             a.Assunto == AssuntoDirecao.ProntuarioEmAberto
-            && a.Gravidade == GravidadeDirecao.Perigo);
+            && a.Gravidade == GravidadeDirecao.Aviso);
     }
 
     /// <summary>

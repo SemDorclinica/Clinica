@@ -61,8 +61,8 @@ public class PrecosParticularNaTelaTests
         var todas = new[] { Linha(true, 1), Linha(false, 2), Linha(true, 3) };
         PrecosParticularNaTela.Filtrar(todas, true).Select(l => l.PrecoId).Should().Equal(1, 3);
         PrecosParticularNaTela.Filtrar(todas, false).Should().HaveCount(3);
-        PrecosParticularNaTela.Resumo(todas, 3, false).Should().Be("3 preço(s) cadastrado(s) · 2 valendo hoje.");
-        PrecosParticularNaTela.Resumo(todas, 2, true).Should().Be("2 de 3 preço(s) valendo hoje.");
+        PrecosParticularNaTela.Resumo(todas, 3, false).Should().Be("3 preços cadastrados · 2 valendo hoje.");
+        PrecosParticularNaTela.Resumo(todas, 2, true).Should().Be("2 de 3 preços valendo hoje.");
         PrecosParticularNaTela.Resumo([], 0, false).Should().Contain("Nenhum preço cadastrado");
     }
 

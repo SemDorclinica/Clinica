@@ -1,6 +1,7 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -103,7 +104,7 @@ public sealed class AutorizacaoService
         {
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = novo ? "AutorizacaoCriada" : "AutorizacaoAlterada",
-            Detalhe = $"Senha {autorizacao.Numero ?? "(sem número)"}: {autorizacao.QuantidadeAutorizada} sessão(ões)"
+            Detalhe = $"Senha {autorizacao.Numero ?? "(sem número)"}: {Plural.Contar(autorizacao.QuantidadeAutorizada, "sessão", "sessões")}"
                       + (mudouCota ? $" (antes {quantidadeAnterior})" : string.Empty)
                       + $", válida até {autorizacao.DataValidade:dd/MM/yyyy}"
                       + (autorizacao.Encerrada ? " — encerrada" : string.Empty),
@@ -124,7 +125,7 @@ public sealed class AutorizacaoService
             {
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
                 Acao = "AutorizacaoRemovida",
-                Detalhe = $"Senha {autorizacao.Numero ?? "(sem número)"}, {autorizacao.QuantidadeAutorizada} sessão(ões)",
+                Detalhe = $"Senha {autorizacao.Numero ?? "(sem número)"}, {Plural.Contar(autorizacao.QuantidadeAutorizada, "sessão", "sessões")}",
                 PacienteId = autorizacao.PacienteId
             }, ct);
 

@@ -1,10 +1,10 @@
-<header class="cabecalho">
+<header class="cabecalho @(Embutido ? "embutido" : null)">
     <div class="cabecalho-texto">
-        @if (!string.IsNullOrWhiteSpace(SobretituloAVista))
+        @if (!Embutido && !string.IsNullOrWhiteSpace(SobretituloAVista))
         {
             <p class="sobretitulo">@SobretituloAVista</p>
         }
-        <h1>@Titulo</h1>
+        @if (Embutido) { <h2>@Titulo</h2> } else { <h1>@Titulo</h1> }
         @if (!string.IsNullOrWhiteSpace(Subtitulo))
         {
             <p class="subtitulo">@Subtitulo</p>
@@ -22,6 +22,9 @@
     /// <summary>O nome do valor em cascata que a moldura da v2 manda com o setor ativo (D48).</summary>
     public const string SetorDaNavegacao = "SetorDaNavegacao";
 
+    /// <summary>O nome do valor em cascata com o rótulo da aba à vista na v2: a mesma tela tem um nome na Recepção e outro na Gestão.</summary>
+    public const string AbaDaNavegacao = "AbaDaNavegacao";
+
     /// <summary>
     /// O setor da barra da v2 (D48, homologação 19/12/2026): o sobretítulo fixo de cada tela é o lugar da
     /// navegação antiga ("Financeiro · Caixa") e, na v2, a tela mora noutro setor. Nulo fora da v2.
@@ -33,6 +36,8 @@
         || string.Equals(Setor.Trim(), Titulo.Trim(), StringComparison.CurrentCultureIgnoreCase) ? Sobretitulo : Setor;
     [Parameter, EditorRequired] public string Titulo { get; set; } = string.Empty;
     [Parameter] public string? Subtitulo { get; set; }
+    /// <summary>A tela aberta DENTRO de outra (21/12/2026): o título vira o de uma seção, sem sobretítulo — a página já tem o h1 dela.</summary>
+    [Parameter] public bool Embutido { get; set; }
     /// <summary>As ações da página (botões, período), à direita do título.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 }

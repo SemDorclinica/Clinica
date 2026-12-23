@@ -138,4 +138,70 @@ public sealed class ClinicoHttpTests
             await factory.DisposeAsync();Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Directory.Delete(pasta,true);
         }
     }
+    /// <summary>
+    /// A EVOLUÇÃO PENDENTE no posto (dez/2026, pedido do dono): o paciente chegou ONTEM e a médica não evoluiu.
+    /// Hoje o /dia traz a pendência (campo novo, aditivo) e salvar a evolução, mesmo sem o pedido de concluir,
+    /// conclui o atendimento no servidor com a data do horário: a sessão passa a contar e sai da lista.
+    /// </summary>
+    [Fact]
+    public async Task Evolucao_de_dia_anterior_aparece_no_dia_e_salvar_conclui_com_a_data_do_horario()
+    {
+        var pasta=Path.Combine(Path.GetTempPath(),"clinica-clinico-pendente-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(pasta);
+        await File.WriteAllTextAsync(Path.Combine(pasta,"index.html"),"<!doctype html><title>Dados fictícios</title>");
+        await using var factory=new WebApplicationFactory<Program>().WithWebHostBuilder(b=>
+        {
+            b.UseEnvironment("Development");b.UseSetting("Portal:Demo","true");
+            b.UseSetting("ConnectionStrings:Clinica","");b.UseSetting("Portal:Interface",pasta);
+            b.UseSetting("Portal:BancoDemo",Path.Combine(pasta,"demo.db"));
+        });
+        using var client=factory.CreateClient(new(){AllowAutoRedirect=false});
+        async Task<JsonNode> Get(string path)=>JsonNode.Parse(await client.GetStringAsync(path))!;
+        try
+        {
+            client.DefaultRequestHeaders.Add("X-CSRF-TOKEN",(string?)(await Get("/api/sessao"))["csrf"]);
+            Assert.Equal(HttpStatusCode.OK,(await client.PostAsJsonAsync("/api/entrar",new {login="medica.demo",senha="TabletDemo#2026"})).StatusCode);
+            client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+            client.DefaultRequestHeaders.Add("X-CSRF-TOKEN",(string?)(await Get("/api/sessao"))["csrf"]);
+            var dia=await Get("/api/clinico/dia");
+            Assert.Equal(0,(int)dia["evolucoesPendentes"]!["total"]!);
+            var id=(int)dia["horarios"]!.AsArray()[0]!["id"]!;
+            DateTime chegada;
+            using(var scope=factory.Services.CreateScope())
+            {
+                var db=scope.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+                var ag=await db.Agendamentos.SingleAsync(a=>a.Id==id);
+                ag.DataHora=ag.DataHora.AddDays(-1);ag.ChegadaEm=ag.ChegadaEm!.Value.AddDays(-1);chegada=ag.ChegadaEm.Value;
+                ag.ModalidadePrevista=ModalidadeAtendimento.BsvApenas;ag.ModalidadeCodigo=nameof(ModalidadeAtendimento.BsvApenas);
+                await db.SaveChangesAsync();
+            }
+            var pendentes=(await Get("/api/clinico/dia"))["evolucoesPendentes"]!;
+            Assert.Equal(1,(int)pendentes["total"]!);
+            Assert.Equal(id,(int)pendentes["sessoes"]![0]!["id"]!);
+            Assert.True((bool)pendentes["sessoes"]![0]!["semConclusao"]!);
+            Assert.Equal(1,(int)(await Get("/api/posto/pendencias"))["evolucoesPendentes"]!["total"]!);
+
+            var p=await Get($"/api/clinico/atendimentos/{id}");
+            var evolucao=p["evolucao"]!.DeepClone();evolucao["textoEvolucao"]="Evolução fictícia escrita no dia seguinte";
+            var salvar=new JsonObject {["idempotencia"]=Guid.NewGuid().ToString(),["evolucao"]=evolucao,["finalizar"]=false};
+            var resposta=await client.PostAsJsonAsync($"/api/clinico/atendimentos/{id}/salvar",salvar);
+            Assert.Equal(HttpStatusCode.OK,resposta.StatusCode);
+            Assert.True((bool)JsonNode.Parse(await resposta.Content.ReadAsStringAsync())!["finalizado"]!);
+
+            using(var scope=factory.Services.CreateScope())
+            {
+                var db=scope.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+                var ag=await db.Agendamentos.SingleAsync(a=>a.Id==id);
+                Assert.Equal(StatusAgendamento.Realizado,ag.Status);
+                var atendimento=await db.Atendimentos.SingleAsync(a=>a.Id==ag.AtendimentoId);
+                Assert.Equal(DateOnly.FromDateTime(chegada),atendimento.Data);
+                Assert.Equal(chegada,atendimento.RealizadoEm);
+            }
+            Assert.Equal(0,(int)(await Get("/api/clinico/dia"))["evolucoesPendentes"]!["total"]!);
+        }
+        finally
+        {
+            await factory.DisposeAsync();Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Directory.Delete(pasta,true);
+        }
+    }
 }

@@ -25,7 +25,7 @@
 @inject IJSRuntime JS
 
 <div class="pagina aa @(_carregando && _painel is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Direção · Desempenho" Titulo="Auditoria do atendimento"
+    <CabecalhoPagina Sobretitulo="Direção" Titulo="Auditoria do atendimento"
                      Subtitulo="Como as secretárias atendem no WhatsApp: os números de cada uma e as conversas da semana para conferir.">
         @if (_aberto is null)
         {
@@ -59,7 +59,7 @@
     {
         <section class="cartao lista-cartao">
             <EstadoVazio Titulo="O WhatsApp da clínica ainda não foi ligado aqui" Icone="chat"
-                         Descricao="A auditoria lê as conversas do CRM. A direção informa o endereço do CRM em Administração → Configurações → Integrações." />
+                         Descricao="A auditoria lê as conversas do CRM. A direção informa o endereço do CRM em Administração → Configurações → Mensagens e integrações." />
         </section>
     }
     else if (_semPermissao is not null)

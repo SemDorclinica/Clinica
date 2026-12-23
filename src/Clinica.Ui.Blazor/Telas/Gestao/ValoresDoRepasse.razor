@@ -1,0 +1,279 @@
+@*
+  VALORES DO REPASSE (21/12/2026, nova Gestão; antes a metade de cima da tela "Repasse"): quanto cada profissional recebe
+  por atendimento, numa grade profissional × tipo ("Dr. Lucas 150,00 80,00 40,00 30,00"). Cada célula é um botão que abre a
+  gaveta (ValorDoRepasseForm) com o valor em reais ou em percentual, a conta preço → repasse → fica e as exceções por
+  convênio. A especialidade com valor próprio é uma sublinha da Consulta.
+  O que a grade mostra mora em ValoresDoRepasseNaTela; gravar, em RepasseService.DefinirValoresAsync. A regra antiga (sem
+  tipo ou por modalidade) continua valendo, aparece como está e não é convertida: o repasse já calculado não muda.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina repasse-valores-tela @(Carregando && _grade is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Financeiro · Repasse" Titulo="Valores do repasse"
+                     Subtitulo="Quanto cada profissional recebe por atendimento, em reais ou em percentual do produzido.">
+        <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+        <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+    </CabecalhoPagina>
+
+    @* Mês que já passou (dez/2026, homologação): só para consulta. Clicar num valor de novembro mudava a regra "a partir
+       de" novembro, e com ela o repasse de um mês que já passou. *@
+    <section class="cartao lista-cartao repasse-valores @(SoConsulta ? "so-consulta" : null)" aria-label="Valores por profissional">
+        <div class="cartao-titulo">
+            <div>
+                <h2>Valores em @Formato.MesNaFrase(_mes)</h2>
+                @if (SoConsulta)
+                {
+                    <p class="repasse-so-consulta">
+                        <span>@ValoresDoRepasseNaTela.AvisoSoConsulta(_mes)</span>
+                        <button type="button" class="link" @onclick="IrParaOMesAtualAsync">Ir para o mês atual</button>
+                    </p>
+                }
+                else
+                {
+                    <p>Clique num valor para mudar a partir deste mês. O padrão vale para todos os convênios e o particular; os meses anteriores não mudam.</p>
+                }
+                @if (GradeVisivel.Any(g => g.Celulas.Any(c => c.FaltaNoMes)))
+                {
+                    @* A borda tracejada, por escrito (D197, WCAG 1.4.1). O leitor de tela já ouve isto no nome de cada botão. *@
+                    <div class="legenda" aria-hidden="true"><span><i class="amostra repasse-falta"></i>Falta no mês: tem sessão, sem valor</span></div>
+                }
+            </div>
+            <div class="segmentado" role="group" aria-label="Quais profissionais">
+                <button type="button" aria-pressed="@(_soSemValor ? "false" : "true")" @onclick="() => _soSemValor = false">Todos</button>
+                <button type="button" aria-pressed="@(_soSemValor ? "true" : "false")" @onclick="() => _soSemValor = true">Falta valor@(FaltamValor > 0 ? $" ({FaltamValor})" : null)</button>
+            </div>
+        </div>
+        @if (_falhou)
+        {
+            <FalhaDeLeitura Titulo="Não foi possível ler os valores do repasse" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" />
+        }
+        else if (_grade is null)
+        {
+            <div class="cartao-corpo"><Esqueleto Altura="220" /></div>
+        }
+        else if (_grade.Count == 0)
+        {
+            <EstadoVazio Icone="pessoas" Titulo="Nenhum profissional ativo" Descricao="Cadastre a equipe em Profissionais para definir o repasse." />
+        }
+        else if (!GradeVisivel.Any())
+        {
+            <EstadoVazio Icone="ok" Titulo="Nenhum valor faltando" Descricao="@($"Toda sessão de {Formato.MesNaFrase(_mes)} tem valor de repasse definido.")">
+                <button type="button" class="botao" @onclick="() => _soSemValor = false">Mostrar todos</button>
+            </EstadoVazio>
+        }
+        else
+        {
+            @if (_faltaNaoLida)
+            {
+                <div class="repasse-aviso-mes"><Aviso Tom="atencao" Texto="As sessões do mês não puderam ser lidas: a grade não sabe dizer o que falta. Os valores estão certos." /></div>
+            }
+            <div class="tabela-rolagem">
+                <table class="lista repasse-grade">
+                    <thead>
+                        <tr><th>Profissional</th>
+                            @foreach (var t in _colunas) { <th class="repasse-coluna">@ValoresDoRepasseNaTela.Rotulo(t)</th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var g in GradeVisivel)
+                        {
+                            <tr @key="g.ProfissionalId">
+                                <td>
+                                    <span class="principal">@g.Profissional</span>
+                                    @if (g.ParticularSemValor)
+                                    {
+                                        <div class="suave tom-perigo">Sessão particular sem valor neste mês</div>
+                                    }
+                                    @if (g.RegrasAntigas.Count > 0)
+                                    {
+                                        @* As regras de antes da grade (percentual, sem tipo, por modalidade) continuam valendo. *@
+                                        <div class="suave repasse-antigas">
+                                            <span>Regra antiga: @string.Join("; ", g.RegrasAntigas.Select(ValoresDoRepasseNaTela.DescricaoDaAntiga))</span>
+                                            <button type="button" class="link" disabled="@(!PodeMudarValores || _ocupado)"
+                                                    title="@(SoConsulta ? TituloSoConsulta : PodeEditar ? "Encerra as regras antigas no fim do mês anterior; daí em diante valem os valores da grade" : "Seu acesso não permite mexer nos repasses.")"
+                                                    @onclick="() => EncerrarAntigasAsync(g)">Usar só os valores da grade</button>
+                                        </div>
+                                    }
+                                </td>
+                                @foreach (var c in g.Celulas)
+                                {
+                                    <td class="direita repasse-celula">
+                                        <button type="button" class="repasse-valor @ClasseDaCelula(c)" disabled="@(!PodeMudarValores)"
+                                                aria-label="@ValoresDoRepasseNaTela.NomeDoBotao(g.Profissional, c)"
+                                                title="@TituloDaCelula(c)"
+                                                @onclick="() => AbrirValor(g, c.Tipo)">
+                                            <span class="repasse-numero">@c.Texto</span>
+                                            @if (c.NotaDaGrade is { } excecoes) { <span class="repasse-nota">@excecoes</span> }
+                                        </button>
+                                        @if (c.DasEspecialidades.Count > 0)
+                                        {
+                                            @* Os valores próprios da consulta de especialidade (dez/2026): cada um abre o formulário nela. *@
+                                            <div class="repasse-especialidades">
+                                                @foreach (var e in c.DasEspecialidades)
+                                                {
+                                                    <button type="button" class="link" disabled="@(!PodeMudarValores)" @key="e.Codigo ?? ValoresDoRepasseNaTela.CodigoQualquerEspecialidade"
+                                                            aria-label="@ValoresDoRepasseNaTela.NomeDoBotao(g.Profissional, e)"
+                                                            title="@(SoConsulta ? TituloSoConsulta : "Consulta de especialidade, " + e.Nome)"
+                                                            @onclick="() => AbrirValor(g, c.Tipo, e.Codigo ?? ValoresDoRepasseNaTela.CodigoQualquerEspecialidade)">@e.Texto</button>
+                                                }
+                                            </div>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (!_soSemValor && Recolhidos > 0)
+            {
+                <div class="cartao-rodape-linha">
+                    <button type="button" class="link" aria-expanded="@(_mostrarRecolhidos ? "true" : "false")" @onclick="() => _mostrarRecolhidos = !_mostrarRecolhidos">
+                        @(_mostrarRecolhidos ? "Esconder quem não tem repasse" : Recolhidos == 1 ? "1 profissional sem repasse neste mês" : $"{Recolhidos.ToString(Formato.PtBr)} profissionais sem repasse neste mês")
+                    </button>
+                </div>
+            }
+        }
+    </section>
+</div>
+
+@if (_valor is { } v)
+{
+    <ValorDoRepasseForm ProfissionalId="v.ProfissionalId" Profissional="@v.Profissional" Tipo="v.Tipo" Especialidade="@v.Especialidade" Mes="_mes"
+                        Regras="@RegrasDoMes(v.ProfissionalId)" AoFechar="() => _valor = null" AoConcluir="GravouValorAsync" />
+}
+
+@code {
+    private DateOnly _mes = MesAtual;
+    private IReadOnlyList<LinhaDeValoresDoRepasse>? _grade;
+    private IReadOnlyList<TipoCodigo> _colunas = ValoresDoRepasseNaTela.ColunasFixas;
+    private IReadOnlyList<RegraRepasse> _regras = [];
+    private HashSet<int> _semRegraNoMes = [];
+    private bool Carregando, _falhou, _faltaNaoLida, _soSemValor, _mostrarRecolhidos, _ocupado;
+    private string? _erro;
+    private int _geracao;
+    private (int ProfissionalId, string Profissional, TipoCodigo Tipo, string? Especialidade)? _valor;
+
+    private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
+
+    /// <summary>Hoje NA CLÍNICA (America/Sao_Paulo), para o servidor em outro fuso não travar o mês atual.</summary>
+    private static DateOnly HojeNaClinica => DateOnly.FromDateTime(HoraDaClinica.Agora());
+    private static DateOnly MesAtual => new(HojeNaClinica.Year, HojeNaClinica.Month, 1);
+    private bool SoConsulta => ValoresDoRepasseNaTela.SoConsulta(_mes, HojeNaClinica);
+    private bool PodeMudarValores => PodeEditar && !SoConsulta;
+    private const string TituloSoConsulta = "Mês que já passou: só para consulta. Volte para o mês atual para mudar.";
+
+    /// <summary>Quem falta: os MESMOS profissionais da pendência do Repasse do mês (TemSessaoSemRegra), mais a célula marcada.</summary>
+    private bool Falta(LinhaDeValoresDoRepasse g) => g.FaltaValor || _semRegraNoMes.Contains(g.ProfissionalId);
+    private int FaltamValor => (_grade ?? []).Count(Falta);
+    private bool EhRecolhida(LinhaDeValoresDoRepasse g) => g.SemRepasse && !Falta(g);
+    /// <summary>Quantos ficam recolhidos; nenhum enquanto a clínica ainda não definiu valor para ninguém.</summary>
+    private int Recolhidos => (_grade ?? []).All(EhRecolhida) ? 0 : (_grade ?? []).Count(EhRecolhida);
+
+    private IEnumerable<LinhaDeValoresDoRepasse> GradeVisivel => (_grade ?? [])
+        .Where(g => _soSemValor ? Falta(g) : _mostrarRecolhidos || Recolhidos == 0 || !EhRecolhida(g));
+
+    private static string? ClasseDaCelula(CelulaDoRepasse c)
+        => c.FaltaNoMes ? "falta vazio" : c.Regra is not null ? null : c.RegraAntiga is not null ? "antiga" : "vazio";
+
+    private string TituloDaCelula(CelulaDoRepasse c)
+        => SoConsulta ? TituloSoConsulta
+            : !PodeEditar ? "Seu acesso não permite mexer nos repasses."
+            : c.FaltaNoMes ? "Falta no mês. Clique para definir o valor por atendimento"
+            : c.RegraAntiga is not null && c.Regra is null ? "Regra antiga. Clique para definir o valor por atendimento"
+            : "Mudar o valor";
+
+    private IReadOnlyList<RegraRepasse> RegrasDoMes(int profissionalId)
+        => _regras.Where(r => r.ProfissionalId == profissionalId && ValoresDoRepasseNaTela.ValeNoMes(r, _mes)).ToList();
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private Task TrocarMesAsync(DateOnly mes) { _mes = mes; return CarregarAsync(); }
+    private Task IrParaOMesAtualAsync() => TrocarMesAsync(MesAtual);
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        Carregando = true;
+        IReadOnlyList<LinhaDoRepasseDoMes>? linhas = null;
+        IReadOnlyList<RegraRepasse>? regras = null;
+        IReadOnlyList<Profissional>? equipe = null;
+        string? erro = null;
+        try
+        {
+            using var escopo = Escopo();
+            regras = await escopo.ServiceProvider.GetRequiredService<RepasseService>().RegrasAsync();
+            equipe = await escopo.ServiceProvider.GetRequiredService<EquipeService>().ProfissionaisAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — valores do repasse não puderam ser lidos", ex);
+            erro = FalhaNaTela.Frase(ex);
+        }
+        // As sessões do mês só marcam o que falta: se falharem, a grade abre sem as marcas e diz isso.
+        if (erro is null)
+        {
+            try
+            {
+                using var escopo = Escopo();
+                linhas = await escopo.ServiceProvider.GetRequiredService<RepasseService>().DoMesAsync(_mes);
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — sessões do mês não puderam ser lidas; a grade não marca o que falta", ex);
+            }
+        }
+        if (geracao != _geracao || Descartada) return;
+        _falhou = regras is null || equipe is null;
+        _erro = erro;
+        _faltaNaoLida = !_falhou && linhas is null;
+        if (regras is not null && equipe is not null)
+        {
+            _regras = regras;
+            _colunas = ValoresDoRepasseNaTela.Colunas(regras);
+            _grade = ValoresDoRepasseNaTela.Montar(equipe, regras, _mes, linhas);
+            _semRegraNoMes = (linhas ?? []).Where(l => l.TemSessaoSemRegra).Select(l => l.ProfissionalId).ToHashSet();
+        }
+        Carregando = false;
+    }
+
+    /// <summary>Abre o valor da célula; com <paramref name="especialidade"/>, o da consulta daquela especialidade.</summary>
+    private void AbrirValor(LinhaDeValoresDoRepasse g, TipoCodigo tipo, string? especialidade = null)
+    {
+        if (SoConsulta) return;
+        if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
+        _valor = (g.ProfissionalId, g.Profissional, tipo, especialidade);
+    }
+
+    private async Task GravouValorAsync()
+    {
+        _valor = null;
+        Notificacoes.Sucesso($"Valor gravado a partir de {Formato.MesNaFrase(_mes)}.");
+        await CarregarAsync();
+    }
+
+    private async Task EncerrarAntigasAsync(LinhaDeValoresDoRepasse g)
+    {
+        if (SoConsulta) return;
+        if (!Exigir(Permissao.EditarFinanceiro, "mexer nos repasses")) return;
+        if (!await Dialogos.ConfirmarAsync("Usar só os valores da grade",
+                $"As regras antigas de {g.Profissional} deixam de valer a partir de {Formato.MesNaFrase(_mes)}; daí em diante valem só os valores da grade. "
+                + "O que já foi fechado não muda.", confirmar: "Encerrar regras antigas")) return;
+        var mes = _mes;
+        _ocupado = true;
+        try
+        {
+            if (await ExecutarAsync(async () =>
+                {
+                    using var escopo = Escopo();
+                    await escopo.ServiceProvider.GetRequiredService<RepasseService>().EncerrarRegrasAntigasAsync(g.ProfissionalId, mes, Operador);
+                }, "Blazor — regras antigas do repasse não puderam ser encerradas", "Regras antigas encerradas."))
+                await CarregarAsync();
+        }
+        finally { _ocupado = false; }
+    }
+}

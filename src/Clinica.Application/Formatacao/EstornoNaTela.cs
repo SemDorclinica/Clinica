@@ -18,12 +18,12 @@ public static class EstornoNaTela
 
     public static string Subtitulo(PreviaDoEstorno p) => $"{p.Paciente} · {p.Modalidade} · {p.Data.ToString("dd/MM/yyyy", PtBr)}";
 
-    /// <summary>As GUIAS saem sempre: são a razão do estorno.</summary>
-    public static string Guias(PreviaDoEstorno p) => p.GuiasAnulaveis switch
+    /// <summary>O registro do procedimento sai sempre: é a razão do estorno.</summary>
+    public static string Procedimentos(PreviaDoEstorno p) => p.GuiasAnulaveis switch
     {
-        0 => "Não há guia em aberto para anular.",
-        1 => "1 guia será anulada (fica no histórico, marcada como estornada).",
-        var n => $"{n} guias serão anuladas (ficam no histórico, marcadas como estornadas)."
+        0 => "Não há procedimento em aberto para anular.",
+        1 => "O procedimento registrado será anulado (fica no histórico, marcado como estornado).",
+        var n => $"{n} procedimentos registrados serão anulados (ficam no histórico, marcados como estornados)."
     };
 
     public static string? RotuloCaixa(PreviaDoEstorno p)
@@ -73,7 +73,7 @@ public static class EstornoNaTela
         : c.EhTitular ? null // o parceiro ainda não foi atendido: o estorno dela é o de sempre, o casal continua
         : c.FraseSoUm;
 
-    /// <summary>O que impede a escolha feita (guia do outro já baixada; repasse fechado na troca de titular).</summary>
+    /// <summary>O que impede a escolha feita (o procedimento do outro já tratado pelo Faturamento; repasse fechado na troca de titular).</summary>
     public static string? ImpedimentoDoCasal(PreviaDoEstorno p, bool casalInteiro)
         => p.Casal is { Pergunta: true } c ? (casalInteiro ? c.ImpedimentoCasalInteiro : c.ImpedimentoSoUm) : null;
 

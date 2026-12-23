@@ -97,9 +97,9 @@ public class LeiturasRepasseResultadoProducaoTests
     {
         LeituraDoResultado.ResumoDosTetos([]).Should().StartWith("Nenhum teto definido");
         LeituraDoResultado.ResumoDosTetos([new OrcamentoApurado(1, "A", 10m, 5m, null)])
-            .Should().Be("1 categoria(s) com teto — nenhuma estourou.");
+            .Should().Be("1 categoria com teto — nenhuma estourou.");
         LeituraDoResultado.ResumoDosTetos([new OrcamentoApurado(1, "A", 10m, 50m, null), new OrcamentoApurado(2, "B", 10m, 5m, null)])
-            .Should().Be("1 de 2 categoria(s) passaram do teto.");
+            .Should().Be("1 de 2 categorias passou do teto.");
     }
 
     // ==================== Produção ====================

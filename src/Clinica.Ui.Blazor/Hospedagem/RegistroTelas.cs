@@ -45,8 +45,8 @@ public static class RegistroTelas
         // Singleton: a conversa que a aba WhatsApp deve abrir (quem pede é o "Escrever no WhatsApp"
         // de outra tela antes de navegar; quem lê é a aba, na abertura e a cada volta).
         servicos.TryAddSingleton<PedidoDeConversaNoCrm>();
-        // Singleton: o Acompanhamento deve abrir na fila de retornos (quem pede é o Início).
-        servicos.TryAddSingleton<PedidoDoAcompanhamento>();
+        // A ação escolhida no Ctrl K ("Receber compra"): a tela abre já no formulário (21/12/2026).
+        servicos.TryAddSingleton<PedidoDeAcao>();
         return servicos;
     }
 }

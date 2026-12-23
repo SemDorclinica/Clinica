@@ -45,7 +45,7 @@
         if (_avisos?.LinhaDoPrazo is { } linhaDoPrazo)
         {
             // O prazo mora na aba Prazos desde o #15: "precos-convenio" abria a tabela de preço, sem prazo nenhum.
-            pendencias.Add((linhaDoPrazo, "prazos-convenio", "Informar o prazo"));
+            pendencias.Add((linhaDoPrazo, "precos-e-prazos", "Informar o prazo"));
         }
         if (_avisos is { AvisosDePreco: { Count: > 0 } semPrecoCadastrado })
         {
@@ -154,7 +154,7 @@
         <div class="previsao-graficos">
         <section class="cartao" aria-label="Previsto mês a mês">
             <div class="cartao-corpo">
-                <div class="cartao-titulo"><div><h2>Previsto</h2><p>Mês a mês, até @Formato.Mes(_mes)</p></div></div>
+                <div class="cartao-titulo"><div><h2>Previsto</h2><p>Mês a mês, até @Formato.MesNaFrase(_mes)</p></div></div>
                 @if (_serie is null)
                 {
                     <Esqueleto Altura="140" />
@@ -168,7 +168,7 @@
         </section>
         <section class="cartao" aria-label="Recebido mês a mês">
             <div class="cartao-corpo">
-                <div class="cartao-titulo"><div><h2>Recebido</h2><p>Mês a mês, até @Formato.Mes(_mes)</p></div></div>
+                <div class="cartao-titulo"><div><h2>Recebido</h2><p>Mês a mês, até @Formato.MesNaFrase(_mes)</p></div></div>
                 @if (_serie is null)
                 {
                     <Esqueleto Altura="140" />

@@ -1,0 +1,171 @@
+@*
+  FECHAR O REPASSE, um ou vários de uma vez (21/12/2026, nova Gestão): a prévia do que vai ser lançado a pagar (sessões,
+  por pagador, o que fica de fora), o vencimento escolhido e, se a pessoa quiser, os demonstrativos num PDF só.
+
+  Cada profissional é um fechamento próprio (RepasseService.ApurarDoMesAsync, num escopo por profissional): o que falhar
+  não derruba os outros, e a linha diz por quê. O vencimento nunca nasce vencido: a data que já passou nem é escolhida
+  aqui, nem é aceita pelo serviço. O valor é recalculado na gravação; se mudou desde a prévia, a tela diz.
+*@
+@using Clinica.Application.Modelos
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="@(Linhas.Count == 1 ? $"Fechar o repasse de {Linhas[0].Profissional}" : "Fechar os repasses prontos")"
+       Subtitulo="@($"{Formato.Mes(Mes)} · cada um vira uma conta a pagar")" Largura="largo" AoFechar="FecharAsync">
+    <ChildContent>
+        <div class="tabela-rolagem">
+            <table class="lista fechar-previa" aria-label="Prévia do fechamento">
+                <thead>
+                    <tr>@if (Linhas.Count > 1) { <th aria-label="Fechar"></th> }
+                        <th>Profissional</th><th class="direita">Sessões</th><th>Por pagador</th><th class="direita">Repasse</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in Linhas)
+                    {
+                        <tr @key="l.ProfissionalId">
+                            @if (Linhas.Count > 1)
+                            {
+                                <td><label class="fechar-caixa"><input type="checkbox" aria-label="@($"Fechar o repasse de {l.Profissional}")" checked="@_escolhidos.Contains(l.ProfissionalId)"
+                                           disabled="@(_ocupado || _concluido)" @onchange="e => Escolher(l.ProfissionalId, e.Value is true)" /></label></td>
+                            }
+                            <td>
+                                <span class="principal">@l.Profissional</span>
+                                @foreach (var fora in FechamentoDoRepasse.FicaDeFora(l))
+                                {
+                                    <div class="suave">@fora</div>
+                                }
+                                @if (l.SessoesSemPreco > 0)
+                                {
+                                    <div class="suave">@ContaDoRepasseDoMes.SemPreco(l.SessoesSemPreco): o valor fixo não depende do preço.</div>
+                                }
+                                @if (l.SessoesDeMesesApurados > 0)
+                                {
+                                    <div class="suave">Inclui @ContaDoRepasseDoMes.PagasDepoisDaApuracao(l.SessoesDeMesesApurados).</div>
+                                }
+                                @if (_resultados.GetValueOrDefault(l.ProfissionalId) is { } resultado)
+                                {
+                                    <div class="@(resultado.Erro is null ? "tom-sucesso" : "tom-perigo")">@(resultado.Erro ?? "Fechado")</div>
+                                }
+                            </td>
+                            <td class="direita numero">@l.SessoesPagasNoApurar.ToString(Formato.PtBr)</td>
+                            <td class="suave">@FechamentoDoRepasse.TextoDosPagadores(l)</td>
+                            <td class="direita numero">@Formato.Dinheiro(l.Calculado)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>@if (Linhas.Count > 1) { <td></td> }
+                        <td>Total a pagar</td><td class="direita numero" data-rotulo="Sessões">@Escolhidas.Sum(l => l.SessoesPagasNoApurar).ToString(Formato.PtBr)</td><td></td>
+                        <td class="direita numero" data-rotulo="Repasse">@Formato.Dinheiro(Escolhidas.Sum(l => l.Calculado))</td></tr>
+                </tfoot>
+            </table>
+        </div>
+        @if (!_concluido)
+        {
+            <div class="campos">
+                <Campo Rotulo="Vencimento da conta a pagar" Obrigatorio="true" Dica="Hoje ou uma data adiante: a conta nunca nasce vencida.">
+                    <input type="date" class="campo" aria-label="Vencimento da conta a pagar" min="@Hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @bind="_vencimento" />
+                </Campo>
+            </div>
+            <label class="marcar"><input type="checkbox" @bind="_imprimir" /> @(Escolhidas.Count > 1 ? "Abrir os demonstrativos num PDF só ao terminar" : "Abrir o demonstrativo ao terminar")</label>
+        }
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        @if (_concluido)
+        {
+            <button type="button" class="botao primario" @onclick="FecharAsync">Voltar para a lista</button>
+        }
+        else
+        {
+            <button type="button" class="botao" disabled="@_ocupado" @onclick="FecharAsync">Cancelar</button>
+            <button type="button" class="botao primario" @onclick="ConfirmarAsync" disabled="@(_ocupado || Escolhidas.Count == 0 || !PodeEditar)"
+                    title="@(PodeEditar ? null : "Seu acesso não permite mexer nos repasses.")">
+                <Icone Nome="check" />@(_ocupado ? _andamento : Escolhidas.Count == 1 ? "Fechar o repasse" : $"Fechar {Escolhidas.Count.ToString(Formato.PtBr)} repasses")
+            </button>
+        }
+    </Rodape>
+</Modal>
+
+@code {
+    /// <summary>As linhas a fechar, já conferidas por <see cref="FechamentoDoRepasse.PodeFechar"/>.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<LinhaDoRepasseDoMes> Linhas { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Mes { get; set; }
+    /// <summary>Terminou: leva quem fechou e se é para abrir os demonstrativos.</summary>
+    [Parameter] public EventCallback<ResultadoDoFechamento> AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    /// <summary>Quem foi fechado, e se a pessoa pediu os demonstrativos.</summary>
+    public sealed record ResultadoDoFechamento(IReadOnlyList<int> Fechados, bool Imprimir);
+
+    private sealed record Resultado(string? Erro);
+
+    private readonly HashSet<int> _escolhidos = [];
+    private readonly Dictionary<int, Resultado> _resultados = [];
+    private DateOnly? _vencimento;
+    private bool _imprimir = true, _ocupado, _concluido;
+    private string? _mensagem, _andamento;
+
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+    private static DateOnly Hoje => DateOnly.FromDateTime(HoraDaClinica.Agora());
+    private IReadOnlyList<LinhaDoRepasseDoMes> Escolhidas => Linhas.Where(l => _escolhidos.Contains(l.ProfissionalId)).ToList();
+
+    protected override void OnInitialized()
+    {
+        foreach (var l in Linhas) _escolhidos.Add(l.ProfissionalId);
+        _vencimento = ContaDoRepasseDoMes.VencimentoDaConta(new DateOnly(Mes.Year, Mes.Month, 1).AddMonths(1).AddDays(-1), Hoje);
+    }
+
+    private void Escolher(int id, bool sim) { if (sim) _escolhidos.Add(id); else _escolhidos.Remove(id); }
+
+    private ResultadoDoFechamento Fechados() => new(_resultados.Where(r => r.Value.Erro is null).Select(r => r.Key).ToList(), _imprimir);
+
+    /// <summary>Se algum já fechou, sair é concluir: a lista atrás precisa reler.</summary>
+    private Task FecharAsync()
+        => _ocupado ? Task.CompletedTask : _resultados.Values.Any(r => r.Erro is null) ? AoConcluir.InvokeAsync(Fechados()) : AoFechar.InvokeAsync();
+
+    private async Task ConfirmarAsync()
+    {
+        if (_ocupado || _concluido) return;
+        _mensagem = null;
+        if (_vencimento is not { } vencimento) { _mensagem = "Escolha o vencimento da conta a pagar."; return; }
+        if (vencimento < Hoje) { _mensagem = ContaDoRepasseDoMes.MensagemVencimentoNoPassado; return; }
+        var escolhidas = Escolhidas;
+        _ocupado = true;
+        try
+        {
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "fechar repasses");
+            for (var i = 0; i < escolhidas.Count; i++)
+            {
+                var l = escolhidas[i];
+                _andamento = escolhidas.Count == 1 ? "Fechando…" : $"Fechando {i + 1} de {escolhidas.Count}…";
+                StateHasChanged();
+                try
+                {
+                    using var escopo = Escopos.CreateScope();
+                    var apurado = await escopo.ServiceProvider.GetRequiredService<RepasseService>()
+                        .ApurarDoMesAsync(l.ProfissionalId, Mes, SessaoUsuario.Atual.Operador, vencimento: vencimento);
+                    _resultados[l.ProfissionalId] = new Resultado((string?)null);
+                    if (apurado.Valor != l.Calculado)
+                        _mensagem = $"O repasse de {l.Profissional} mudou enquanto a prévia estava aberta: foi fechado em {Formato.Dinheiro(apurado.Valor)}.";
+                }
+                catch (Exception ex)
+                {
+                    Clinica.Application.Diagnostico.Registrar("Blazor — repasse do mês não pôde ser fechado", ex);
+                    _resultados[l.ProfissionalId] = new Resultado(FalhaNaTela.Frase(ex));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — fechamento do repasse não pôde começar", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+            return;
+        }
+        finally { _ocupado = false; _andamento = null; }
+        var falhas = _resultados.Values.Count(r => r.Erro is not null);
+        // Tudo certo e igual à prévia: volta sozinho. Falha ou valor que mudou fica à vista até a pessoa ler.
+        if (falhas == 0 && _mensagem is null) { await AoConcluir.InvokeAsync(Fechados()); return; }
+        _concluido = true;
+        if (falhas > 0) _mensagem = falhas == 1 ? "1 repasse não foi fechado: veja o motivo na linha." : $"{falhas} repasses não foram fechados: veja o motivo em cada linha.";
+    }
+}

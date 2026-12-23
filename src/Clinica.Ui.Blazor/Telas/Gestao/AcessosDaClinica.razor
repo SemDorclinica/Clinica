@@ -28,7 +28,7 @@
     {
         <section class="kpis" aria-label="Resumo dos acessos">
             <Kpi Rotulo="Usuários ativos" Valor="@r.Ativos.ToString(Formato.PtBr)" Icone="pessoas" Tom="sucesso"
-                 Nota="@($"{r.Inativos} inativo(s) — continuam na auditoria")" />
+                 Nota="@($"{Plural.Contar(r.Inativos, "inativo — continua", "inativos — continuam")} na auditoria")" />
             <Kpi Rotulo="Podem conceder acesso" Valor="@r.Gestores.ToString(Formato.PtBr)" Icone="cadeado" Tom="aviso"
                  Nota="inclusive a si mesmos — confira quem são" />
             <Kpi Rotulo="Ajustados à mão" Valor="@r.ComAjuste.ToString(Formato.PtBr)" Icone="ajustes" Tom="neutro"

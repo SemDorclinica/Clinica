@@ -1,5 +1,6 @@
 using System.Globalization;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -43,10 +44,10 @@ public static class ExamesDoPacienteNaTela
     public static string Resumo(int aguardando, int resultados, int arquivos, int anexosDeSessao)
     {
         var partes = new List<string>();
-        if (aguardando > 0) partes.Add($"{aguardando} pedido(s) aguardando resultado");
-        if (resultados > 0) partes.Add($"{resultados} resultado(s) registrado(s)");
-        if (arquivos > 0) partes.Add($"{arquivos} arquivo(s) da ficha");
-        if (anexosDeSessao > 0) partes.Add($"{anexosDeSessao} arquivo(s) anexado(s) a sessões");
+        if (aguardando > 0) partes.Add($"{Plural.Contar(aguardando, "pedido", "pedidos")} aguardando resultado");
+        if (resultados > 0) partes.Add($"{Plural.Contar(resultados, "resultado registrado", "resultados registrados")}");
+        if (arquivos > 0) partes.Add($"{Plural.Contar(arquivos, "arquivo", "arquivos")} da ficha");
+        if (anexosDeSessao > 0) partes.Add($"{Plural.Contar(anexosDeSessao, "arquivo anexado", "arquivos anexados")} a sessões");
         return partes.Count == 0 ? "Nenhum exame nem arquivo deste paciente ainda." : string.Join(" · ", partes);
     }
 

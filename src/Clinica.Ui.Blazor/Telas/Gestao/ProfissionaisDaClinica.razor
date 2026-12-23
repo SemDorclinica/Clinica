@@ -1,0 +1,372 @@
+@*
+  EQUIPE E REPASSE › PROFISSIONAIS (21/12/2026, nova Gestão): quem atende, onde, quando e quem está fora. Junta Profissionais
+  e salas com Folgas e férias, que eram duas abas.
+
+  - Uma lista: o que atende, o horário, o resumo do repasse (leva aos Valores do repasse) e a próxima ausência.
+  - "Lançar folga ou férias" no topo. A ausência é o fechamento de agenda de sempre: a agenda e a recepção já o respeitam.
+  - A sala é um filtro. O profissional não tem sala no cadastro; ela sai da agenda dos dias em volta de hoje.
+  - Embaixo, o que está fechado de hoje em diante, com as sessões que ficaram marcadas dentro.
+
+  As janelas são as mesmas da Recepção (ProfissionalForm, SalaForm, HorariosDeAtendimentoForm, BloqueioForm).
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@using Clinica.Domain.Regras
+@inherits TelaBase
+
+<div class="pagina profissionais-gestao @(Carregando && _painel is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Gestão · Equipe e repasse" Titulo="Profissionais"
+                     Subtitulo="Quem atende, onde, em que horário e quem está fora.">
+        <button type="button" class="botao" disabled="@(!PodeFecharAgenda)" title="@(PodeFecharAgenda ? null : "Seu acesso não permite fechar a agenda.")" @onclick="() => Fechar(null, null)"><Icone Nome="calendario" />Lançar folga ou férias</button>
+        <button type="button" class="botao primario" disabled="@(!PodeGerenciar)" title="@(PodeGerenciar ? null : SemAcesso)" @onclick="() => AbrirProfissional(0)"><Icone Nome="mais" />Novo profissional</button>
+        <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+    </CabecalhoPagina>
+
+    @if (_falhou)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível ler a equipe" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_painel is null)
+    {
+        <div class="cartao cartao-corpo"><Esqueleto Altura="320" /></div>
+    }
+    else
+    {
+        <section class="cartao lista-cartao" aria-label="Profissionais">
+            <div class="cartao-titulo">
+                <div><h2>@Plural.Contar(_painel.Ativos, "profissional ativo", "profissionais ativos")</h2>
+                    <p>@(_painel.ForaHoje == 0 ? "Ninguém está fora hoje." : $"{Plural.Contar(_painel.ForaHoje, "está", "estão")} fora hoje.")</p></div>
+            </div>
+            <div class="filtros">
+                <Campo Rotulo="Buscar" Classe="eq-busca">
+                    <div class="busca"><Icone Nome="busca" /><input class="campo" aria-label="Buscar profissional" placeholder="Nome, registro ou especialidade" @bind="_busca" @bind:event="oninput" maxlength="80" /></div>
+                </Campo>
+                <Campo Rotulo="Sala">
+                    <select class="campo" aria-label="Sala" @onchange="EscolherSala">
+                        <option value="" selected="@(_sala is null)">Todas as salas</option>
+                        @foreach (var s in _painel.Salas)
+                        {
+                            <option @key="s.Id" value="@s.Id" selected="@(_sala == s.Id)">@s.Nome@(s.Ativa ? null : " (inativa)")</option>
+                        }
+                    </select>
+                </Campo>
+                <label class="marcar"><input type="checkbox" @bind="_inativos" /><span>Mostrar inativos</span></label>
+                <button type="button" class="link" disabled="@(!PodeGerenciar)" title="@(PodeGerenciar ? null : SemAcesso)" @onclick="() => AbrirSala(0)">Nova sala</button>
+            </div>
+            @if (SalaEscolhida is { } sala)
+            {
+                <div class="profissionais-sala" aria-label="Sala escolhida">
+                    <span><b>@sala.Nome</b> · @TelaDaEquipe.Capacidade(sala.Capacidade)@(sala.Ativa ? null : " · inativa")</span>
+                    <span class="suave">Quem teve ou tem horário nesta sala nos últimos e nos próximos @EquipeDaClinicaNaTela.DiasDaAgenda dias.</span>
+                    <div class="repasse-acoes">
+                        <button type="button" class="botao mini" disabled="@(!PodeGerenciar)" title="@(PodeGerenciar ? null : SemAcesso)" @onclick="() => AbrirSala(sala.Id)">Editar sala</button>
+                        <button type="button" class="botao mini" disabled="@(!PodeFecharAgenda || !sala.Ativa)" @onclick="() => Fechar(null, sala.Id)">Fechar a sala</button>
+                        <button type="button" class="botao mini fantasma" disabled="@(!PodeGerenciar)" title="Só a sala que nunca foi usada; senão, desative em Editar sala" @onclick="() => ExcluirSalaAsync(sala)">Excluir sala</button>
+                    </div>
+                </div>
+            }
+            @if (_painel.Profissionais.Count == 0)
+            {
+                <EstadoVazio Icone="pessoas" Titulo="Nenhum profissional cadastrado" Descricao="Cadastre quem atende. Só o nome é obrigatório." />
+            }
+            else if (!Visiveis.Any())
+            {
+                <EstadoVazio Icone="busca" Titulo="Ninguém com este filtro" Descricao="Limpe a busca ou escolha todas as salas.">
+                    <button type="button" class="botao" @onclick="LimparFiltros">Limpar filtros</button>
+                </EstadoVazio>
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista profissionais-tabela">
+                        <thead><tr><th>Profissional</th><th>Atende</th><th>Horário</th>@if (VeRepasse) { <th>Repasse</th> }<th>Ausência</th><th aria-label="Ações"></th></tr></thead>
+                        <tbody>
+                            @foreach (var l in Visiveis)
+                            {
+                                var p = l.Cadastro;
+                                var cor = TelaDaEquipe.CorDaAgenda(p.Cor);
+                                <tr class="@(p.Ativo ? null : "apagada")" @key="l.Id">
+                                    <td>
+                                        <div class="eq-pessoa">
+                                            <span class="avatar eq-avatar @(cor is null ? null : "com-cor")" style="@(cor is null ? null : $"--eq-cor:{cor}")" aria-hidden="true">@TelaDaEquipe.Iniciais(p.Nome)</span>
+                                            <div class="eq-pessoa-texto">
+                                                <span class="principal">@p.Nome</span>
+                                                @if (!p.Ativo) { <Selo Tom="neutro">inativo</Selo> }
+                                                <span class="secundario">@TelaDaEquipe.Registro(p)</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span>@(string.IsNullOrWhiteSpace(p.EspecialidadeCodigo) ? "Sem especialidade" : CatalogoEspecialidades.Nome(p.EspecialidadeCodigo))</span>
+                                        <span class="secundario @(TelaDaEquipe.SemNadaHabilitado(p) ? "eq-alerta" : null)">@TelaDaEquipe.Habilitacoes(p)</span>
+                                    </td>
+                                    <td>
+                                        <span>@(p.DescricaoJornada ?? "horário não cadastrado")</span>
+                                        @if (l.Salas.Count > 0) { <span class="secundario">@string.Join(", ", l.Salas.Select(s => s.Nome))</span> }
+                                    </td>
+                                    @if (VeRepasse)
+                                    {
+                                        <td><button type="button" class="link" aria-label="@($"Valores do repasse de {p.Rotulo}: {l.Repasse}")" @onclick="AbrirValoresAsync">@l.Repasse</button></td>
+                                    }
+                                    <td>
+                                        @if (l.ForaAgora) { <Selo Tom="aviso">@l.Ausencia</Selo> }
+                                        else { <span>@(l.Ausencia ?? "—")</span> }
+                                        @if (l.DiasNoAno(_ano) is { } dias) { <span class="secundario">@dias</span> }
+                                    </td>
+                                    <td class="direita"><div class="repasse-acoes">
+                                        <button type="button" class="botao mini" disabled="@(!PodeGerenciar)" title="@(PodeGerenciar ? null : SemAcesso)" aria-label="@($"Editar {p.Rotulo}")" @onclick="() => AbrirProfissional(p.Id)">Editar</button>
+                                        <button type="button" class="botao mini" disabled="@(!PodeAgenda || !p.Ativo)" aria-label="@($"Horário de {p.Rotulo}")" @onclick="() => AbrirHorario(p.Id)">Horário</button>
+                                        <button type="button" class="botao mini" disabled="@(!PodeFecharAgenda || !p.Ativo)" aria-label="@($"Lançar folga ou férias de {p.Rotulo}")" @onclick="() => Fechar(p.Id, null)">Folga</button>
+                                        <button type="button" class="botao fantasma mini icone" disabled="@(!PodeGerenciar)" title="Excluir (só quem nunca teve agenda; senão, desative em Editar)" aria-label="@($"Excluir {p.Rotulo}")" @onclick="() => ExcluirProfissionalAsync(p)"><Icone Nome="lixo" /></button>
+                                    </div></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Agenda fechada">
+            <div class="cartao-titulo"><div><h2>Folgas, férias e agenda fechada</h2>
+                <p>De hoje em diante. Fechar a agenda não desmarca ninguém: @(_painel.SessoesARemarcar == 0 ? "não há sessão marcada dentro." : $"{Plural.Contar(_painel.SessoesARemarcar, "sessão continua marcada", "sessões continuam marcadas")} dentro.")</p></div></div>
+            @if (_painel.Fechamentos.Count == 0)
+            {
+                <EstadoVazio Icone="calendario" Titulo="Nada fechado de hoje em diante" Descricao="A folga ou as férias que você lançar aparecem aqui e fecham a agenda." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>De quem</th><th>Período</th><th>Motivo</th><th>Marcados dentro</th><th aria-label="Ações"></th></tr></thead>
+                        <tbody>
+                            @foreach (var f in _painel.Fechamentos)
+                            {
+                                var b = f.Bloqueio;
+                                <tr @key="b.Id">
+                                    <td><span class="principal">@TelaDaEquipe.AlvoDoBloqueio(b)</span></td>
+                                    <td class="nao-quebra">@FolgasDaEquipe.Periodo(b.Inicio, b.Fim)</td>
+                                    <td>@b.Motivo</td>
+                                    <td>@if (f.Marcados.Count > 0)
+                                        {
+                                            <span class="eq-alerta">@Plural.Contar(f.Marcados.Count, "sessão", "sessões")</span>
+                                            <span class="secundario">@string.Join(" · ", f.Marcados.Take(3).Select(a => $"{a.DataHora.ToString("dd/MM HH:mm", Formato.PtBr)} {a.Paciente?.Nome ?? "paciente"}"))@(f.Marcados.Count > 3 ? " …" : null)</span>
+                                        }
+                                        else { <span class="suave">ninguém</span> }</td>
+                                    <td class="direita"><div class="repasse-acoes">
+                                        @if (f.Marcados.Count > 0)
+                                        {
+                                            <button type="button" class="botao mini" disabled="@(!PodeAgenda)" title="Muda todas para outro dia, no mesmo horário" @onclick="() => EmpurrarAsync(b)">Empurrar sessões</button>
+                                        }
+                                        <button type="button" class="botao mini" disabled="@(!PodeAgenda)" title="@(PodeAgenda ? "A agenda volta a aceitar marcação" : "Seu acesso não permite reabrir a agenda.")" @onclick="() => ReabrirAsync(b)">Reabrir</button>
+                                    </div></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@if (_profissionalAberto is { } pid)
+{
+    <ProfissionalForm ProfissionalId="pid" AoFechar="() => _profissionalAberto = null" AoConcluir="ProfissionalGravadoAsync" />
+}
+@if (_salaAberta is { } sid)
+{
+    <SalaForm SalaId="sid" AoFechar="() => _salaAberta = null" AoConcluir="SalaGravadaAsync" />
+}
+@if (_horarioAberto is { } jid)
+{
+    <HorariosDeAtendimentoForm ProfissionalId="jid" AoFechar="() => _horarioAberto = null" AoAlterar="CarregarAsync" AoFecharAgenda="FecharAgendaDoHorario" />
+}
+@if (_fechando is { } alvo)
+{
+    <BloqueioForm ProfissionalId="alvo.Profissional" SalaId="alvo.Sala" AoFechar="() => _fechando = null" AoConcluir="AgendaFechadaAsync" />
+}
+
+@code {
+    private const string SemAcesso = "Seu acesso não permite mexer no cadastro da equipe.";
+    private const string TelaDosValores = "valores-do-repasse";
+
+    private PainelDosProfissionais? _painel;
+    private bool Carregando, _falhou, _inativos;
+    private string? _erro;
+    private string _busca = string.Empty;
+    private int? _sala, _profissionalAberto, _salaAberta, _horarioAberto;
+    private (int? Profissional, int? Sala)? _fechando;
+    private int _geracao, _ano = HoraDaClinica.Agora().Year;
+
+    // Os mesmos bits de Profissionais e salas.
+    private static bool PodeGerenciar => Pode(Permissao.GerenciarEquipe);
+    private static bool PodeAgenda => Pode(Permissao.EditarAgenda);
+    private static bool PodeFecharAgenda => PodeAlgum(Permissao.EditarAgenda | Permissao.GerenciarEquipe);
+    private static bool VeRepasse => Pode(Permissao.VerFinanceiro);
+
+    private Sala? SalaEscolhida => _painel?.Salas.FirstOrDefault(s => s.Id == _sala);
+    private IEnumerable<ProfissionalNaLista> Visiveis => (_painel?.Profissionais ?? [])
+        .Where(p => (_inativos || p.Cadastro.Ativo) && EquipeDaClinicaNaTela.AtendeNaSala(p, _sala)
+                    && TelaDaEquipe.CasaBusca(p.Cadastro, _busca, p.Cadastro.EspecialidadeCodigo is { } e ? CatalogoEspecialidades.Nome(e) : null));
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private void EscolherSala(ChangeEventArgs e) => _sala = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+
+    private void LimparFiltros()
+    {
+        _busca = string.Empty;
+        _sala = null;
+        _inativos = _painel is { Ativos: 0 };
+    }
+
+    private async Task CarregarAsync()
+    {
+        if (!ExigirAlgum(Permissao.GerenciarEquipe | Permissao.EditarAgenda, "ver a equipe")) return;
+        var geracao = ++_geracao;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var agora = HoraDaClinica.Agora();
+            var painel = await escopo.ServiceProvider.GetRequiredService<EquipeDaClinicaService>().LerAsync(agora, VeRepasse);
+            if (geracao != _geracao || Descartada) return;
+            _painel = painel;
+            _ano = agora.Year;
+            _falhou = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — profissionais da Gestão não puderam ser lidos", ex);
+            _falhou = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    private async Task AbrirValoresAsync()
+    {
+        if (!await Host.NavegarAsync(TelaDosValores)) Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
+
+    private void AbrirProfissional(int id)
+    {
+        if (Exigir(Permissao.GerenciarEquipe, "mexer no cadastro da equipe")) _profissionalAberto = id;
+    }
+
+    private async Task ProfissionalGravadoAsync(Profissional gravado)
+    {
+        var novo = _profissionalAberto == 0;
+        _profissionalAberto = null;
+        await CarregarAsync();
+        Notificacoes.Sucesso(TelaDaEquipe.MensagemDeGravado(novo, gravado.Rotulo, Visiveis.Any(p => p.Id == gravado.Id)));
+    }
+
+    private async Task ExcluirProfissionalAsync(Profissional p)
+    {
+        if (!Exigir(Permissao.GerenciarEquipe, "mexer no cadastro da equipe")) return;
+        if (!await Dialogos.ConfirmarAsync("Excluir profissional",
+                $"Excluir {p.Nome}? Só dá para excluir quem nunca teve agenda, prontuário ou repasse. Se já teve, desative em Editar.",
+                perigoso: true, confirmar: "Excluir profissional")) return;
+        await FazerAsync(s => s.GetRequiredService<EquipeService>().ExcluirProfissionalAsync(p.Id), "Profissional excluído.");
+    }
+
+    private void AbrirSala(int id)
+    {
+        if (Exigir(Permissao.GerenciarEquipe, "mexer no cadastro da equipe")) _salaAberta = id;
+    }
+
+    private async Task SalaGravadaAsync()
+    {
+        var nova = _salaAberta == 0;
+        _salaAberta = null;
+        Notificacoes.Sucesso(nova ? "Sala cadastrada." : "Sala salva.");
+        await CarregarAsync();
+    }
+
+    private async Task ExcluirSalaAsync(Sala s)
+    {
+        if (!Exigir(Permissao.GerenciarEquipe, "mexer no cadastro da equipe")) return;
+        if (!await Dialogos.ConfirmarAsync("Excluir sala", $"Excluir a sala {s.Nome}? Só dá para excluir a sala que nunca foi usada. Se já foi, desative em Editar sala.",
+                perigoso: true, confirmar: "Excluir sala")) return;
+        if (await FazerAsync(x => x.GetRequiredService<EquipeService>().ExcluirSalaAsync(s.Id), "Sala excluída.")) _sala = null;
+    }
+
+    private void AbrirHorario(int id)
+    {
+        if (Exigir(Permissao.EditarAgenda, "configurar o horário de atendimento")) _horarioAberto = id;
+    }
+
+    private void FecharAgendaDoHorario(int profissionalId)
+    {
+        _horarioAberto = null;
+        Fechar(profissionalId, null);
+    }
+
+    private void Fechar(int? profissionalId, int? salaId)
+    {
+        if (ExigirAlgum(Permissao.EditarAgenda | Permissao.GerenciarEquipe, "fechar a agenda")) _fechando = (profissionalId, salaId);
+    }
+
+    /// <summary>Quem já estava marcado continua marcado: isso é diálogo, para ninguém descobrir na porta.</summary>
+    private async Task AgendaFechadaAsync(IReadOnlyList<string> marcadosDentro)
+    {
+        _fechando = null;
+        await CarregarAsync();
+        if (marcadosDentro.Count == 0) { Notificacoes.Sucesso("Agenda fechada no período."); return; }
+        await Dialogos.AvisoAsync("Agenda fechada, com sessão já marcada",
+            $"{Plural.Contar(marcadosDentro.Count, "sessão continua marcada", "sessões continuam marcadas")} no período. Remarque com o paciente ou use Empurrar sessões.\n\n"
+            + string.Join("\n", marcadosDentro));
+    }
+
+    private async Task EmpurrarAsync(BloqueioAgenda b)
+    {
+        if (!Exigir(Permissao.EditarAgenda, "remarcar sessões")) return;
+        var resposta = await Dialogos.PerguntarTextoAsync("Empurrar as sessões",
+            $"Em quantos dias empurrar as sessões marcadas em {FolgasDaEquipe.Periodo(b.Inicio, b.Fim)}? O horário de cada paciente é mantido.", "7");
+        if (resposta is null) return;
+        if (!TelaDaEquipe.LerDeslocamento(resposta, out var dias))
+        {
+            await Dialogos.AvisoAsync("Número inválido", "Informe em quantos dias empurrar (ex.: 7).");
+            return;
+        }
+        ResultadoRemarcacaoEmLote? r = null;
+        if (!await FazerAsync(async s => r = await s.GetRequiredService<BloqueioAgendaService>().RemarcarEmLoteAsync(b.Id, dias, Operador), null) || r is null) return;
+        if (r.Vazio) Notificacoes.Info("Não havia sessão a remarcar no período.");
+        else if (r.TudoRemarcado) Notificacoes.Sucesso($"{Plural.Contar(r.Remarcados.Count, "sessão empurrada", "sessões empurradas")} em {Plural.Contar(dias, "dia", "dias")}.");
+        else
+            await Dialogos.AvisoAsync("Nem todas puderam ser empurradas",
+                $"{Plural.Contar(r.Remarcados.Count, "sessão remarcada", "sessões remarcadas")}. {Plural.Contar(r.Recusados.Count, "ficou como estava", "ficaram como estavam")}:\n"
+                + string.Join("\n", r.Recusados.Select(x => $"{x.Sessao.Paciente?.Nome ?? "paciente"}, {x.Sessao.DataHora.ToString("dd/MM HH:mm", Formato.PtBr)}: {x.Motivo}")));
+    }
+
+    private async Task ReabrirAsync(BloqueioAgenda b)
+    {
+        if (!Exigir(Permissao.EditarAgenda, "reabrir a agenda")) return;
+        if (!await Dialogos.ConfirmarAsync("Reabrir a agenda",
+                $"Tirar o fechamento de {TelaDaEquipe.AlvoDoBloqueio(b)} ({FolgasDaEquipe.Periodo(b.Inicio, b.Fim)})? A agenda volta a aceitar marcação.",
+                confirmar: "Reabrir a agenda")) return;
+        await FazerAsync(s => s.GetRequiredService<BloqueioAgendaService>().ExcluirAsync(b.Id, Operador), "Agenda reaberta.");
+    }
+
+    private async Task<bool> FazerAsync(Func<IServiceProvider, Task> acao, string? sucesso)
+    {
+        if (!await ExecutarAsync(async () =>
+            {
+                using var escopo = Escopo();
+                await acao(escopo.ServiceProvider);
+            }, "Blazor — a equipe não pôde ser alterada", sucesso)) return false;
+        await CarregarAsync();
+        return true;
+    }
+}

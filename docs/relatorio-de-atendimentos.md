@@ -66,8 +66,7 @@ da Recepção) e no **/gestao** (`catalogo-gestao.json`, chave `lancamentos`).
 
 ## LGPD e permissão
 
-- Exportar uma lista de pacientes é **saída de dado pessoal**. Exige **`VerFichaPaciente`** — o mesmo bit
-  da exportação da Fila 360 —, com as duas barreiras: o botão nasce desabilitado sem o bit e o clique chama
+- Exportar uma lista de pacientes é **saída de dado pessoal**. Exige **`VerFichaPaciente`**, com as duas barreiras: o botão nasce desabilitado sem o bit e o clique chama
   `Exigir`; o serviço confere de novo e recusa (`UnauthorizedAccessException`).
 - **Nada clínico**: a consulta não lê evolução, diagnóstico nem prontuário — só cadastro e faturamento.
 - **Trilha**: cada exportação grava `RelatorioAtendimentosExportado` com o operador logado, o filtro inteiro e

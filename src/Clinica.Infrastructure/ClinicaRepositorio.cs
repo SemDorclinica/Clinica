@@ -68,10 +68,12 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(p => p.Lancamento.Status == StatusLancamento.Realizado);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoAbertasAsync(DateOnly ate, CancellationToken ct = default)
-        => await ConsultaParcelasCartao().Where(p => p.RecebidoEm == null && p.Previsao <= ate).ToListAsync(ct);
+        // O paciente vai junto (21/12/2026): o depósito em Recebíveis abre nas vendas, e diz de quem é cada uma.
+        => await ConsultaParcelasCartao().Include(p => p.Lancamento).ThenInclude(l => l.Paciente)
+            .Where(p => p.RecebidoEm == null && p.Previsao <= ate).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoConfirmadasAsync(DateOnly de, DateOnly ate, CancellationToken ct = default)
-        => await ConsultaParcelasCartao()
+        => await ConsultaParcelasCartao().Include(p => p.Lancamento).ThenInclude(l => l.Paciente)
             .Where(p => (p.RecebidoEm >= de && p.RecebidoEm <= ate) || p.RecebidoEm < p.Lancamento.Data).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoParaConciliacaoAsync(DateOnly de, DateOnly ate, CancellationToken ct = default)
@@ -591,8 +593,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                 a.Atendimento == null ? null : a.Atendimento.RealizadoEm,
                 a.Atendimento == null ? null : a.Atendimento.EstornadoEm,
                 _db.Evolucoes.Where(e => e.PacienteId == pacienteId && e.AgendamentoId == a.Id
-                    && e.CanceladaEm == null).OrderByDescending(e => e.Id).Select(e => (int?)e.Id).FirstOrDefault(),
-                a.Atendimento == null ? 0 : a.Atendimento.Codigos.Count));
+                    && e.CanceladaEm == null).OrderByDescending(e => e.Id).Select(e => (int?)e.Id).FirstOrDefault()));
 
     public async Task<IReadOnlyList<Agendamento>> AgendamentosDoPacienteNoDiaAsync(
         int pacienteId, DateOnly dia, CancellationToken ct = default)
@@ -1655,10 +1656,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                 a.EspecialidadeConsulta, a.EspecialidadeConsultaCodigo,
                 a.Profissional == null ? null : (a.Profissional.NomeCurto ?? a.Profissional.Nome),
                 a.Status,
-                a.Atendimento == null ? null : a.Atendimento.Numero,
-                a.Atendimento == null
-                    ? new List<GuiaDoRelatorio>()
-                    : a.Atendimento.Codigos.Select(c => new GuiaDoRelatorio(c.Tipo, c.Ordem, c.Status, c.NumeroGuiaReal, c.DataBaixa)).ToList()));
+                a.Atendimento == null ? null : a.Atendimento.Numero));
     }
 
     public async Task<IReadOnlyList<LinhaBrutaRelatorioAtendimento>> RelatorioDeAtendimentosAsync(FiltroRelatorioAtendimentos filtro, CancellationToken ct = default)
@@ -3473,6 +3471,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<LancamentoFinanceiro>> RecebiveisEmAbertoAsync(
         DateOnly ate, CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
+            .Include(l => l.Paciente) // de quem é cada venda do depósito (Recebíveis, 21/12/2026)
             .Where(l => l.Status != StatusLancamento.Cancelado)
             .Where(l => !_db.ParcelasRecebiveisCartao.Any(p => p.LancamentoFinanceiroId == l.Id))
             .Where(l => l.PrevisaoRecebimento != null && l.PrevisaoRecebimento <= ate)
@@ -3483,6 +3482,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<LancamentoFinanceiro>> RecebiveisConfirmadosAsync(
         DateOnly de, DateOnly ate, CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
+            .Include(l => l.Paciente) // de quem é cada venda do depósito (Recebíveis, 21/12/2026)
             .Where(l => l.Status != StatusLancamento.Cancelado)
             .Where(l => !_db.ParcelasRecebiveisCartao.Any(p => p.LancamentoFinanceiroId == l.Id))
             // B7: a confirmação datada ANTES da venda (digitação errada, gravada antes da trava de
@@ -4089,6 +4089,11 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(f => f.LancamentoFinanceiroId != null && ids.Contains(f.LancamentoFinanceiroId.Value))
             .Select(f => f.LancamentoFinanceiroId!.Value)
             .ToListAsync(ct);
+        // O repasse do mês pelo atendimento (dez/2026) lança a conta pela APURAÇÃO: ela também é saída de repasse.
+        achados.AddRange(await _db.RepassesApurados.AsNoTracking()
+            .Where(r => r.LancamentoFinanceiroId != null && ids.Contains(r.LancamentoFinanceiroId.Value))
+            .Select(r => r.LancamentoFinanceiroId!.Value)
+            .ToListAsync(ct));
         return achados.ToHashSet();
     }
 
@@ -4166,6 +4171,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     public async Task<IReadOnlyList<LancamentoFinanceiro>> PrevistosSemVencimentoAsync(CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
+            .Include(l => l.Categoria).Include(l => l.Paciente) // quem e o quê, nas Contas da Gestão (dez/2026)
             .Where(l => l.Status == StatusLancamento.Previsto && l.DataVencimento == null)
             .OrderBy(l => l.Data).ThenBy(l => l.Id)
             .ToListAsync(ct);
@@ -4207,6 +4213,36 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(f => f.Data >= inicio && f.Data <= fim)
             .OrderByDescending(f => f.Data).ThenByDescending(f => f.Id)
             .ToListAsync(ct);
+
+    // ---- Fechar o mês e glosa do convênio pelo mês (dez/2026) ----
+
+    public Task<FechamentoDoMes?> FechamentoVigenteDoMesAsync(DateOnly mes, CancellationToken ct = default)
+        // Rastreado: a reabertura marca justamente este.
+        => _db.FechamentosDoMes
+            .Where(f => f.Mes == mes && f.ReabertoEm == null)
+            .OrderByDescending(f => f.Id)
+            .FirstOrDefaultAsync(ct);
+
+    public async Task AdicionarFechamentoDoMesAsync(FechamentoDoMes fechamento, CancellationToken ct = default)
+        => await _db.FechamentosDoMes.AddAsync(fechamento, ct);
+
+    public async Task<IReadOnlyList<FechamentoDoMes>> FechamentosDoMesAsync(CancellationToken ct = default)
+        => await _db.FechamentosDoMes.AsNoTracking()
+            .OrderByDescending(f => f.Mes).ThenByDescending(f => f.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<GlosaDoConvenioNoMes>> GlosasDoConvenioAsync(
+        DateOnly de, DateOnly ate, CancellationToken ct = default)
+        => await _db.GlosasDoConvenioNoMes.AsNoTracking()
+            .Where(g => g.DesfeitaEm == null && g.Mes >= de && g.Mes <= ate)
+            .OrderBy(g => g.Mes).ThenBy(g => g.Id)
+            .ToListAsync(ct);
+
+    public Task<GlosaDoConvenioNoMes?> ObterGlosaDoConvenioAsync(int glosaId, CancellationToken ct = default)
+        => _db.GlosasDoConvenioNoMes.FirstOrDefaultAsync(g => g.Id == glosaId, ct);
+
+    public async Task AdicionarGlosaDoConvenioAsync(GlosaDoConvenioNoMes glosa, CancellationToken ct = default)
+        => await _db.GlosasDoConvenioNoMes.AddAsync(glosa, ct);
 
     // ---- Contas a pagar e a receber (parcela 12) ----
 

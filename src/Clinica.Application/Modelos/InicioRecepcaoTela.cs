@@ -9,7 +9,7 @@ namespace Clinica.Application.Modelos;
 
 /// <summary>
 /// Um contador de "O que resolver no balcão". <see cref="Chave"/> é o identificador estável
-/// (guias · confirmar · retornos · recall); quem traduz a chave em DESTINO de navegação é a
+/// (consultas · confirmar · pedidos); quem traduz a chave em DESTINO de navegação é a
 /// tela, porque as chaves do menu moram no módulo (WPF) e a Application não as enxerga.
 /// </summary>
 /// <summary>
@@ -22,12 +22,6 @@ public sealed record ItemDoBalcao(string Chave, string Titulo, string Valor, str
 {
     /// <summary>O contador não pôde ser lido: "—" e a frase dizem isso, nunca zero.</summary>
     public bool NaoVerificado => Valor == "—";
-}
-
-/// <summary>Uma guia do 2º código de quem vem hoje, com as frases da lista.</summary>
-public sealed record GuiaDoBalcao(int PacienteId, string Paciente, string Descricao, string Atraso, string? Telefone)
-{
-    public bool TemTelefone => !string.IsNullOrWhiteSpace(Telefone);
 }
 
 /// <summary>Um aniversariante da semana, com a frase do detalhe.</summary>
@@ -45,9 +39,6 @@ public sealed record AniversarianteDoBalcao(int PacienteId, string Paciente, str
 /// Regras que não são só texto:
 /// - <b>Contador que não pôde ser lido mostra "—" e diz "não foi possível conferir"</b> —
 ///   zero por falha seria indistinguível de "nada a resolver".
-/// - <b>"Guias do 2º código" conta só o SEGUNDO código</b> dos pacientes que vêm hoje: é a
-///   guia que nasce +24 h e que o balcão cobra com o paciente presente.
-/// - <b>Recall de hoje</b> = pendentes com o próximo contato vencido ou de hoje.
 /// - <b>A pílula ganha o tom do que ela pede</b>: confirmou (sucesso), não confirmou
 ///   (aviso), NÃO VEM (perigo — ligar e liberar o horário), no local (info). "Marcado" não
 ///   tem pílula (sem contato não se acusa ninguém).
@@ -63,13 +54,35 @@ public static class InicioRecepcaoTela
     /// "62% da agenda ocupada · 2 encaixes". Sem os horários de trabalho dos profissionais cadastrados, a
     /// ocupação não é medida — e a frase diz isso sem jargão (homologação R2, R1-D9).
     /// </summary>
+    /// <summary>
+    /// O que os cartões do Início contam, dito na dica (homologação 21/12/2026: os números não batiam com as pílulas
+    /// da Agenda do dia, que contam outra coisa). Só os horários de HOJE que seguem de pé.
+    /// </summary>
+    public const string DicaAgendados =
+        "Os horários de hoje que seguem de pé: a atender, em atendimento e atendidos. Cancelados e faltas ficam de fora — "
+        + "o “Todos” da Agenda do dia os soma, junto com as sessões de dias anteriores que ainda esperam a conclusão.";
+
+    public const string DicaAAtender = "Marcados para hoje que ainda não chegaram — os “Pendentes” da Agenda do dia.";
+
+    public const string DicaEmAtendimento = "Sessões de hoje em andamento. As de dias anteriores que ficaram sem conclusão aparecem na Agenda do dia, com a data na frente.";
+
     public static string DetalheAgendados(decimal? percentualOcupado, int encaixes)
     {
         var e = $"{encaixes} {(encaixes == 1 ? "encaixe" : "encaixes")}";
         return percentualOcupado is { } p
-            ? $"{Math.Round(p).ToString("0", PtBr)}% da agenda ocupada · {e}"
+            ? $"{PercentualOcupado(p)} da agenda ocupada · {e}"
             : $"{e} · ocupação não medida (faltam os horários de trabalho dos profissionais)";
     }
+
+    /// <summary>
+    /// "62%" — a ocupação num arredondamento SÓ (22/12/2026: com 0,5% o cartão dizia "0% da agenda ocupada", porque
+    /// Math.Round arredonda a metade para o par, e a barra logo abaixo dizia "1%"). A metade sobe, como no "P0".
+    /// </summary>
+    public static string PercentualOcupado(decimal percentual)
+        => $"{Math.Round(percentual, MidpointRounding.AwayFromZero).ToString("0", PtBr)}%";
+
+    /// <summary>O mesmo texto, da fração que a barra desenha (0 a 1).</summary>
+    public static string PercentualOcupado(double fracao) => PercentualOcupado(Math.Round((decimal)fracao * 100m, 4));
 
     /// <summary>A fração da barra de ocupação (0 a 1); nula quando não há horário de atendimento.</summary>
     public static double? FracaoOcupada(decimal? percentualOcupado)
@@ -100,28 +113,13 @@ public static class InicioRecepcaoTela
         _ => "neutro"
     };
 
-    /// <summary>As guias do 2º código dos pacientes de hoje, com descrição e atraso por extenso.</summary>
-    public static IReadOnlyList<GuiaDoBalcao> GuiasDoSegundoCodigo(IEnumerable<PendenciaCodigo> pendencias)
-        => pendencias.Where(x => x.Ordem == OrdemCodigo.Segundo)
-            .Select(x => new GuiaDoBalcao(
-                x.PacienteId,
-                x.PacienteNome,
-                x.Descricao ?? $"{RotulosEnum.De(x.Tipo)} ({RotulosEnum.De(x.Ordem)})",
-                x.DiasEmAtraso <= 0 ? "vence hoje" : $"{x.DiasEmAtraso} dia(s) em atraso",
-                x.PacienteTelefone))
-            .ToList();
-
-    /// <summary>Recall de hoje: pendentes cujo próximo contato venceu ou é hoje.</summary>
-    public static int RecallDeHoje(IEnumerable<LinhaAcompanhamento> fila, DateOnly hoje)
-        => fila.Count(a => a.Pendente && a.ProximoContato <= hoje);
-
     /// <summary>
     /// Os contadores, na ordem do mockup aprovado (com os pedidos da enfermagem à frente quando
     /// <paramref name="pedidos"/> vem — R6-D10). Valor nulo = a leitura falhou
     /// (ou, no "Confirmar amanhã", não há rodada gerada — e a frase do contador diz qual).
     /// </summary>
     public static IReadOnlyList<ItemDoBalcao> ItensDoBalcao(
-        int? guias, ContadorDoBalcao? confirmarAmanha, int? recall, int? consultas = null,
+        ContadorDoBalcao? confirmarAmanha, int? consultas = null,
         PedidosNoInicio? pedidos = null)
     {
         var confirmar = confirmarAmanha ?? new ContadorDoBalcao("Confirmar amanhã", null, "não foi possível conferir");
@@ -132,12 +130,10 @@ public static class InicioRecepcaoTela
         if (pedidos is { } p) itens.Add(PedidosDaEnfermagem(p));
         itens.AddRange(
         [
-            Item("guias", "Guias do 2º código", guias, "de pacientes que vêm hoje", "perigo"),
             // nov/2026 — a consulta do convênio vencida ou a vencer de quem vem hoje: renovar
             // com a pessoa presente custa uma frase; depois, a sessão não fatura.
             Item("consultas", "Consultas a renovar", consultas, "de pacientes que vêm hoje pelo convênio", "aviso"),
-            new ItemDoBalcao("confirmar", confirmar.Titulo, confirmar.ValorTexto, confirmar.Detalhe, "info"),
-            Item("recall", "Recall de hoje", recall, "contatos combinados para hoje", "neutro")
+            new ItemDoBalcao("confirmar", confirmar.Titulo, confirmar.ValorTexto, confirmar.Detalhe, "info")
         ]);
         return itens;
     }
@@ -188,16 +184,6 @@ public static class InicioRecepcaoTela
         1 => "1 aniversariante nesta semana",
         var n => $"{n} aniversariantes nesta semana"
     };
-
-    /// <summary>
-    /// A cobrança do documento/guia do 2º código pelo WhatsApp. É a MESMA redação do
-    /// <c>Whatsapp.CobrancaDeGuia</c> do shell — que passou a ler daqui, para as duas portas
-    /// não divergirem na primeira correção.
-    /// </summary>
-    public static string CobrancaDeGuia(string nomePaciente, string? nomeClinica = null)
-        => $"Olá, {PrimeiroNome(nomePaciente)}! Precisamos do documento/guia da sua última sessão para"
-           + " concluir o faturamento junto ao convênio. Consegue nos enviar?"
-           + (string.IsNullOrWhiteSpace(nomeClinica) ? string.Empty : $" — {nomeClinica}");
 
     /// <summary>O parabéns que o balcão manda pelo WhatsApp (o mesmo texto da tela WPF).</summary>
     public static string Parabens(string nomePaciente)

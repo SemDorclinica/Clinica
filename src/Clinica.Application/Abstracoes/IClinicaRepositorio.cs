@@ -1805,7 +1805,7 @@ public interface IClinicaRepositorio
     Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosComDataAntesDeAsync(
         DateOnly limite, CancellationToken ct = default);
 
-    /// <summary>Dos lançamentos informados, os que são a saída de um fechamento de repasse (D24).</summary>
+    /// <summary>Dos lançamentos informados, os que são a saída de um repasse: fechamento por guia (D24) ou apuração do mês.</summary>
     Task<IReadOnlySet<int>> LancamentosDeRepasseAsync(
         IReadOnlyCollection<int> lancamentoIds, CancellationToken ct = default);
 
@@ -1885,6 +1885,24 @@ public interface IClinicaRepositorio
     /// <summary>Fechamentos do período, do mais recente para o mais antigo.</summary>
     Task<IReadOnlyList<FechamentoCaixa>> FechamentosCaixaNoPeriodoAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default);
+
+    // ---- Fechar o mês e glosa do convênio pelo mês (dez/2026) ----
+
+    /// <summary>O fechamento que vale para o mês (o primeiro dia dele), RASTREADO; nulo quando o mês está aberto.</summary>
+    Task<FechamentoDoMes?> FechamentoVigenteDoMesAsync(DateOnly mes, CancellationToken ct = default);
+
+    Task AdicionarFechamentoDoMesAsync(FechamentoDoMes fechamento, CancellationToken ct = default);
+
+    /// <summary>Todos os fechamentos, os reabertos incluídos, do mês mais recente para o mais antigo.</summary>
+    Task<IReadOnlyList<FechamentoDoMes>> FechamentosDoMesAsync(CancellationToken ct = default);
+
+    /// <summary>As glosas que valem (não desfeitas) dos meses de atendimento entre as datas.</summary>
+    Task<IReadOnlyList<GlosaDoConvenioNoMes>> GlosasDoConvenioAsync(DateOnly de, DateOnly ate, CancellationToken ct = default);
+
+    /// <summary>Glosa rastreada, para poder desfazê-la.</summary>
+    Task<GlosaDoConvenioNoMes?> ObterGlosaDoConvenioAsync(int glosaId, CancellationToken ct = default);
+
+    Task AdicionarGlosaDoConvenioAsync(GlosaDoConvenioNoMes glosa, CancellationToken ct = default);
 
     // ---- Contas a pagar e a receber (parcela 12) ----
 

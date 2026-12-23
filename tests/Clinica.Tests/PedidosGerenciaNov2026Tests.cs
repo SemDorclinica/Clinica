@@ -72,8 +72,8 @@ public class PedidosGerenciaNov2026Tests
         var filtro = FiltroPendencias.Nenhum with { Forma = FormaObtencao.App };
 
         filtro.Aplicar(todas).Single().PacienteNome.Should().Be("App");
-        PainelPendenciasFaturamento.RecorteDoRelatorio(filtro, 1, 2).Should().Be("1 de 2 guia(s) pendentes — pelo app do paciente");
-        PainelPendenciasFaturamento.RecorteDoRelatorio(FiltroPendencias.Nenhum, 2, 2).Should().Be("Todas as 2 guia(s) pendentes");
+        PainelPendenciasFaturamento.RecorteDoRelatorio(filtro, 1, 2).Should().Be("1 de 2 guias pendentes — pelo app do paciente");
+        PainelPendenciasFaturamento.RecorteDoRelatorio(FiltroPendencias.Nenhum, 2, 2).Should().Be("Todas as 2 guias pendentes");
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public class PedidosGerenciaNov2026Tests
         };
 
         Clinica.Application.Formatacao.LancamentosNaTela.PacientesDistintos(linhas).Should().Be(2);
-        Clinica.Application.Formatacao.LancamentosNaTela.ResumoComPacientes(linhas, 5).Should().Be("3 de 5 atendimento(s) · 2 paciente(s)");
+        Clinica.Application.Formatacao.LancamentosNaTela.ResumoComPacientes(linhas, 5).Should().Be("3 de 5 atendimentos · 2 pacientes");
         var csv = Clinica.Application.Formatacao.LancamentosNaTela.LinhaCsv(linhas[0]);
         csv.Should().HaveCount(Clinica.Application.Formatacao.LancamentosNaTela.CabecalhoCsv.Count);
         csv[0].Should().Be("03/11/2026");
@@ -198,9 +198,9 @@ public class PedidosGerenciaNov2026Tests
         contagem[Clinica.Application.Formatacao.ProcedimentoDaAgenda.Bsv].Should().Be(2);
         contagem[Clinica.Application.Formatacao.ProcedimentoDaAgenda.Consulta].Should().Be(1, "a consulta cancelada não é atendimento");
         Clinica.Application.Formatacao.VisaoGeralDaAgendaNaTela.ResumoDaLista(linhas[2..4], 6, Clinica.Application.Formatacao.ProcedimentoDaAgenda.Bsv)
-            .Should().Be("2 de 6 horário(s) — BSV");
+            .Should().Be("2 de 6 horários — BSV");
         Clinica.Application.Formatacao.VisaoGeralDaAgendaNaTela.ResumoDaLista(linhas, 6, Clinica.Application.Formatacao.ProcedimentoDaAgenda.Todos)
-            .Should().Be("6 horário(s) na lista (com 1 cancelado(s) ou falta(s))");
+            .Should().Be("6 horários na lista (com 1 cancelado ou falta)");
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
         r.SemPreco.Should().Be(1);
         // D97: o caminho citado existe nos dois menus da Gestão.
         AtendimentosPorProfissionalService.RessalvaSemPreco(r.SemPreco).Should()
-            .Contain("Gestão › Convênios › Tabela de preço").And.Contain("Gestão › Tabela de preços › Convênios")
+            .Contain("Gestão › Convênios › Preços e prazos").And.Contain("Gestão › Tabela de preços › Convênios")
             .And.NotContain("Preços por convênio");
         System.Text.Encoding.ASCII.GetString(AtendimentosPorProfissionalService.Pdf(r, null, "Clínica"), 0, 4).Should().Be("%PDF");
     }
@@ -345,8 +345,8 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
 
         var soAna = await _servico.GerarAsync(Inicio, Fim, ana);
         soAna.Profissionais.Single().Profissional.Should().Be("Dra. Ana");
-        // Sessão sem guia (sem tabela a somar) diz "sem guia", nunca R$ 0,00.
-        AtendimentosPorProfissionalService.ValorDeTabela(soAna.Profissionais.Single().Atendimentos.Single()).Should().Be("sem guia");
+        // Sessão sem item a cobrar (sem tabela a somar) diz isso por extenso, nunca R$ 0,00 nem "guia".
+        AtendimentosPorProfissionalService.ValorDeTabela(soAna.Profissionais.Single().Atendimentos.Single()).Should().Be("sem item a cobrar");
     }
 
     [Fact]

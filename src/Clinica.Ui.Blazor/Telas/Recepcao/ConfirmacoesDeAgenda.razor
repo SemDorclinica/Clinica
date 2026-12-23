@@ -454,8 +454,12 @@
         // A agenda abre NO DIA da sessão — o pedido de cancelamento se aceita na linha do horário.
         // D84 (homologação 19/12/2026): o pedido é do NAVEGADOR (Scoped por circuito na gestão web); num escopo novo a
         // Agenda lia outro objeto e abria hoje. Do provedor da tela, como a Visão geral da agenda já faz.
-        Servicos.GetService<PedidoDaAgendaDoDia>()?.Definir(DateOnly.FromDateTime(l.Quando), null);
-        if (await Host.NavegarAsync("agenda-recepcao"))
+        // 22/12/2026: quem lê este pedido é a Agenda do dia ("fila"); a Grade não o lê e abria em hoje.
+        var pedido = Servicos.GetService<PedidoDaAgendaDoDia>();
+        pedido?.Definir(DateOnly.FromDateTime(l.Quando), null);
+        var abriu = await Host.NavegarAsync("fila");
+        if (!abriu) pedido?.Consumir(); // sem a tela, o pedido não pode esperar a próxima visita à agenda
+        if (abriu)
             Notificacoes.Info(l.PediuCancelar
                 ? $"Aceite o cancelamento de {l.Paciente} ({quando}) no menu do horário."
                 : $"Remarque na agenda o horário de {l.Paciente} ({quando}).");

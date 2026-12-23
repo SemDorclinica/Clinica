@@ -1,48 +1,133 @@
-/* Estilo PRÓPRIO da tela (out/2026). O comum mora em ../clinica.css — aqui só o que esta tela tem de seu. */
+/* Contas a pagar/receber (dez/2026): as abas Hoje, Contas e Conferir, e o que elas dividem. O comum mora em
+   ../clinica.css; aqui só o que estas telas têm de seu. */
 
-/* Cinco números (a pagar ×2, a receber ×2, saldo): cinco colunas na janela larga; na
-   estreita, duas linhas pelo SENTIDO — a pagar em cima (2), a receber e o saldo embaixo
-   (3) — nunca um cartão órfão sozinho numa linha. */
-.pagina-contas .kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
-@media (max-width:1180px){
-  .pagina-contas .kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
-  .pagina-contas .kpis > *{grid-column:span 2}
-  .pagina-contas .kpis > :nth-child(-n+2){grid-column:span 3}
-}
-/* O seletor do celular repete o `:nth-child` de cima: sem isso, os dois primeiros cartões
-   continuavam pedindo três colunas numa grade de uma, e o terceiro aparecia espremido. */
-@media (max-width:640px){.pagina-contas .kpis{grid-template-columns:1fr}.pagina-contas .kpis > *,.pagina-contas .kpis > :nth-child(-n+2){grid-column:auto}}
-
-.pagina-contas .cartao-titulo{margin-bottom:0}
-.contas-resumo-vencido{color:var(--erro-texto);font-weight:600}
+/* ---------- Contas: a lista ---------- */
+.contas-busca{flex:1 1 260px;max-width:420px}
+.contas-busca .campo{width:100%}
+.pagina-contas .filtros{align-items:center}
+.pagina-contas .filtros .campo-bloco{display:flex;flex-direction:row;align-items:center;gap:var(--space-2)}
+.pagina-contas .filtros .campo-rotulo{white-space:nowrap}
 .contas-acoes-lista{display:flex;gap:var(--space-2);margin-left:auto}
 .contas-aviso{padding:var(--space-4) var(--space-6) 0}
+.contas-pilulas{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-3) var(--space-6);border-bottom:1px solid var(--borda)}
+.contas-pilulas .chip b{font-weight:600;font-variant-numeric:tabular-nums}
 .contas-contexto{margin-left:var(--space-1)}
-/* Descrição longa sem espaço (código de barras, chave) quebra dentro da coluna em vez de empurrar Prazo/Valor. */
+.contas-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Descrição longa sem espaço (código de barras, chave) quebra dentro da coluna em vez de empurrar as outras. */
 table.lista td.contas-conta{overflow-wrap:anywhere;min-width:0}
-.pagina-contas td .secundario .selo{margin-right:var(--space-1)}
-table.lista tr.contas-vencida td:first-child{color:var(--erro-texto);font-weight:600}
+.pagina-contas td .selo{white-space:nowrap;margin-left:0}
+.pagina-contas th.contas-col-acoes{width:150px}
+.contas-abrir{border:0;background:none;padding:0;text-align:left;cursor:pointer;color:inherit}
+.contas-abrir:hover .principal{color:var(--acento);text-decoration:underline}
+.contas-abrir:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:var(--radius-pequeno)}
+.pagina-contas .tabela-rolagem > table.lista > tbody > tr.contas-escolhida,table.lista tr.contas-escolhida > td{background:var(--acento-suave)}
+
+/* As janelas de contas fixas. */
 table.lista tr.contas-fixa-inativa td:not(:last-child){color:var(--texto-secundario)}
 table.lista tr.contas-fixa-inativa td .principal{color:var(--texto-secundario)}
 .contas-fixas-tabela{margin:0 calc(-1 * var(--space-6))}
-
-/* Celular: o corpo do Modal tem 16 px de respiro (clinica.css), e a tabela-cartão sangra só isso. */
 @media (max-width:480px){.contas-fixas-tabela{margin:0 calc(-1 * var(--space-4))}}
 
-/* Aba de UM lado (A receber, A pagar): três cartões, que cabem lado a lado até 1024. */
-.pagina-contas.um-lado .kpis,
-.pagina-contas.um-lado .kpis > *,
-.pagina-contas.um-lado .kpis > :nth-child(-n+2){grid-column:auto}
-.pagina-contas.um-lado .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (max-width:640px){.pagina-contas.um-lado .kpis{grid-template-columns:1fr}}
-/* "venceu faz 200 dia(s)" numa linha só: o selo partido em dois parece outro estado. */
-.pagina-contas td .selo{white-space:nowrap}
-.pagina-contas .secundario > .contas-contexto:first-child{margin-left:0}
-/* D169 (homologação do PR 108, F7.4): a 768 as larguras fixas das colunas (Vencimento, Prazo, Valor, Ações) deixavam
-   a Conta com ~60 px, o nome uma palavra por linha, e os botões de ícone com ~28 px. Na janela média a tabela rola
-   para o lado dentro do cartão (a .tabela-rolagem), a Conta fica legível e Adiar, Histórico e Cancelar ganham o alvo de
-   48 px do toque. No celular ela já vira cartões; na janela larga nada muda. */
+/* D169 (homologação do PR 108, F7.4): na janela média os botões da linha têm o alvo de 48 px do toque. A conta fica legível
+   sem rolar para o lado porque a linha fica em dois andares (D218, `tabela-media` em clinica.css); no celular, vira cartão. */
 @media (min-width:641px) and (max-width:1180px){
-  .pagina-contas .tabela-rolagem > table.lista{min-width:880px}
-  .pagina-contas td .botoes-linha .botao.icone{min-width:48px;min-height:48px}
+  .pagina-contas td .botoes-linha .botao{min-width:48px;min-height:48px}
 }
+
+/* ---------- Contas: o detalhe ao lado ---------- */
+.contas-corpo.com-detalhe{display:grid;grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+.contas-corpo.com-detalhe .tabela-rolagem{overflow-x:auto}
+.contas-detalhe{border-left:1px solid var(--borda);padding:var(--space-4) var(--space-6) var(--space-6);display:flex;flex-direction:column;
+  gap:var(--space-3);background:var(--superficie);min-width:0;overflow-wrap:anywhere;align-self:stretch}
+.contas-detalhe header{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3)}
+.contas-detalhe h2{font-size:16px;font-weight:600;margin:0}
+.contas-detalhe h3{font-size:var(--text-small-size);font-weight:600;margin:var(--space-2) 0 0;color:var(--texto-secundario)}
+.contas-detalhe p{margin:2px 0 0;font-size:var(--text-small-size);line-height:1.5}
+.contas-detalhe header p{color:var(--texto-secundario)}
+/* Um valor por linha: em três colunas sobravam 74 px para cada um, e "R$ 12.345,67" partia no meio. */
+.contas-tres{display:grid;gap:var(--space-2);margin:0}
+.contas-tres > div{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);border:1px solid var(--borda);border-radius:var(--radius-control);padding:var(--space-2)}
+.contas-tres dt{font-size:var(--text-small-size);color:var(--texto-secundario)}
+.contas-tres dd{margin:0;white-space:nowrap;font-size:var(--text-body-size);font-weight:600;font-variant-numeric:tabular-nums}
+.contas-tres .falta{background:var(--fundo)}
+.contas-barra{height:6px;border-radius:var(--radius-pilula);background:var(--cinza-100);overflow:hidden}
+.contas-barra i{display:block;height:100%;background:var(--sucesso)}
+.contas-historia{list-style:none;margin:0;padding:0 0 0 var(--space-4);border-left:2px solid var(--borda);display:grid;gap:var(--space-3)}
+.contas-historia li{position:relative;display:flex;flex-direction:column;gap:2px;font-size:var(--text-table-size)}
+.contas-historia li::before{content:"";position:absolute;left:calc(-1 * var(--space-4) - 6px);top:5px;width:10px;height:10px;border-radius:50%;
+  background:var(--superficie);border:2px solid var(--cinza-300)}
+.contas-historia li.feito::before{background:var(--sucesso);border-color:var(--sucesso)}
+.contas-historia li.falta span{font-weight:600}
+.contas-historia small{color:var(--texto-secundario);font-size:var(--text-small-size)}
+.contas-historia small .link{margin-left:var(--space-2)}
+.contas-atendimentos summary{cursor:pointer;color:var(--acento);font-weight:600;font-size:var(--text-table-size)}
+.contas-atendimentos ul,.contas-vendas{list-style:none;margin:var(--space-2) 0 0;padding:0;max-height:260px;overflow:auto}
+.contas-atendimentos li,.contas-vendas li{display:flex;justify-content:space-between;gap:var(--space-3);padding:var(--space-1) 0;
+  border-bottom:1px solid var(--borda);font-size:var(--text-small-size)}
+.contas-vendas small{display:block;color:var(--texto-secundario)}
+.contas-detalhe-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2)}
+/* Sem largura para os dois, o detalhe vira uma gaveta por cima da lista (abaixo do pop-out, que é 50). */
+@media (max-width:1360px){
+  .contas-corpo.com-detalhe{display:block}
+  .contas-detalhe{position:fixed;top:0;right:0;bottom:0;z-index:45;width:min(400px,100vw);overflow-y:auto;box-shadow:var(--sombra-popup)}
+}
+@media (max-width:640px){
+  .pagina-contas .filtros .campo-bloco{flex-direction:column;align-items:stretch}
+  .contas-pilulas,.contas-aviso{padding-inline:var(--space-4)}
+  .contas-detalhe .botao{min-height:48px}
+  .contas-busca{max-width:none;flex-basis:100%}
+  .contas-acoes-lista{margin-left:0}
+}
+
+/* ---------- Hoje ---------- */
+/* O título encostava na borda: estes cartões não têm o corpo com margem, e só a lista (.lista-cartao) dava a do título. */
+.pagina-dinheiro .cartao > .cartao-titulo{padding:var(--space-4) var(--space-6) 0}
+@media (max-width:640px){.pagina-dinheiro .cartao > .cartao-titulo{padding:var(--space-4) var(--space-4) 0}}
+.dinheiro-dois{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
+.dinheiro-periodo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.dinheiro-periodo p{margin:0;color:var(--texto-secundario);font-size:var(--text-table-size)}
+.dinheiro-lado{padding:var(--space-4) var(--space-6)}
+.dinheiro-lado h2{margin:0;font-size:13px;font-weight:600;color:var(--texto-secundario)}
+.dinheiro-lado .total{font-family:var(--font-num);font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin:var(--space-1) 0 var(--space-3);overflow-wrap:anywhere}
+.dinheiro-lado.entra .total{color:var(--sucesso-forte)}
+.dinheiro-partes{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-1);font-size:var(--text-table-size)}
+.dinheiro-partes li{display:flex;justify-content:space-between;gap:var(--space-3);color:var(--texto-secundario)}
+.dinheiro-partes b{color:var(--texto-primario);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dinheiro-partes .vencido b{color:var(--erro-texto)}
+.dinheiro-barras{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--space-2);padding:var(--space-4) var(--space-6) var(--space-3)}
+.dinheiro-faixa{display:flex;flex-direction:column;gap:var(--space-1);min-width:0;text-align:center}
+.dinheiro-faixa .par{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:96px;border-bottom:1px solid var(--borda)}
+.dinheiro-faixa .par i{display:block;width:min(18px,45%);border-radius:3px 3px 0 0}
+.dinheiro-faixa .entra{background:var(--serie-entrada)}
+.dinheiro-faixa .sai{background:var(--serie-saida)}
+.dinheiro-faixa small{font-size:11px;color:var(--texto-secundario);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dinheiro-legenda{display:flex;gap:var(--space-4);font-size:var(--text-small-size);color:var(--texto-secundario)}
+.dinheiro-legenda span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:var(--space-1);background:var(--serie-entrada)}
+.dinheiro-legenda .sai::before{background:var(--serie-saida)}
+.dinheiro-lista{list-style:none;margin:0;padding:0}
+.dinheiro-lista > li{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-6);border-top:1px solid var(--borda)}
+.dinheiro-lista .texto{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.dinheiro-lista .secundario.urgente{color:var(--erro-texto)}
+.dinheiro-lista .valor-linha{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dinheiro-lista .botao{min-width:84px;justify-content:center}
+.dinheiro-lista .grupo-lista{background:var(--fundo);font-size:var(--text-small-size);font-weight:600;color:var(--texto-secundario);padding-block:var(--space-2)}
+.dinheiro-lista .grupo-lista b{margin-left:auto;font-variant-numeric:tabular-nums}
+@media (max-width:900px){.dinheiro-dois{grid-template-columns:1fr}}
+@media (max-width:640px){
+  .dinheiro-lista > li{flex-wrap:wrap;padding-inline:var(--space-4)}
+  .dinheiro-lista .texto{flex-basis:100%}
+  .dinheiro-lista .botao{min-height:48px;margin-left:auto}
+  .dinheiro-lista .grupo-lista .texto{flex-basis:auto}
+  .dinheiro-barras{padding-inline:var(--space-4);gap:var(--space-1)}
+}
+
+/* ---------- Conferir ---------- */
+.conferir-itens .estado{flex:none;display:inline-flex;color:var(--sucesso)}
+.conferir-itens .estado.falta{color:var(--aviso-texto)}
+.conferir-rodape{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding:var(--space-4) var(--space-6);border-top:1px solid var(--borda)}
+.conferir-rodape p{margin:0;flex:1 1 240px;color:var(--texto-secundario);font-size:var(--text-table-size);line-height:1.5}
+.conferir-numeros{padding:var(--space-4) var(--space-6)}
+.conferir-avisos{padding:0 var(--space-6) var(--space-4);display:grid;gap:var(--space-3)}
+/* Treze semanas no celular: um rótulo sim, outro não. */
+@media (max-width:640px){.dinheiro-barras.muitas .dinheiro-faixa:nth-child(even) small{visibility:hidden}.dinheiro-barras.muitas small{overflow:visible}}
+@media (max-width:640px){.dinheiro-lado,.conferir-rodape,.conferir-numeros,.conferir-avisos{padding-inline:var(--space-4)}}

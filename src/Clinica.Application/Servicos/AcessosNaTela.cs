@@ -2,6 +2,7 @@ using System.Globalization;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -139,9 +140,9 @@ public static class AcessosNaTela
     public static string Ajustes(int liberadas, int tiradas) => (liberadas, tiradas) switch
     {
         (0, 0) => "padrão do perfil",
-        (_, 0) => $"{liberadas} liberada(s) à mão",
-        (0, _) => $"{tiradas} tirada(s) à mão",
-        _ => $"{liberadas} liberada(s) · {tiradas} tirada(s) à mão"
+        (_, 0) => $"{Plural.Contar(liberadas, "liberada", "liberadas")} à mão",
+        (0, _) => $"{Plural.Contar(tiradas, "tirada", "tiradas")} à mão",
+        _ => $"{Plural.Contar(liberadas, "liberada", "liberadas")} · {Plural.Contar(tiradas, "tirada", "tiradas")} à mão"
     };
 
     public static ResumoDeAcessos Resumo(IReadOnlyCollection<UsuarioSistema> usuarios) => new(
@@ -240,9 +241,9 @@ public static class AcessosNaTela
         return (liberadas, tiradas) switch
         {
             (0, 0) => $"Exatamente o padrão de {rotulo} — nada foi mexido à mão.",
-            (_, 0) => $"{liberadas} permissão(ões) LIBERADA(S) além do padrão de {rotulo}.",
-            (0, _) => $"{tiradas} permissão(ões) TIRADA(S) do padrão de {rotulo}.",
-            _ => $"{liberadas} liberada(s) e {tiradas} tirada(s) em relação ao padrão de {rotulo}."
+            (_, 0) => $"{Plural.Contar(liberadas, "permissão LIBERADA", "permissões LIBERADAS")} além do padrão de {rotulo}.",
+            (0, _) => $"{Plural.Contar(tiradas, "permissão TIRADA", "permissões TIRADAS")} do padrão de {rotulo}.",
+            _ => $"{Plural.Contar(liberadas, "liberada", "liberadas")} e {Plural.Contar(tiradas, "tirada", "tiradas")} em relação ao padrão de {rotulo}."
         };
     }
 

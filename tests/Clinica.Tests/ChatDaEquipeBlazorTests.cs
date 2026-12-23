@@ -98,11 +98,12 @@ public sealed class ChatDaEquipeBlazorTests : IDisposable
         Esperar(() => tela.Markup.Contains("Seus pedidos à recepção"), "o cartão da resposta");
         tela.FindAll(".chat-card").Should().NotBeEmpty();
 
-        tela.FindAll(".chat-linha button").First(b => b.TextContent.Contains("Pedir à recepção")).Click();
+        // Achar e acionar na fila da tela: a lista relê sozinha e trocava o elemento entre um e outro (CI 21/12/2026).
+        await tela.InvokeAsync(() => tela.FindAll(".chat-linha button").First(b => b.TextContent.Contains("Pedir à recepção")).Click());
         tela.Find(".chat-pop.pedido-recepcao").Should().NotBeNull();
-        tela.FindAll(".chat-pedido-tipos .chat-chip").First(b => b.TextContent.Contains("Avisar o paciente")).Click();
-        tela.Find(".chat-pop.pedido-recepcao textarea").Input("Trazer os exames na próxima sessão");
-        tela.FindAll(".chat-pop.pedido-recepcao button").First(b => b.TextContent.Contains("Enviar pedido")).Click();
+        await tela.InvokeAsync(() => tela.FindAll(".chat-pedido-tipos .chat-chip").First(b => b.TextContent.Contains("Avisar o paciente")).Click());
+        await tela.InvokeAsync(() => tela.Find(".chat-pop.pedido-recepcao textarea").Input("Trazer os exames na próxima sessão"));
+        await tela.InvokeAsync(() => tela.FindAll(".chat-pop.pedido-recepcao button").First(b => b.TextContent.Contains("Enviar pedido")).Click());
         Esperar(() => tela.FindAll(".chat-pop.pedido-recepcao").Count == 0, "o formulário fechado depois do envio");
 
         using var escopo = ctx.Services.CreateScope();

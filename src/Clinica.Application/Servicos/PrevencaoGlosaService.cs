@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -127,7 +128,7 @@ public sealed class PrevencaoGlosaService
 
             alertas.Add($"Guias de {padrao.Key.Tipo} do convênio {CatalogoConvenios.Nome(padrao.Key.Convenio)} " +
                         $"foram glosadas em {taxa:P0} das vezes ({glosadas.Count} de {historico.Count})." +
-                        motivoTxt + $" Este lote tem {padrao.Count()} guia(s) nesse padrão — confira antes de enviar.");
+                        motivoTxt + $" Este lote tem {Plural.Contar(padrao.Count(), "guia", "guias")} nesse padrão — confira antes de enviar.");
         }
     }
 }

@@ -211,8 +211,8 @@
                     </select>
                 </Campo>
                 <Campo Rotulo="Buscar" Classe="dc-busca">
-                    <input class="campo" placeholder="Paciente, número, código ou quem assinou" value="@_termo"
-                           @oninput="e => { _termo = e.Value?.ToString(); Filtrar(); }" maxlength="80" />
+                    <input class="campo" placeholder="Paciente, número, código ou quem assinou" maxlength="80"
+                           @bind:get="_termo" @bind:set="BuscaMudou" @bind:event="oninput" />
                 </Campo>
                 @if (_paciente is { } p && PacienteFixo is null)
                 {
@@ -227,7 +227,7 @@
 
             <div class="dc-conferir">
                 <span class="dc-conferir-rotulo">Conferir pelo código impresso</span>
-                <input class="campo" placeholder="Código do rodapé" value="@_codigo" @oninput="e => _codigo = e.Value?.ToString()"
+                <input class="campo" placeholder="Código do rodapé" @bind="_codigo" @bind:event="oninput"
                        @onkeydown="TeclaDoCodigoAsync" maxlength="40" aria-label="Código de conferência" />
                 <button type="button" class="botao" @onclick="ConferirAsync"><Icone Nome="busca" />Conferir</button>
                 @if (_conferido is not null)
@@ -876,6 +876,13 @@
         {
             if (g == _geracao) _carregando = false;
         }
+    }
+
+    // D15: ligado pelo @bind, o desenho atrasado não reescreve o campo no meio da digitação ("TESTE 108" virava "TETE 108").
+    private void BuscaMudou(string? texto)
+    {
+        _termo = texto;
+        Filtrar();
     }
 
     private void Filtrar()

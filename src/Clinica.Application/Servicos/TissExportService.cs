@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -37,7 +38,7 @@ public sealed class TissExportService
 
         foreach (var tipo in tiposUsados.Distinct().OrderBy(t => t))
             if (string.IsNullOrWhiteSpace(prestador.CodigoTuss(tipo)))
-                pendencias.Add($"Código TUSS de {tipo} não configurado (há guias desse tipo no lote).");
+                pendencias.Add($"Código TUSS de {RotulosEnum.De(tipo)} não configurado (há guias desse tipo no lote).");
 
         return pendencias;
     }
@@ -60,7 +61,7 @@ public sealed class TissExportService
         var gravadas = eletros.Count(c => c.GuiaAns is { } g
             && !string.IsNullOrWhiteSpace(g.CodigoProcedimento) && !GuiaAnsNaBaixa.TussDaEletroValido(g.CodigoProcedimento));
         if (gravadas > 0)
-            bloqueios.Add($"{gravadas} guia(s) de eletroacupuntura estão gravadas com código de procedimento inválido " +
+            bloqueios.Add($"{Plural.Contar(gravadas, "guia de eletroacupuntura está gravada", "guias de eletroacupuntura estão gravadas")} com código de procedimento inválido " +
                           "(o da acupuntura 31601014, o da consulta 10101012 ou sem 8 números): corrija a guia antes de gerar o lote.");
         return bloqueios;
     }

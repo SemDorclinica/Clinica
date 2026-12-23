@@ -140,7 +140,7 @@
                 </div>
             }
         }
-        <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@_mensagem" />
+        <div class="aviso-no-pe"><Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@_mensagem" /></div>
     </ChildContent>
     <Rodape>
         <button type="button" class="botao" @onclick="FecharAsync">Fechar</button>

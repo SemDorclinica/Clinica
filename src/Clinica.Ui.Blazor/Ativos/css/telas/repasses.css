@@ -1,7 +1,6 @@
-/* Estilo PRÓPRIO do repasse: a tabela de regras (Repasse médico), o formulário da regra e o relatório de
-   atendimentos por profissional. A tela "Repasses" por guia recebida saiu inteira em 18/12/2026. Só tokens. */
+/* Estilo PRÓPRIO do repasse: a grade de valores por profissional (tela Repasse), o formulário do valor e o
+   relatório de atendimentos por profissional. A tabela de regras saiu em dez/2026. Só tokens. */
 .repasse-campo-curto{max-width:200px}
-.repasse-base{align-self:flex-start}
 /* Atendimentos por profissional (nov/2026): os filtros sem a moldura da página, a lista rola por
    dentro com o cabeçalho preso, e o total fica no pé da tabela. */
 .rel-prof-filtros{padding:0 0 var(--space-3);border-bottom:0}
@@ -13,18 +12,105 @@
 /* nov/2026 — com os quadros por tipo abaixo da tabela, o corpo do formulário (coluna flexível)
    espremia a tabela dos profissionais até uma linha. Nenhum dos dois encolhe: quem rola é o corpo. */
 .tabela-rolagem:has(> .rel-prof-tabela),.rel-prof-contagens{flex-shrink:0}
-/* ===== Repasse médico — a tabela de regras (nov/2026) ===== */
-.tabela-repasse .tabrep-faixa{margin-bottom:var(--space-4)}
-.tabrep-sem-regra{margin-bottom:var(--space-4)}
-.tabrep-sem-regra h2{display:flex;align-items:center;gap:var(--space-2);color:var(--aviso-texto)}
-.tabrep-medico{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-2) 0;border-bottom:1px solid var(--borda)}
-.tabrep-medico:last-child{border-bottom:0}
-.tabrep-chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.tabela-repasse .tabrep-alternar{padding-bottom:var(--space-2)}
-.tabrep-tabela td.numero{white-space:nowrap}
-/* Fora de vigência fica legível, mas recua: a pergunta da tela é "quanto paga HOJE". */
-.tabrep-tabela tr.tabrep-fora td:not(:last-child){color:var(--texto-secundario)}
-.tabrep-situacao .selo{white-space:nowrap}
-.tabrep-tabela .botoes-linha{justify-content:flex-end;flex-wrap:nowrap}
-.tabrep-vigencia{min-width:110px}
-.tabrep-sem-regra .cartao-corpo{padding-top:0}
+/* ===== Repasse (dez/2026): a grade "Dr. Lucas 150,00 80,00 40,00 30,00", cada valor um botão ===== */
+.repasse-valores{margin-bottom:var(--space-4)}
+.repasse-grade td.repasse-celula{padding:var(--space-1) var(--space-2)}
+.repasse-grade th.repasse-coluna{text-align:right;white-space:nowrap}
+.repasse-valor{display:inline-flex;flex-direction:column;align-items:flex-end;gap:0;width:100%;min-width:96px;
+  padding:var(--space-2);border:1px solid var(--borda);border-radius:var(--radius-control);background:transparent;
+  color:var(--texto-primario);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer;text-align:right}
+.repasse-valor:hover:not(:disabled){border-color:var(--acento);background:var(--cinza-50)}
+.repasse-valor:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.repasse-valor:disabled{cursor:default;opacity:.7}
+.repasse-valor .repasse-numero{font-weight:600}
+.repasse-valor.vazio .repasse-numero{color:var(--texto-secundario);font-weight:400}
+.repasse-valor.antiga .repasse-numero{color:var(--texto-secundario);font-weight:400;font-style:italic}
+.repasse-valor.falta{border-color:var(--erro);border-style:dashed}
+.amostra.repasse-falta{border:1px dashed var(--erro)}
+.repasse-valores .cartao-titulo .legenda{margin-top:var(--space-2)}
+.repasse-valor .selo{font-size:var(--text-small-size)}
+/* O mês que já passou (dez/2026): a grade fica só para consulta, apagada, e o aviso leva de volta ao mês atual. */
+.repasse-valores.so-consulta .repasse-valor:disabled{opacity:1;background:var(--cinza-50);color:var(--texto-secundario);border-style:dashed}
+.repasse-valores.so-consulta .repasse-valor .repasse-numero{font-weight:400}
+.repasse-so-consulta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+/* A consulta de especialidade com valor próprio, debaixo do valor da consulta (dez/2026): cada uma é um link. */
+.repasse-especialidades{display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1);margin-top:var(--space-1)}
+.repasse-especialidades .link{font-size:var(--text-small-size);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.repasse-antigas{margin-top:var(--space-1);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.repasse-antigas .link{text-align:left}
+.repasse-aviso-mes{margin:0 var(--space-4) var(--space-3)}
+/* O formulário do valor: o tipo da consulta, o padrão e as exceções por convênio. */
+.repasse-tipo{display:flex;flex-direction:column;gap:var(--space-1);margin-bottom:var(--space-3)}
+.repasse-tipo .rotulo{font-size:var(--text-small-size);color:var(--texto-secundario)}
+.repasse-excecoes{margin-top:var(--space-3)}
+.repasse-excecoes summary{cursor:pointer;color:var(--texto-secundario);padding:var(--space-1) 0}
+.repasse-excecao{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-2);padding:var(--space-2) 0;border-bottom:1px solid var(--borda)}
+.repasse-excecao:last-child{border-bottom:0}
+.repasse-excecao .repasse-convenio{flex:1 1 calc(var(--space-16) * 3);min-width:calc(var(--space-16) * 2.5)}
+/* A consulta de especialidade (dez/2026): uma linha por especialidade, o valor e o "Por convênio" que abre dentro dela. */
+.repasse-especialidades-lista{margin-top:var(--space-2)}
+.repasse-especialidade{border-bottom:1px solid var(--borda)}
+.repasse-especialidade:last-child{border-bottom:0}
+.repasse-especialidade > .repasse-excecao{border-bottom:0;align-items:center}
+.repasse-especialidade > .campo-dica{display:block;padding:0 0 var(--space-2)}
+.repasse-especialidade .repasse-excecoes{margin:0 0 var(--space-2) var(--space-4)}
+/* ===== Nova Gestão (21/12/2026) ===== */
+/* A GAVETA: o formulário que abre à direita, na altura da tela, sem esconder a lista que o abriu. No celular ocupa tudo. */
+.modal-fundo:has(> .modal.gaveta:not(.maximizado)){justify-content:flex-end;align-items:stretch;padding:0;overflow:hidden}
+.modal.gaveta:not(.maximizado){max-width:640px;max-height:none;height:100dvh;border-radius:0}
+.modal.gaveta > .modal-corpo{flex:1 1 auto}
+.modal.gaveta > .modal-rodape{border-radius:0}
+.modal.gaveta .modal-corpo > *{flex-shrink:0}
+/* Reais ou percentual: o campo e a escolha na mesma linha. */
+.valor-ou-percentual{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);max-width:100%}
+/* A recusa ocupa a linha de baixo sem alargar o campo. */
+.valor-ou-percentual .campo-erro{flex:1 0 100%;width:0;min-width:100%}
+.valor-ou-percentual .campo{width:120px;flex:0 1 120px;min-width:80px}
+.valor-ou-percentual .segmentado{flex:none}
+.repasse-nota{font-size:var(--text-small-size);color:var(--texto-secundario);white-space:normal;max-width:calc(var(--space-16) * 3)}
+.repasse-mais{position:relative;display:inline-block}
+.repasse-mais > summary{list-style:none;cursor:pointer}
+.repasse-mais > summary::-webkit-details-marker{display:none}
+.repasse-mais-itens{position:absolute;right:0;top:calc(100% + var(--space-1));z-index:20;display:flex;flex-direction:column;gap:var(--space-1);
+  min-width:240px;padding:var(--space-2);background:var(--superficie);border:1px solid var(--borda);border-radius:var(--radius-control);box-shadow:var(--sombra-popup)}
+.repasse-mais-itens .botao{justify-content:flex-start;width:100%}
+.cartao-rodape-linha{padding:var(--space-3) var(--space-4);border-top:1px solid var(--borda)}
+/* A conta "preço → repasse → fica". */
+.conta-clinica{margin-top:var(--space-4)}
+.conta-clinica h3{margin:0 0 var(--space-2);font-size:var(--text-table-size);font-weight:600}
+.conta-clinica .conta-pouco{color:var(--aviso-texto);font-weight:600}
+/* A pendência com o verbo, a prévia do fechamento e o resumo por pagador. */
+.repasse-pendencia{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}
+.repasse-acoes{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-1)}
+/* Na janela larga, "Fechar" e "Demonstrativo" lado a lado; no celular a tabela vira cartão e eles quebram. */
+@media (min-width:641px){.repasse-do-mes table.lista .repasse-acoes{flex-wrap:nowrap}.repasse-do-mes .repasse-acoes .botao{white-space:nowrap}}
+/* D221 (homologação do PR 112): na janela média a linha do profissional fica em dois andares (`tabela-media`, clinica.css).
+   O selo da situação e a conta a pagar levam três colunas da grade cada um, para caber numa linha. As sessões que abrem
+   embaixo têm sete colunas: com o respiro lateral menor, a do Repasse cabe inteira a 768 px. */
+@media (min-width:641px){@container tabela (max-width:1000px){
+  .pagina.repasse-do-mes .tabela-rolagem > table.lista > tbody > tr > td:is(:nth-child(5),:nth-child(6)){grid-column:span 3}
+  .repasse-do-mes table.lista .repasse-acoes{flex-wrap:wrap}
+  .pagina.repasse-do-mes .repasse-detalhe table.lista :is(th,td){padding-left:var(--space-2);padding-right:var(--space-2)}
+}}
+.repasse-pendencia .link{text-align:left}
+.repasse-pagadores{margin-bottom:var(--space-3)}
+.fechar-previa tfoot td{border-top:1px solid var(--borda);font-weight:600}
+.fechar-previa.lista td.numero{white-space:nowrap}
+.fechar-previa td .suave{font-size:var(--text-small-size)}
+.fechar-caixa{display:flex;align-items:center;gap:var(--space-2)}
+@media (max-width:480px){
+  .modal.gaveta:not(.maximizado){max-width:none;max-height:none}
+  /* Preso às ações, e não ao botão: aberto a partir do "Mais", o menu saía 134 px da tela. */
+  .acoes:has(> .repasse-mais){position:relative}
+  .repasse-mais{position:static}
+  .repasse-mais-itens{left:0;right:0;min-width:0}
+}
+/* O texto de apoio nas janelas (fora da página que o abriu) e nas grades. */
+.precos-e-prazos .suave,.repasse-valores-tela .suave:not(.tom-perigo),.conta-clinica .suave,.fechar-previa .suave,.preco-historico .suave,
+.modal.gaveta .modal-corpo > .suave{color:var(--texto-secundario)}
+/* O texto que avisa dentro da linha: sem fundo, só a cor. */
+.repasse-valores-tela .tom-perigo,.repasse-do-mes td .tom-perigo,.repasse-do-mes td.tom-perigo,.fechar-previa .tom-perigo{color:var(--erro-texto)}
+.fechar-previa .tom-sucesso{color:var(--sucesso-forte)}
+.preco-historico{margin-top:var(--space-4)}
+.preco-historico h3{margin:0 0 var(--space-2);font-size:var(--text-table-size);font-weight:600}
+.preco-historico td .link + .link{margin-left:var(--space-2)}

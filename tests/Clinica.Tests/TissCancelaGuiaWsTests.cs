@@ -154,7 +154,7 @@ public class TissCancelaGuiaWsTests
         lida.Guias.Select(g => (g.NumeroGuiaPrestador, g.NumeroGuiaOperadora, g.Cancelada))
             .Should().Equal(("C1234", "OP-777001", true), ("C1235", null, true));
         lida.Falha.Should().BeNull();
-        lida.Resumo.Should().Be("2 guia(s) cancelada(s).");
+        lida.Resumo.Should().Be("2 guias canceladas.");
     }
 
     [Theory]

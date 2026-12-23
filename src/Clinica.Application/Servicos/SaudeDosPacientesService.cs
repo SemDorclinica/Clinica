@@ -74,16 +74,6 @@ public sealed class SaudeDosPacientesService(IClinicaRepositorio repo, ValorDoAt
             })
             .ToList();
 
-        // O mesmo recorte do ticket do mês (sessão do mês até hoje): quantos atendimentos têm guia em não conformidade.
-        var ateHoje = fimDoMes < hoje ? fimDoMes : hoje;
-        var comNaoConformidade = realizados
-            .Where(a => DateOnly.FromDateTime(a.DataHora) is var dia && dia >= inicioDoMes && dia <= ateHoje)
-            .Select(a => a.AtendimentoId ?? a.AtendimentoSubstitutoId)
-            .Where(id => id is { } k && tabelaDoPeriodo.ComGuiaEmNaoConformidade.Contains(k))
-            .Distinct()
-            .Count();
-
-        return SaudeDosPacientesNaTela.Montar(hoje, diasDeCorte, mes, sessoes, comHorarioMarcado)
-            with { AtendimentosComGuiaEmNaoConformidadeNoMes = comNaoConformidade };
+        return SaudeDosPacientesNaTela.Montar(hoje, diasDeCorte, mes, sessoes, comHorarioMarcado);
     }
 }

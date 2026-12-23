@@ -57,12 +57,4 @@ public static class Whatsapp
     /// <summary>Mensagem padrão de recall — o TEXTO mora em <see cref="Clinica.Application.Modelos.MensagensDeContato.Recall"/>.</summary>
     public static string Recall(string nomePaciente, int? diasSemVir = null, string? nomeClinica = null)
         => Clinica.Application.Modelos.MensagensDeContato.Recall(nomePaciente, diasSemVir, nomeClinica);
-
-    /// <summary>
-    /// Mensagem padrão de cobrança do documento que falta para a guia. O TEXTO mora em
-    /// <see cref="Clinica.Application.Modelos.InicioRecepcaoTela.CobrancaDeGuia"/> desde que o
-    /// Início da Recepção virou Blazor (out/2026): duas redações divergiriam na primeira correção.
-    /// </summary>
-    public static string CobrancaDeGuia(string nomePaciente, string? nomeClinica = null)
-        => Clinica.Application.Modelos.InicioRecepcaoTela.CobrancaDeGuia(nomePaciente, nomeClinica);
 }

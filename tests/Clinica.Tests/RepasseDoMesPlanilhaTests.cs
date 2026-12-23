@@ -55,6 +55,6 @@ public sealed class RepasseDoMesPlanilhaTests
         var total = ContaDoRepasseDoMes.LinhasCsv([semRegra])[^1];
 
         total[7].Should().Be("—");
-        total[8].Should().Be("Sem regra");
+        total[8].Should().Be("Sem valor definido");
     }
 }

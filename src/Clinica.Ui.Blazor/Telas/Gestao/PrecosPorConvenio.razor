@@ -2,7 +2,7 @@
   TABELA DE PREÇO POR CONVÊNIO (out/2026, etapa 6 do Gerente — saiu do WPF para o Blazor). Era a
   PrecosConvenioView + PrecosConvenioViewModel + a PrecoConvenioWindow.
 
-  Quem negocia tabela com a operadora é a DIREÇÃO; quem concilia guia é o BALCÃO. O cadastro é
+  Quem negocia tabela com a operadora é a DIREÇÃO; quem confere o que entrou é o BALCÃO. O cadastro é
   daqui; a Gestão lê a mesma tabela para dar o valor de cada atendimento (a Conciliação por guia
   saiu em dez/2026).
 
@@ -19,14 +19,14 @@
     @if (SoPrazos)
     {
         <CabecalhoPagina Sobretitulo="Convênios · Prazos" Titulo="Prazo de pagamento por operadora"
-                         Subtitulo="Em quantos dias cada operadora paga. Sem prazo informado, a previsão da Mesa fica em aberto para aquela operadora.">
+                         Subtitulo="@PrecosConvenioNaTela.SubtituloDosPrazos">
             <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         </CabecalhoPagina>
     }
     else
     {
     <CabecalhoPagina Sobretitulo="Direção · Tabela de preços" Titulo="Tabela de preço por convênio"
-                     Subtitulo="Quanto cada operadora paga por tipo de guia. É o valor da previsão, da rentabilidade e da conciliação.">
+                     Subtitulo="Quanto cada operadora paga por tipo de atendimento. É o valor da previsão, da rentabilidade e da conciliação.">
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="Novo"
                 title="@(PodeEditar ? null : "Seu acesso não permite cadastrar preço de convênio.")"><Icone Nome="mais" />Novo preço</button>
@@ -55,7 +55,7 @@
                 <thead>
                     <tr>
                         <th>Convênio</th>
-                        <th>Guia</th>
+                        <th>Atendimento</th>
                         <th class="direita">Atendimentos</th>
                         <th>Último</th>
                         <th class="direita" aria-label="Ações"></th>
@@ -136,7 +136,7 @@
                     <thead>
                         <tr>
                             <th>Convênio</th>
-                            <th>Guia</th>
+                            <th>Atendimento</th>
                             <th>Vigência</th>
                             <th class="direita">Valor</th>
                             <th>Situação</th>
@@ -166,7 +166,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="rodape-lista">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer: a guia de março continua sendo proposta pelo valor de março, e o que já foi lançado no caixa nunca muda. Excluir é só para o que foi cadastrado errado — o resto se ENCERRA pela vigência.</div>
+            <div class="rodape-lista">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer: o atendimento de março continua sendo proposto pelo valor de março, e o que já foi lançado no caixa nunca muda. Excluir é só para o que foi cadastrado errado — o resto se ENCERRA pela vigência.</div>
         }
     </section>
     }
@@ -204,7 +204,10 @@
                         @foreach (var l in _prazos)
                         {
                             <tr @key="l.Codigo">
-                                <td><span class="principal">@l.Nome</span></td>
+                                <td>
+                                    <span class="principal">@l.Nome</span>
+                                    @if (l.AtendidoNoMes) { <span class="secundario">teve atendimento neste mês</span> }
+                                </td>
                                 <td class="direita">
                                     <input class="campo" type="number" min="1" max="365" inputmode="numeric" aria-label="@($"Prazo de {l.Nome} em dias")"
                                            disabled="@(!PodeEditar)" value="@l.Dias" @onchange="e => l.Dias = e.Value?.ToString()" />
@@ -237,7 +240,7 @@
         <div class="cartao-titulo">
             <div>
                 <h2>Código TUSS da eletroacupuntura</h2>
-                <p>Vazio de propósito: a eletro tem código próprio, diferente do da acupuntura, e a clínica informa depois de conferir com a operadora. Enquanto estiver vazio, a guia de eletro não é gerada.</p>
+                <p>Vazio de propósito: a eletro tem código próprio, diferente do da acupuntura, e a clínica informa depois de conferir com a operadora. Enquanto estiver vazio, a eletro fica sem código para o convênio.</p>
             </div>
         </div>
         <div class="cartao-corpo filtros">
@@ -283,21 +286,16 @@
     /// <summary>O que o "Cadastrar" da lista do que falta já deixa escolhido no formulário.</summary>
     private PrecoQueFalta? _sugestao;
 
-    private string ResumoDosPrazos
-    {
-        get
-        {
-            var emAberto = _prazos.Count(p => !p.Gravado);
-            return emAberto == 0
-                ? "Todas com prazo informado."
-                : $"{emAberto} de {_prazos.Count} sem prazo: a previsão delas fica em aberto.";
-        }
-    }
+    /// <summary>A frase da lista, que diz também quais das sem prazo a Mesa cita (PrecosConvenioNaTela.ResumoDosPrazos).</summary>
+    private string ResumoDosPrazos => PrecosConvenioNaTela.ResumoDosPrazos(_prazos.Count, _prazos.Count(p => !p.Gravado),
+        _prazos.Where(p => !p.Gravado && p.AtendidoNoMes).Select(p => p.Nome).ToList());
     private string? _tussEletro;
     private bool _tussEletroGravado;
 
-    private sealed class LinhaDePrazo(string codigo, string nome, string? dias, string referencia, bool gravado)
+    private sealed class LinhaDePrazo(string codigo, string nome, string? dias, string referencia, bool gravado, bool atendidoNoMes)
     {
+        /// <summary>Teve atendimento neste mês: sem prazo, é uma das que a Mesa da Direção cita.</summary>
+        public bool AtendidoNoMes { get; } = atendidoNoMes;
         public string Codigo { get; } = codigo;
         public string Nome { get; } = nome;
         public string? Dias { get; set; } = dias;
@@ -333,6 +331,9 @@
             var parametros = escopo.ServiceProvider.GetRequiredService<ParametrosService>();
             var prazos = await parametros.PrazosDePagamentoAsync();
             var tussEletro = await parametros.ObterTussDaEletroAsync();
+            // A aba dos prazos diz quais operadoras tiveram atendimento no mês: são as que a Mesa cita sem prazo.
+            IReadOnlyList<string> atendidosNoMes = SoPrecos ? [] : await escopo.ServiceProvider
+                .GetRequiredService<PrevisaoDeRecebimentoService>().ConveniosAtendidosNoMesAsync(hoje);
             // Só a aba da tabela pergunta o que falta: lê os atendimentos de 90 dias.
             IReadOnlyList<PrecoQueFalta> faltam = SoPrazos ? [] : await escopo.ServiceProvider
                 .GetRequiredService<ProducaoPorAtendimentoService>().PrecosQueFaltamAsync(hoje.AddDays(-89), hoje);
@@ -349,7 +350,8 @@
             foreach (var c in convenios.Where(c => c.Ativo && c.GeraGuia && !string.Equals(c.Codigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)))
             {
                 var tem = prazos.TryGetValue(c.Codigo, out var pz);
-                _prazos.Add(new LinhaDePrazo(c.Codigo, c.Nome, tem ? pz!.Dias.ToString() : null, tem ? pz!.Referencia : "Atendimento", tem));
+                _prazos.Add(new LinhaDePrazo(c.Codigo, c.Nome, tem ? pz!.Dias.ToString() : null, tem ? pz!.Referencia : "Atendimento", tem,
+                    atendidosNoMes.Contains(c.Codigo, StringComparer.OrdinalIgnoreCase)));
             }
 
             // Tudo publicado depois do último await, numa passada só.

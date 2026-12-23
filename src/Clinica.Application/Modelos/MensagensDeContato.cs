@@ -63,7 +63,7 @@ public static class MensagensDeContato
 
     /// <summary>
     /// O convite de RECALL: o paciente parou de vir e a clínica chama de volta. Morava no
-    /// shell (`Whatsapp.Recall`); desceu para cá quando a fila de Acompanhamento virou tela
+    /// shell (`Whatsapp.Recall`); desceu para cá quando as telas viraram
     /// Blazor (out/2026) — duas redações divergiriam na primeira correção.
     /// </summary>
     public static string Recall(string nomePaciente, int? diasSemVir = null, string? nomeClinica = null)
@@ -84,11 +84,6 @@ public static class MensagensDeContato
         => $"Olá, {PrimeiroNome(nomePaciente)}! De 0 a 10, o quanto você recomendaria a nossa clínica"
          + " para um amigo ou familiar? Sua resposta leva 10 segundos e nos ajuda muito."
          + Assinatura(nomeClinica);
-
-    /// <summary>O primeiro contato com quem o profissional indicou para o BSV.</summary>
-    public static string IndicacaoBsv(string nomePaciente, string? nomeClinica = null)
-        => $"Olá, {PrimeiroNome(nomePaciente)}! Aqui é da clínica. Podemos conversar sobre o agendamento do seu atendimento?"
-           + Assinatura(nomeClinica);
 
     private static string Assinatura(string? nomeClinica)
         => string.IsNullOrWhiteSpace(nomeClinica) ? string.Empty : $" — {nomeClinica}";

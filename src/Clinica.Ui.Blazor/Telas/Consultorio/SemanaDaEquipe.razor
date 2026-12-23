@@ -3,8 +3,16 @@
   "agenda-semana-equipe" (D69, homologação de 19/12/2026). Só decide a porta: a tela, as regras e
   os serviços são os da MinhaSemana. Pela porta da equipe, quem não atende vê a clínica inteira,
   mesmo com médico ligado ao acesso; pelo Clínico (Minha agenda › Semana), continua a dele.
+  Desde 21/12/2026 as folgas e férias moram aqui embaixo, para quem as lança: quem está fora na semana e quem vai sair é a
+  mesma pergunta. "Lançar folga ou férias" do Ctrl K abre o formulário delas.
 *@
 @namespace Clinica.Ui.Blazor.Telas
 @inherits TelaBase
 
-<MinhaSemana EntradaDaEquipe="true" />
+<div class="pagina semana-da-equipe">
+    <MinhaSemana EntradaDaEquipe="true" Embutida="true" />
+    @if (PodeAlgum(Permissao.GerenciarEquipe | Permissao.EditarAgenda))
+    {
+        <FolgasEFerias Embutida="true" />
+    }
+</div>

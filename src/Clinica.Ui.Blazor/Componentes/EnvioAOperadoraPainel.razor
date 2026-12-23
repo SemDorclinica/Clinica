@@ -138,7 +138,7 @@
                             </table>
                         </div>
                         <div class="fat-envio-acoes">
-                            <span class="texto-secundario pequeno">@_marcadas.Count de @_prontas.Count marcada(s)</span>
+                            <span class="texto-secundario pequeno">@_marcadas.Count de @_prontas.Count @Plural.Palavra(_marcadas.Count, "marcada", "marcadas")</span>
                             <button type="button" class="botao primario" data-enviar disabled="@(!PodeGerenciar || _ocupado)"
                                     title="@(PodeGerenciar ? "Pede o envio das guias marcadas à operadora" : "Seu acesso não permite enviar guias à operadora.")"
                                     @onclick="EnviarAsync"><Icone Nome="enviar" />@(_ocupado ? "Pedindo…" : "Enviar à operadora")</button>
@@ -171,7 +171,7 @@
                         <header>
                             <div class="fat-envio-lote-titulo">
                                 <Selo Tom="@situacao.Tom">@situacao.Rotulo</Selo>
-                                <span class="principal">@envio.Guias.Count guia(s)@(string.IsNullOrWhiteSpace(envio.Protocolo) ? null : $" · protocolo {envio.Protocolo}")</span>
+                                <span class="principal">@Plural.Contar(envio.Guias.Count, "guia", "guias")@(string.IsNullOrWhiteSpace(envio.Protocolo) ? null : $" · protocolo {envio.Protocolo}")</span>
                                 <span class="secundario">pedido por @envio.PedidoPor em @Formato.DataHora(envio.PedidoEm)</span>
                             </div>
                             <div class="botoes-linha">
@@ -452,7 +452,7 @@
         if (marcar) foreach (var g in marcaveis) _marcadas.Add(g.CodigoId);
         _mensagemDoEnvio = !marcar ? null
             : marcaveis.Count < _prontas.Count
-                    ? $"{_prontas.Count - marcaveis.Count} guia(s) ficaram de fora: pedem a conferência no portal antes de um novo envio."
+                    ? $"{Plural.Contar(_prontas.Count - marcaveis.Count, "guia ficou de fora: pede", "guias ficaram de fora: pedem")} a conferência no portal antes de um novo envio."
                     : null;
         await ConferirMarcadasAsync();
     }
@@ -501,7 +501,7 @@
         if (_conferencia is { PodeEnviar: false } conferencia)
         {
             _mensagemDoEnvio = conferencia.Impedimento
-                ?? $"{conferencia.PorGuia.Count} guia(s) marcada(s) não podem ir neste envio: veja o motivo na linha, desmarque e envie de novo. Nada foi enviado.";
+                ?? $"{Plural.Contar(conferencia.PorGuia.Count, "guia marcada não pode", "guias marcadas não podem")} ir neste envio: veja o motivo na linha, desmarque e envie de novo. Nada foi enviado.";
             return;
         }
 
@@ -523,8 +523,8 @@
             var guias = envios.Sum(e => e.Guias.Count);
             // Fora da janela da operadora o pedido entra AGENDADO: a frase diz para quando.
             Notificacoes.Sucesso(envios.FirstOrDefault(FilaTiss.Agendado) is { } agendado
-                ? $"Pedido de envio de {guias} guia(s) na fila. {agendado.Resultado}"
-                : $"Pedido de envio de {guias} guia(s)"
+                ? $"Pedido de envio de {Plural.Contar(guias, "guia", "guias")} na fila. {agendado.Resultado}"
+                : $"Pedido de envio de {Plural.Contar(guias, "guia", "guias")}"
                   + (envios.Count > 1 ? $" em {envios.Count} lotes" : string.Empty)
                   + " na fila. Ainda não foi à operadora: acompanhe em Envios recentes.");
         }
@@ -533,7 +533,7 @@
             // Algo mudou entre a conferência e o pedido: a recusa volta por linha, e nada entrou na fila.
             _conferencia = ex.Conferencia;
             _mensagemDoEnvio = ex.Conferencia.Impedimento
-                ?? $"{ex.Conferencia.PorGuia.Count} guia(s) não puderam ir neste envio: veja o motivo na linha. Nada foi enviado.";
+                ?? $"{Plural.Contar(ex.Conferencia.PorGuia.Count, "guia não pôde", "guias não puderam")} ir neste envio: veja o motivo na linha. Nada foi enviado.";
         }
         catch (Exception ex)
         {
@@ -585,7 +585,7 @@
         if (!PodeBaixar) { _recados[envio.Id] = ("Seu acesso não permite dar baixa nas guias. Fale com a direção da clínica.", "erro"); return; }
         var quantas = RecebidasSemBaixa(envio);
         if (!await Dialogos.ConfirmarAsync("Dar baixa nas recebidas",
-                $"Dar baixa, em seu nome e com a data de hoje, em {quantas} guia(s) que a operadora recebeu neste envio? As glosadas e as sem resposta ficam de fora.",
+                $"Dar baixa, em seu nome e com a data de hoje, em {Plural.Contar(quantas, "guia", "guias")} que a operadora recebeu neste envio? As glosadas e as sem resposta ficam de fora.",
                 confirmar: "Dar baixa"))
             return;
         await ExecutarBaixaAsync(envio, automatica: false);
@@ -603,9 +603,9 @@
             _baixas[envio.Id] = resultado;
             _recados[envio.Id] = resultado.Falhas.Count == 0
                 ? (resultado.Guias.Count == 0 ? resultado.Resumo
-                    : automatica ? $"A operadora recebeu e a baixa foi registrada sozinha: {resultado.Baixadas} guia(s), em seu nome."
-                    : $"{resultado.Baixadas} guia(s) baixada(s).", resultado.Guias.Count == 0 ? "info" : "sucesso")
-                : ($"{resultado.Baixadas} guia(s) baixada(s); {resultado.Falhas.Count} NÃO — o motivo está na linha de cada uma, e elas continuam pendentes.", "atencao");
+                    : automatica ? $"A operadora recebeu e a baixa foi registrada sozinha: {Plural.Contar(resultado.Baixadas, "guia", "guias")}, em seu nome."
+                    : $"{Plural.Contar(resultado.Baixadas, "guia baixada", "guias baixadas")}.", resultado.Guias.Count == 0 ? "info" : "sucesso")
+                : ($"{Plural.Contar(resultado.Baixadas, "guia baixada", "guias baixadas")}; {resultado.Falhas.Count} NÃO — o motivo está na linha de cada uma, e elas continuam pendentes.", "atencao");
         }
         catch (Exception ex)
         {
@@ -619,7 +619,7 @@
     private async Task CancelarPedidoAsync(TransacaoTiss envio)
     {
         if (!PodeGerenciar) { _recados[envio.Id] = ("Seu acesso não permite cancelar o pedido. Fale com a direção da clínica.", "erro"); return; }
-        if (!await Dialogos.ConfirmarAsync("Cancelar pedido", $"Cancelar o pedido de envio de {envio.Guias.Count} guia(s)? Ele ainda não saiu: as guias voltam a ficar prontas para envio.", confirmar: "Cancelar pedido", perigoso: true))
+        if (!await Dialogos.ConfirmarAsync("Cancelar pedido", $"Cancelar o pedido de envio de {Plural.Contar(envio.Guias.Count, "guia", "guias")}? Ele ainda não saiu: {Plural.Palavra(envio.Guias.Count, "a guia volta a ficar pronta", "as guias voltam a ficar prontas")} para envio.", confirmar: "Cancelar pedido", perigoso: true))
             return;
         try
         {

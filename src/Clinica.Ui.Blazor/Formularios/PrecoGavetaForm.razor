@@ -1,0 +1,301 @@
+@*
+  O PREÇO DE UMA CÉLULA, na gaveta (21/12/2026, nova Gestão): um pagador (o Particular ou um convênio) e um tipo de
+  atendimento. A mesma gaveta abre da grade Preços e prazos e da pendência "Pôr preço" do repasse do mês.
+
+  - Preço novo com "Vale desde": reajuste é linha nova, e o que veio antes continua valendo até a véspera. Quando já existe
+    um preço começando no mesmo dia, o Salvar CORRIGE aquele (dois preços com a mesma data valeriam juntos).
+  - O histórico com Corrigir e Excluir. Excluir é para o que foi cadastrado errado.
+  - A conta "preço → repasse → fica para a clínica" por profissional, com o preço que está sendo digitado, e "Mudar repasse"
+    ali mesmo (ValorDoRepasseForm por cima).
+
+  Grava pelos serviços de sempre (PrecoConvenioService e PrecoParticularService), com a permissão de cada um.
+*@
+@using Clinica.Application.Modelos
+@inject IServiceScopeFactory Escopos
+@inject Dialogos Dialogos
+
+<Modal Titulo="@($"{NomeDoPagador} · {NomeDoTipo}")" Subtitulo="@Atual" Largura="gaveta" AoFechar="FecharAsync">
+    <ChildContent>
+        @if (_carregando)
+        {
+            <Esqueleto Altura="260" />
+        }
+        else if (_falhaAoAbrir is not null)
+        {
+            <Aviso Tom="erro" Texto="@_falhaAoAbrir" />
+        }
+        else
+        {
+            <div class="campos">
+                <Campo Rotulo="@(_corrigindo is null ? "Novo valor" : "Valor corrigido")" Obrigatorio="true" Erro="@_erroValor">
+                    <input class="campo valor" aria-label="Novo valor" @bind="_valor" @bind:event="oninput" maxlength="14" inputmode="decimal" placeholder="Ex.: 145,00" disabled="@(!PodeEditar)" />
+                </Campo>
+                <Campo Rotulo="Vale desde" Obrigatorio="@(_corrigindo is null)">
+                    <input type="date" class="campo" aria-label="Vale desde" @bind="_valeDesde" disabled="@(!PodeEditar)" />
+                </Campo>
+            </div>
+            @if (!PodeEditar)
+            {
+                <p class="campo-dica">@SemAcesso</p>
+            }
+            else if (OQueSeCorrige is { } alvo)
+            {
+                <p class="campo-dica">Corrige o preço de @ValoresDoRepasseNaTela.Numero(alvo.Valor) (@alvo.Vigencia).
+                    @if (_corrigindo is not null) { <button type="button" class="link" @onclick="DesistirDaCorrecao">Pôr um preço novo em vez disso</button> }</p>
+            }
+            else
+            {
+                <p class="campo-dica">O preço anterior continua valendo até a véspera. O repasse já fechado e o que já entrou no caixa não mudam.</p>
+            }
+            @if (!EhParticular && Tipo == TipoCodigo.Eletroacupuntura)
+            {
+                <Aviso Tom="atencao" Texto="@AvisoDoComplemento" />
+            }
+
+            <section class="preco-historico" aria-label="Histórico do preço">
+                <h3>Histórico</h3>
+                @if (_historico.Count == 0)
+                {
+                    <p class="suave">Nenhum preço cadastrado ainda@(_segue is { } s ? $": hoje segue {ValoresDoRepasseNaTela.Numero(s)}, o valor geral de {RotulosEnum.De(Tipo)}" : "").</p>
+                }
+                else
+                {
+                    <div class="tabela-rolagem">
+                        <table class="lista">
+                            <thead><tr><th>Vigência</th><th class="direita">Valor</th><th>Situação</th><th aria-label="Ações"></th></tr></thead>
+                            <tbody>
+                                @foreach (var h in _historico)
+                                {
+                                    <tr @key="h.Id">
+                                        <td class="nao-quebra">@h.Vigencia</td>
+                                        <td class="direita numero">@ValoresDoRepasseNaTela.Numero(h.Valor)</td>
+                                        <td><Selo Tom="@(h.Valendo ? "sucesso" : "neutro")">@h.Situacao</Selo></td>
+                                        <td class="direita nao-quebra">
+                                            <button type="button" class="link" disabled="@(!PodeEditar || _ocupado)" aria-label="@($"Corrigir o preço {h.Vigencia}")" @onclick="() => Corrigir(h)">Corrigir</button>
+                                            <button type="button" class="link" disabled="@(!PodeEditar || _ocupado)" aria-label="@($"Excluir o preço {h.Vigencia}")" @onclick="() => ExcluirAsync(h)">Excluir</button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            <ContaDaClinicaTabela Titulo="@($"Quem atende {NomeDoTipo.ToLower(Formato.PtBr)} {(EhParticular ? "no particular" : $"por {NomeDoPagador}")}")"
+                                  Coluna="Profissional" Linhas="@Conta" AoMudar="MudarRepasse" PodeMudar="@PodeMudarRepasse"
+                                  Vazio="Nenhum profissional tem valor de repasse para este atendimento." />
+        }
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="FecharAsync">@(_mudou ? "Fechar" : "Cancelar")</button>
+        <button type="button" class="botao primario" @onclick="SalvarAsync" title="@(PodeEditar ? null : SemAcesso)"
+                disabled="@(_carregando || _falhaAoAbrir is not null || _ocupado || !PodeEditar)">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar preço")
+        </button>
+    </Rodape>
+</Modal>
+
+@if (_repasse is { } r)
+{
+    <ValorDoRepasseForm ProfissionalId="r.Id" Profissional="@r.Rotulo" Tipo="@(Tipo == TipoCodigo.ConsultaEspecialidade ? TipoCodigo.Consulta : Tipo)" Mes="MesDaRegra"
+                        Especialidade="@EspecialidadeDoRepasse" Regras="@RegrasDe(r.Id)" AoFechar="() => _repasse = null" AoConcluir="GravouRepasseAsync" />
+}
+
+@code {
+    /// <summary>O código do convênio, ou o do Particular.</summary>
+    [Parameter, EditorRequired] public string Pagador { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string NomeDoPagador { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public TipoCodigo Tipo { get; set; }
+    /// <summary>O código da especialidade; nulo = o preço geral do tipo.</summary>
+    [Parameter] public string? Especialidade { get; set; }
+    /// <summary>O dia da tabela: diz qual preço está valendo e em que dia a conta é feita.</summary>
+    [Parameter, EditorRequired] public DateOnly Dia { get; set; }
+    /// <summary>A data que "Vale desde" já traz. Nula = hoje (ou o dia da tabela, se for adiante).</summary>
+    [Parameter] public DateOnly? ValeDesde { get; set; }
+    /// <summary>O mês em que o repasse mudado ali mesmo começa a valer. Nulo = o mês atual.</summary>
+    [Parameter] public DateOnly? MesDoRepasse { get; set; }
+    /// <summary>Gravou um preço, excluiu um, ou mudou um repasse: a tela atrás relê.</summary>
+    [Parameter] public EventCallback AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private IReadOnlyList<PrecoConvenio> _dosConvenios = [];
+    private IReadOnlyList<PrecoParticular> _doParticular = [];
+    private IReadOnlyList<RegraRepasse> _regras = [];
+    private IReadOnlyList<Profissional> _profissionais = [];
+    private IReadOnlyList<PrecoNoHistorico> _historico = [];
+    private decimal? _segue;
+    private string? _valor, _erroValor, _mensagem, _falhaAoAbrir;
+    private DateOnly? _valeDesde;
+    private int? _corrigindo;
+    private Profissional? _repasse;
+    private bool _carregando = true, _ocupado, _mudou;
+
+    private bool EhParticular => ContaDoPrecoERepasse.EhParticular(Pagador);
+    private Permissao QuemEdita => EhParticular ? PrecosParticularNaTela.QuemEdita : Permissao.EditarFinanceiro;
+    private bool PodeEditar => SessaoUsuario.Atual.Pode(QuemEdita);
+    private static bool PodeMudarRepasse => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+    private string SemAcesso => EhParticular ? PrecosParticularNaTela.SemAcesso : "Seu acesso não permite cadastrar preço de convênio.";
+    private static DateOnly Hoje => DateOnly.FromDateTime(HoraDaClinica.Agora());
+    private DateOnly MesDaRegra => MesDoRepasse is { } m ? new DateOnly(m.Year, m.Month, 1) : new DateOnly(Hoje.Year, Hoje.Month, 1);
+
+    private string NomeDoTipo => string.IsNullOrWhiteSpace(Especialidade)
+        ? RotulosEnum.De(Tipo) : $"{RotulosEnum.De(Tipo)} ({Clinica.Domain.Regras.CatalogoEspecialidades.Nome(Especialidade)})";
+
+    private string Atual => _carregando ? "Lendo o preço…"
+        : _historico.FirstOrDefault(h => h.Valendo) is { } h ? $"Hoje: {Formato.Dinheiro(h.Valor)}, {h.Vigencia}"
+        : _segue is { } s ? $"Sem preço próprio: segue {Formato.Dinheiro(s)}" : "Sem preço cadastrado";
+
+    /// <summary>O preço gravado que o Salvar vai corrigir: o escolhido no histórico ou o que já começa no mesmo dia.</summary>
+    private PrecoNoHistorico? OQueSeCorrige => _corrigindo is { } id
+        ? _historico.FirstOrDefault(h => h.Id == id) : _valeDesde is null ? null : TabelaDePrecos.OQueComecaEm(_historico, _valeDesde);
+
+    private string AvisoDoComplemento => PrecosConvenioNaTela.AvisoDoComplementoDaEletro(Pagador,
+        PrecoConvenioService.Escolher(_dosConvenios.Where(p => p.Ativo), Pagador, TipoCodigo.Acupuntura, _valeDesde ?? Dia)?.Valor);
+
+    /// <summary>A especialidade só vai ao formulário do repasse na consulta, que é onde ela existe lá.</summary>
+    private string? EspecialidadeDoRepasse => Tipo is TipoCodigo.Consulta or TipoCodigo.ConsultaEspecialidade && !string.IsNullOrWhiteSpace(Especialidade) ? Especialidade : null;
+
+    /// <summary>O preço digitado, se já dá para ler; senão o que vale no dia. A conta acompanha a digitação.</summary>
+    private decimal? PrecoDaConta => LeituraDeValores.TentarLerDecimal(_valor ?? "", out var v) && v > 0m
+        ? v : _historico.FirstOrDefault(h => h.Valendo)?.Valor ?? _segue;
+
+    private IReadOnlyList<LinhaDaContaDaClinica> Conta => ContaDoPrecoERepasse.PorProfissional(Pagador, Tipo, Especialidade, Dia, PrecoDaConta,
+        _regras, _profissionais, _doParticular.Where(p => p.Ativo).ToList());
+
+    private IReadOnlyList<RegraRepasse> RegrasDe(int profissionalId)
+        => _regras.Where(x => x.ProfissionalId == profissionalId && ValoresDoRepasseNaTela.ValeNoMes(x, MesDaRegra)).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _valeDesde = ValeDesde ?? (Dia > Hoje ? Dia : Hoje);
+        try { await LerAsync(); }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — preço não pôde ser aberto na gaveta", ex);
+            _falhaAoAbrir = FalhaNaTela.Frase(ex);
+        }
+        finally { _carregando = false; }
+    }
+
+    private async Task LerAsync()
+    {
+        using var escopo = Escopos.CreateScope();
+        var sp = escopo.ServiceProvider;
+        // Sequencial no mesmo escopo: é o mesmo DbContext.
+        _dosConvenios = await sp.GetRequiredService<PrecoConvenioService>().CatalogoAsync();
+        _doParticular = await sp.GetRequiredService<PrecoParticularService>().CatalogoAsync();
+        _regras = (await sp.GetRequiredService<RepasseService>().RegrasAsync()).Where(r => r.Ativa).ToList();
+        _profissionais = await sp.GetRequiredService<EquipeService>().ProfissionaisAtivosAsync();
+        _historico = TabelaDePrecos.Historico(Pagador, Tipo, Especialidade, Dia, _dosConvenios, _doParticular);
+        _segue = string.IsNullOrWhiteSpace(Especialidade) ? null
+            : ContaDoPrecoERepasse.Preco(Pagador, Tipo, null, Dia, _dosConvenios.Where(p => p.Ativo).ToList(), _doParticular.Where(p => p.Ativo).ToList());
+    }
+
+    private void Corrigir(PrecoNoHistorico h)
+    {
+        _corrigindo = h.Id;
+        _valor = PrecosConvenioNaTela.ParaCampo(h.Valor);
+        _valeDesde = h.De;
+        _erroValor = _mensagem = null;
+    }
+
+    private void DesistirDaCorrecao()
+    {
+        _corrigindo = null;
+        _valor = null;
+        _valeDesde = ValeDesde ?? (Dia > Hoje ? Dia : Hoje);
+    }
+
+    private void MudarRepasse(string chave)
+    {
+        if (!SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro)) return;
+        _repasse = _profissionais.FirstOrDefault(p => p.Id.ToString(CultureInfo.InvariantCulture) == chave);
+    }
+
+    private Task FecharAsync() => _mudou ? AoConcluir.InvokeAsync() : AoFechar.InvokeAsync();
+
+    private async Task GravouRepasseAsync()
+    {
+        _repasse = null;
+        _mudou = true;
+        try { await LerAsync(); }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — a conta do preço não pôde ser relida depois do repasse", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+    }
+
+    private async Task SalvarAsync()
+    {
+        if (_ocupado) return;
+        _mensagem = _erroValor = null;
+        if (!LeituraDeValores.TentarLerDecimal(_valor ?? "", out var valor) || valor <= 0m) { _erroValor = "Informe o valor (ex.: 145,00)."; return; }
+        if (_corrigindo is null && _valeDesde is null) { _mensagem = "Escolha desde quando o preço vale."; return; }
+        if (TetosDoParticular.RecusaDaVigencia(_valeDesde, Hoje) is { } recusa) { _mensagem = recusa; return; }
+        try
+        {
+            _ocupado = true;
+            SessaoUsuario.Atual.Exigir(QuemEdita, "mudar a tabela de preços");
+            // O preço corrigido volta INTEIRO (fim da vigência, observações): só mudam o valor e o início.
+            var alvo = OQueSeCorrige?.Id ?? 0;
+            using var escopo = Escopos.CreateScope();
+            if (EhParticular)
+            {
+                var antes = _doParticular.FirstOrDefault(p => p.Id == alvo);
+                await escopo.ServiceProvider.GetRequiredService<PrecoParticularService>().SalvarAsync(new PrecoParticular
+                {
+                    Id = alvo, ModalidadeCodigo = antes?.ModalidadeCodigo ?? ContaDoPrecoERepasse.ModalidadeDoParticular(Tipo)?.ToString() ?? "",
+                    EspecialidadeCodigo = Especialidade, ProfissionalId = antes?.ProfissionalId, Valor = valor, VigenteDe = _valeDesde,
+                    VigenteAte = antes?.VigenteAte, Ativo = antes?.Ativo ?? true, Observacoes = antes?.Observacoes
+                }, SessaoUsuario.Atual.Operador);
+            }
+            else
+            {
+                var antes = _dosConvenios.FirstOrDefault(p => p.Id == alvo);
+                await escopo.ServiceProvider.GetRequiredService<PrecoConvenioService>().SalvarAsync(new PrecoConvenio
+                {
+                    Id = alvo, ConvenioCodigo = Pagador, Tipo = Tipo, Especialidade = TabelaDePrecos.Embutida(Especialidade), Valor = valor,
+                    VigenteDe = _valeDesde, VigenteAte = antes?.VigenteAte, Ativo = antes?.Ativo ?? true, Observacoes = antes?.Observacoes
+                }, SessaoUsuario.Atual.Operador);
+            }
+            await AoConcluir.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — preço não pôde ser salvo na gaveta", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _ocupado = false; }
+    }
+
+    private async Task ExcluirAsync(PrecoNoHistorico h)
+    {
+        if (_ocupado || !PodeEditar) return;
+        if (!await Dialogos.ConfirmarAsync("Excluir o preço",
+                $"Excluir o preço de {Formato.Dinheiro(h.Valor)} ({h.Vigencia})? Só para o que foi cadastrado errado: em reajuste, ponha o preço novo com a data em que começa a valer.",
+                perigoso: true, confirmar: "Excluir")) return;
+        try
+        {
+            _ocupado = true;
+            _mensagem = null;
+            SessaoUsuario.Atual.Exigir(QuemEdita, "excluir um preço");
+            using (var escopo = Escopos.CreateScope())
+            {
+                if (EhParticular) await escopo.ServiceProvider.GetRequiredService<PrecoParticularService>().ExcluirAsync(h.Id);
+                else await escopo.ServiceProvider.GetRequiredService<PrecoConvenioService>().ExcluirAsync(h.Id);
+            }
+            _mudou = true;
+            if (_corrigindo == h.Id) DesistirDaCorrecao();
+            await LerAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — preço não pôde ser excluído na gaveta", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _ocupado = false; }
+    }
+}

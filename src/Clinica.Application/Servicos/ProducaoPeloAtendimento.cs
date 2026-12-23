@@ -27,20 +27,45 @@ public static class ProducaoPeloAtendimento
     /// <summary>
     /// A sessão que conta como REALIZADA em toda tela da gestão (D38, dez/2026): presença confirmada, não
     /// estornada, com paciente, e particular ou com alguma guia que conte (convênio só com "não aplicável" não
-    /// é produção). É a mesma pergunta da DRE, da Mesa, dos Indicadores, da Margem e do Repasse do mês.
+    /// é produção). É a mesma pergunta da DRE, da Mesa, dos Indicadores e da Margem; o Repasse do mês parte dela
+    /// e acrescenta só a sessão de convênio que o paciente pagou no balcão (<see cref="ContaNoRepasse"/>).
     /// </summary>
     public static bool ContaComoSessao(Atendimento a)
-        => a.RealizadoEm is not null && a.EstornadoEm is null && a.Paciente is not null
+        => Realizada(a)
            && (SessaoParticular.Eh(a.Paciente, a.Particular) || ProducaoPorAtendimentoService.ContaComoConvenio(a));
+
+    /// <summary>
+    /// A sessão que conta no REPASSE (D207, 22/12/2026): a de toda tela (<see cref="ContaComoSessao"/>) e a de
+    /// convênio sem guia que conte cujo dinheiro entrou no balcão. Ela não é produção de convênio, mas o
+    /// profissional atendeu e o paciente pagou: o repasse é pelo recebido, como na particular.
+    /// </summary>
+    public static bool ContaNoRepasse(Atendimento a, decimal recebido)
+        => ContaComoSessao(a) || (Realizada(a) && recebido > 0m);
+
+    /// <summary>Presença confirmada, não estornada e com paciente: aconteceu, conte ou não como produção.</summary>
+    private static bool Realizada(Atendimento a)
+        => a.RealizadoEm is not null && a.EstornadoEm is null && a.Paciente is not null;
+
+    /// <summary>
+    /// Tudo o que ACONTECEU no período, com o horário que diz quem atendeu, inclusive o convênio sem guia que
+    /// conte: quem chama decide pelo recebido (<see cref="ContaNoRepasse"/>).
+    /// </summary>
+    public static Task<IReadOnlyList<(Atendimento Atendimento, Agendamento? Horario)>> RealizadasAsync(
+        IClinicaRepositorio repo, DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => LerSessoesAsync(repo, inicio, fim, Realizada, comHorarios: true, ct);
 
     /// <summary>
     /// As sessões realizadas do período, com o horário que diz quem atendeu (<see cref="QuemAtendeu"/>), sem
     /// calcular valor: a leitura única da contagem de sessões (D38). Só LÊ, em fila no mesmo repositório.
     /// </summary>
-    public static async Task<IReadOnlyList<(Atendimento Atendimento, Agendamento? Horario)>> SessoesAsync(
+    public static Task<IReadOnlyList<(Atendimento Atendimento, Agendamento? Horario)>> SessoesAsync(
         IClinicaRepositorio repo, DateOnly inicio, DateOnly fim, bool comHorarios = true, CancellationToken ct = default)
+        => LerSessoesAsync(repo, inicio, fim, ContaComoSessao, comHorarios, ct);
+
+    private static async Task<IReadOnlyList<(Atendimento Atendimento, Agendamento? Horario)>> LerSessoesAsync(
+        IClinicaRepositorio repo, DateOnly inicio, DateOnly fim, Func<Atendimento, bool> conta, bool comHorarios, CancellationToken ct)
     {
-        var atendimentos = (await repo.AtendimentosNoPeriodoAsync(inicio, fim, ct)).Where(ContaComoSessao).ToList();
+        var atendimentos = (await repo.AtendimentosNoPeriodoAsync(inicio, fim, ct)).Where(conta).ToList();
         if (atendimentos.Count == 0) return [];
         var horarios = !comHorarios ? new Dictionary<int, Agendamento>() : QuemAtendeu(await repo.AgendamentosNoPeriodoParaLeituraAsync(
             inicio.ToDateTime(TimeOnly.MinValue), fim.ToDateTime(TimeOnly.MaxValue), ct));

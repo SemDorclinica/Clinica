@@ -93,8 +93,8 @@ public static class RegistrosPendentesNaTela
     public static string Resumo(int total, int visiveis, bool filtroAtivo) => total == 0
         ? $"Nenhuma sessão desde {Corte} está sem evolução escrita."
         : filtroAtivo
-            ? $"{visiveis} de {total} sessão(ões) sem evolução no filtro. A mais antiga primeiro."
-            : $"{total} sessão(ões) atendida(s) de {Corte} até ontem continuam sem evolução escrita. A mais antiga primeiro.";
+            ? $"{visiveis} de {Plural.Contar(total, "sessão", "sessões")} sem evolução no filtro. A mais antiga primeiro."
+            : $"{Plural.Contar(total, "sessão atendida", "sessões atendidas")} de {Corte} até ontem {Plural.Palavra(total, "continua", "continuam")} sem evolução escrita. A mais antiga primeiro.";
 
     /// <summary>O estado vazio muda de frase com filtro — vazio filtrado não é "prontuário em dia".</summary>
     /// <remarks>Clínico R1-A14 (homologação dez/2026): a frase diz o PERÍODO (de {Corte} até ontem), o critério

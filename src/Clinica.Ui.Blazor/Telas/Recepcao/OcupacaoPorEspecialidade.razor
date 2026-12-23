@@ -16,8 +16,8 @@
 @using Clinica.Application.Servicos
 @inherits TelaBase
 
-<div class="pagina rec-ocesp @(Carregando && _mapa is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Recepção · Agenda" Titulo="Ocupação por tipo de atendimento"
+<div class="pagina @(Embutida ? "embutida" : null) rec-ocesp @(Carregando && _mapa is not null ? "carregando" : null)">
+    <CabecalhoPagina Embutido="Embutida" Sobretitulo="Recepção · Agenda" Titulo="Ocupação por tipo de atendimento"
                      Subtitulo="Quantos horários sobram em cada tipo de atendimento, dia a dia — e quantas coletas de preventivo ainda cabem.">
         <span class="rec-ocesp-periodo">
             <button type="button" class="botao icone" @onclick="() => MudarSemanaAsync(-1)" title="Duas semanas antes" aria-label="Duas semanas antes"><Icone Nome="esquerda" /></button>
@@ -46,7 +46,7 @@
             <Kpi Rotulo="Ocupação nas duas semanas" Valor="@VisaoGeralDaAgendaNaTela.Percentual(_mapa.Percentual)"
                  Nota="@_mapa.Nota" Icone="calendario" />
             <Kpi Rotulo="Mais procurado" Valor="@(_maisProcurado?.Titulo ?? "—")" ClasseValor="rec-ocesp-kpi-nome"
-                 Nota="@(_maisProcurado is { } mp ? $"{mp.MarcadosNoPeriodo} marcados no período" : "nada marcado no período")" Icone="grafico" />
+                 Nota="@(_maisProcurado is { } mp ? $"{Plural.Contar(mp.MarcadosNoPeriodo, "marcado", "marcados")} no período" : "nada marcado no período")" Icone="grafico" />
             @if (_temPreventivo)
             {
                 <Kpi Rotulo="Próxima coleta de preventivo" Valor="@(_proximaColeta is { } pc ? PreventivoNaTela.Dia(pc) : "sem vaga")"
@@ -167,6 +167,9 @@
 </div>
 
 @code {
+    /// <summary>Aberta dentro de outra tela: sem margem de página e com o título de seção.</summary>
+    [Parameter] public bool Embutida { get; set; }
+
     private sealed record Escolha(string Tipo, string Dia, string? Quem, CelulaDeOcupacao? Celula,
         VagasDePreventivoNoDia? Preventivo, IReadOnlyList<ColetaMarcada> Coletas, IReadOnlyList<VagasDePreventivoNoDia> Proximos);
 
@@ -272,7 +275,7 @@
         var escolhida = _escolha is { } e && e.Dia == DataDoPainel(c.Dia) && e.Tipo == TipoDoPainel(linha);
         var dica = linha.Preventivo
             ? $"{c.Marcados} de {c.Total} coletas marcadas"
-            : $"{c.Livres} livres de {c.Total} · {c.Marcados} marcados";
+            : $"{Plural.Contar(c.Livres ?? 0, "livre", "livres")} de {c.Total} · {Plural.Contar(c.Marcados, "marcado", "marcados")}";
         <button type="button" class="rec-ocesp-c @classe @(escolhida ? "escolhida" : null)" title="@dica" @onclick="() => EscolherAsync(linha, c)">
             <b>@c.Livres</b>
             @if (linha.Preventivo)

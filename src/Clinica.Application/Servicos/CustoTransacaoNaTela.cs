@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -53,8 +54,8 @@ public static class CustoTransacaoNaTela
             Resumo: linhas.Count == 0
                 ? "Nenhum recebimento no período."
                 : acima == 0
-                    ? $"{linhas.Count} origem(ns) de recebimento no período."
-                    : $"{linhas.Count} origem(ns) · {acima} com taxa efetiva ACIMA do teto de tabela.",
+                    ? $"{Plural.Contar(linhas.Count, "origem", "origens")} de recebimento no período."
+                    : $"{Plural.Contar(linhas.Count, "origem", "origens")} · {acima} com taxa efetiva ACIMA do teto de tabela.",
             Adquirentes: linhas,
             Meses: serie.Select(m => new LinhaDeMesCusto(
                 m.Rotulo, Dinheiro(m.Bruto), Dinheiro(m.Taxa), Dinheiro(m.Imposto), Dinheiro(m.Liquido),

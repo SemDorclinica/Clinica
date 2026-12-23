@@ -18,7 +18,7 @@ public sealed record PlanilhaExportada(byte[] Conteudo, string NomeArquivo, int 
 /// situação, profissional, modalidade, especialidade, convênio e nome. Só o "Particular" — que depende do
 /// catálogo carregado — é conferido aqui, sobre o recorte já pequeno.</item>
 /// <item>Exportar é SAÍDA DE DADO PESSOAL (lista de pacientes com convênio e carteirinha): exige
-/// <see cref="Permissao.VerFichaPaciente"/>, o mesmo bit da exportação da Fila 360, e grava a trilha no
+/// <see cref="Permissao.VerFichaPaciente"/>, e grava a trilha no
 /// mesmo SaveChanges — quem, quando, o filtro e quantas linhas. Nada clínico vai na planilha.</item>
 /// </list>
 /// </summary>

@@ -250,6 +250,17 @@ public static class TendenciaNaTela
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     /// <summary>
+    /// O que "Sessões no período" conta. Desde 21/12/2026 é a regra única da gestão (NumerosDaDirecao.Sessoes): os
+    /// atendimentos com presença confirmada. Até então esta tela contava horários da agenda e divergia da Visão geral.
+    /// </summary>
+    public const string NotaDasSessoes = "Atendimentos com presença confirmada: falta e cancelamento não contam";
+
+    /// <inheritdoc cref="NotaDasSessoes"/>
+    public const string DicaDasSessoes =
+        "Atendimentos com presença confirmada, com ou sem horário na agenda. É o mesmo número da Visão geral, do "
+        + "Resultado do mês, das metas e do Repasse.";
+
+    /// <summary>
     /// QUEM PODE LER. Sessões é contagem — lê quem vê os indicadores, o financeiro ou o
     /// faturamento (o faturista já conta guias por modalidade). Receita é DINHEIRO: só
     /// indicadores ou financeiro — "faturamento não é recebível", e o bit do faturamento

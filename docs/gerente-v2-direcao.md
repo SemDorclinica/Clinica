@@ -14,8 +14,8 @@ precisam existir no dia em que o atendimento acontece:
 - **Recebido** = o que o convênio pagou **pelo mês de atendimento** (registrado em Demonstrativos)
   mais o que entrou no balcão. A baixa de guia não entra nessa conta.
 - **Repasse** = sobre o atendido, fixo por sessão.
-- A guia, o lote e o TISS ficam no setor **Guias**, para quando houver quem fature. Nada na Gestão
-  espera por eles.
+- A guia, o lote e o TISS ficam no app **Faturamento** (desde 21/12/2026 o setor Guias saiu da Gestão).
+  Nada na Gestão espera por eles.
 
 ## O que a etapa B entregou (commits do PR #108)
 
@@ -85,7 +85,8 @@ atendimento, nada de guia."* Na SemDor a guia serve só para cobrar o paciente d
 
 Ele aparece só onde há algo a resolver, e cada número reusa uma regra que já existe:
 
-- **Entradas / Saídas**: conta a receber ou a pagar **vencida** (`EstaVencido`; a que vence hoje não conta).
+- **Contas a pagar/receber**: conta a receber mais conta a pagar **vencidas** (`EstaVencido`; a que vence hoje
+  não conta). Até 21/12/2026 eram dois números, um em Entradas e outro em Saídas.
 - **Guias**: código aberto depois do intervalo da rodada (padrão 10 dias, com carência), glosa com
   recurso que aperta e consulta a vencer. Não conformidade não conta.
 - **Convênios**: preço faltando (convênio × tipo) e convênio sem prazo de pagamento.
@@ -293,3 +294,149 @@ para um caso que só aparece no topo da rolagem. A decisão fica com a direção
 - Não feito: esqueleto com a altura do conteúdo. Os carregamentos das telas usam alturas fixas (220, 260,
   320 px) escolhidas tela a tela; corrigir exige medir cada uma com dado real, o que não coube nesta rodada.
 - Nota de copy encontrada e não mexida: a agenda do dia ainda diz "com guia vencida" no alerta de vencidos.
+  (O aviso de guia vencida saiu inteiro em 21/12/2026.)
+
+## 21/12/2026: v2 por padrão, menos abas e a Mesa na previsão de recebimento
+
+Pedido da direção (Lucas): *"A gente quer melhorar essas telas que tem muitas abas dentro de abas da
+direção"*, *"a gente quer ter já um bom de previsão de recebimento"* e *"Guias não é baseamento para nada"*.
+
+### A v2 é o padrão
+
+`ChaveDoGerenteV2.ValeParaUsuario`: chave vazia (ou sem leitura) vale para todos; "todos" também; uma
+lista de logins continua valendo só para eles; **"desligado", "v1" ou "nao"** voltam ao menu antigo. No
+app vale para quem abre o Gerente Geral; na gestão web, só para o perfil Gerente (como antes). O app
+desktop só muda com um release novo do Gerente; a gestão web muda no deploy.
+
+### O menu da Gestão (v2): oito setores, uma porta por pergunta
+
+| Setor | Abas |
+|---|---|
+| Visão geral | Mesa · Indicadores · Saúde dos pacientes · Auditoria do atendimento |
+| Agenda | Dia · Grade · Semana da equipe · Ocupação · Ocupação por tipo · Sem evolução |
+| Contas a pagar/receber | Em aberto · Cartão · Extrato do banco (atalhos: Plano de contas · Fornecedores · Taxas e impostos) |
+| Convênios | Previsão e recebimento · Conferência do circuito · Demonstrativos · Tabela de preço · Prazos · Rentabilidade |
+| Equipe e repasse | Profissionais e salas · Apuração · Repasse · Folgas e férias |
+| Estoque e compras | Estoque · Movimentos · Compras |
+| Resultados e projeções | Resultado do mês · Produção pela tabela · Tendências · Margem por sessão · Metas · Projeção 90 dias |
+| Administração | Configurações · Acessos · Regras TISS · Documentos emitidos · Histórico de alterações · Guarda do prontuário |
+
+- **Guias** saiu inteiro, com o composto "Faturamento de guias" e cada tela dele (`ForaDaV2`: nem linha,
+  nem aba, nem busca, nem endereço). O app Faturamento segue igual. As Regras TISS ficam na
+  Administração, como configuração.
+- **Pendências** (guias a pedir ao paciente) saiu da Visão geral; a tela e `GuiasAPedirAsync` saíram inteiros.
+- **Conferência do circuito** foi para Convênios, ao lado da Previsão.
+- **Estoque e compras** (21/12/2026, Lucas: "no máximo 3 em estoque e compras"): três abas. **Estoque** são os
+  saldos, com os chips Todos, Abaixo do mínimo e Vence logo na mesma tabela (o item mostra o selo "repor" e o
+  do lote que vence primeiro). **Movimentos** é o registro de entradas, saídas, perdas e contagens de inventário
+  de todos os itens num período, com o tipo como chip; Lançar movimento e Contar estoque pedem o item e abrem os
+  formulários de sempre. **Compras** segue igual. As chaves `estoque-minimo`, `estoque-validades` e
+  `estoque-inventario` ficam ocultas, abrem a mesma tela no chip certo e são atalhos do setor (a busca as acha
+  pelo nome de antes); a pauta da Mesa abre o alerta do estoque no chip dele. Materiais dos atendimentos e
+  Custo por sessão seguem atalhos, com o link na aba Movimentos. A regra dos chips mora em `TelaDoEstoque`.
+- **Repasse**: "Repasse do mês" e "Regras de repasse" viraram uma aba (`repasse-do-mes`); a chave antiga
+  `repasse-medico` segue oculta e abre a mesma tela.
+- **Contas a pagar/receber** (21/12/2026, à tarde): Entradas e Saídas viraram um setor só. Ver a seção
+  abaixo.
+- Nenhum item visível fica no grupo Financeiro; a pauta da Mesa diz o setor (Contas a pagar/receber,
+  Estoque e compras, Resultados e projeções), nunca "Financeiro".
+- O item do menu do Repasse (Gerente e Financeiro v1) também diz **Repasse**, como o título da tela.
+- **Sessões sem evolução** (cartão da Mesa, alerta da pauta e aba Sem evolução da Agenda) lê a mesma
+  regra do Meu dia (`PoliticaRegistroPendente.Pendente`): a sessão realizada sem evolução, inclusive a
+  concluída pelo sistema, e a do paciente que chegou num dia anterior com o horário ainda Agendado.
+
+### Contas a pagar/receber (21/12/2026, à tarde): Entradas e Saídas num setor só
+
+Lucas, depois de testar na homologação: "Entradas e saidas poderia se tornar uma só chamada: Contas a
+Pagar/Receber e diminuindo ainda mais as subabas retirando aquilo de taxas e impostos. [...] Em contas a
+pagar/receber não precisa de 'Quem me deve', custo de receber, caixa do dia também não precisa."
+
+| Aba | Chave | Por quê |
+|---|---|---|
+| Em aberto | `contas` | A tela inteira de Contas: o que se paga e o que se recebe juntos, com o filtro "Mostrar" (pagar e receber, só a pagar, só a receber). Substitui as duas abas A receber e A pagar, que eram recortes dela. |
+| Cartão | `recebiveis` | O que a maquininha ainda deve depositar (a Mesa leva aqui no depósito atrasado). |
+| Extrato do banco | `extrato-banco` | A conciliação bancária (a Mesa leva aqui no banco não conciliado). |
+
+- **Atalhos do setor** (sem aba; a busca os acha com o setor no caminho e eles abrem com o setor aceso):
+  Plano de contas e Taxas e impostos (cadastros que se mexem raramente) e Fornecedores (consulta).
+- **Saíram do menu e da busca**, e a chave segue abrindo a tela: Quem me deve (`inadimplencia`, a Mesa
+  ainda leva a ela), Custo de receber (`custo-transacao`), Caixa do dia (`caixa-do-dia`) e o Caixa
+  (`caixa`, que a Central de documentos pergunta se existe). Os recortes `contas-receber` e
+  `contas-pagar` ficaram sem porta no menu (a aba Em aberto faz o que eles faziam).
+- **O contador** do setor é a soma do vencido a receber e a pagar (`ContadoresDosSetoresService.SetorContas`).
+- O menu v1 (o app Financeiro e quem desliga a chave) não mudou.
+
+**UX** uma linha a menos na barra e quatro abas no lugar de onze; o que pede ação (o vencido dos dois
+lados) está numa aba só, e o número da barra é o dessa aba. **DX** só o mapa, os atalhos e o contador
+mudaram; nenhuma tela nova, nenhuma tela apagada (`NavegacaoGerenteV2Tests`, `CatalogoDaGestaoTests`,
+`BuscaDaMolduraV2Tests`, `ContadoresDosSetoresTests`). **CX** o gerente acha o dinheiro num lugar só, com
+nomes de sistema de gestão (contas a pagar e a receber); nada muda no app Financeiro.
+
+### O menu da Direção (v1, para quem desligar a chave)
+
+| Antes | Depois |
+|---|---|
+| Dinheiro: 5 abas | Dinheiro: Resultado do mês · Próximos 90 dias · Custo de receber |
+| Desempenho: 5 abas | Desempenho: Indicadores · Tendências · Metas |
+| — | Rentabilidade (novo): Produção pela tabela · Margem por sessão · Por convênio |
+| Auditoria do atendimento (aba de Desempenho) | linha própria |
+| Pendências (linha) | saiu |
+| Tabela de preços: 4 abas | Convênios · Prazos · Particular (Regras de repasse saiu: mora no Repasse do mês) |
+| Pacientes e campanhas, Conformidade, Administração: 3 abas | iguais |
+
+### A Visão geral (dez/2026)
+
+A Mesa da direção virou a **Visão geral**, na mesma chave (`painel-direcao`), sem abas. Abre em **quanto entra no mês**, por
+origem (particular, cartão, convênio), ao lado do que entra e do que sai. Não há conta bancária nem saldo (decisão de
+21/12/2026). O atrasado fica fora do número e aparece à parte. A regra é uma só, pura: `RegraDaPrevisao.Montar`
+(`PrevisaoPorOrigemTests`, `PrevisaoDeEntradaDoMesTests`), lida por `LeituraDaPrevisaoService`, a mesma da aba Previsão de
+recebimento. Nada vem de guia: a receita prevista ligada a código de faturamento não entra.
+
+Embaixo, quatro números (resultado, produção com a meta, sessões, ocupação), a pauta e as próximas quatro semanas. Cada item
+da pauta pode ser **adiado** (até 60 dias) ou **dispensado** com motivo (volta quando o problema muda ou em 30 dias); se
+piorar, volta na hora. A decisão vale para a clínica, mora na configuração `PautaDaDirecaoV1` e vai para a auditoria
+(`RegraDaPauta`, `PautaDaDirecaoService`, `PautaDaDirecaoTests`).
+
+Saíram da Mesa: o cartão "Guias a pedir ao paciente", a nota "já com guia emitida" das sessões sem
+evolução (o alerta é o mesmo aviso com ou sem guia), os alertas de glosa e de receita glosada, e o
+contador do setor Guias. O bloco da direita passou a se chamar "Convênios no mês" (atendimento × tabela).
+
+### 🧑‍💻 UX · 🛠️ DX · 🤝 CX
+
+**UX**: a gerente abre o Gerente e vê primeiro quanto vai entrar no mês e quanto já entrou, separado
+em particular e convênio. A barra tem nove setores de no máximo seis abas, e nenhum composto da Direção
+passa de três abas na v1. Cada tela tem uma porta só.
+
+**DX**: nenhuma migration, nenhuma tabela. A regra nova é pura na Application com teste. O mapa da v2
+continua sendo a fonte única (o catálogo da web é gerado dele); `ForaDaV2` diz o que a v2 não carrega,
+e `Aplicar` tira dessas chaves qualquer aba. Os testes de navegação e de catálogo fixam os nove setores,
+a aba única de Repasse e a ausência do faturamento de guias.
+
+**CX**: o desktop só muda com um release novo do Gerente; a gestão web muda no deploy. Quem precisar do
+menu antigo põe "desligado" na chave `GerenteV2Navegacao`. O app Faturamento e os dados não mudam.
+
+## Nova Gestão: Convênios e Equipe e repasse (21/12/2026)
+
+Cinco telas no lugar de onze abas. As chaves antigas continuam abrindo.
+
+| Tela | Chave | O que ela junta |
+|---|---|---|
+| A receber | `convenios-a-receber` | Previsão por convênio, Conferência do circuito e Demonstrativos |
+| Preços e prazos | `precos-e-prazos` | Tabela de preço, Preços do particular e Prazos |
+| Repasse do mês | `repasse-do-mes` | Repasse e a parte de repasse da Apuração |
+| Valores do repasse | `valores-do-repasse` | A grade que ficava dentro do Repasse |
+| Profissionais | `profissionais` | Profissionais e salas, Folgas e férias |
+
+- **A receber**: uma linha por convênio e mês. O pagamento é registrado na linha. O que veio a menos fica em aberto até alguém
+  marcar a glosa, que é a mesma de Contas a pagar/receber, e isso não muda o repasse.
+- **Preços e prazos**: o preço novo vale desde um dia; o histórico fica. A gaveta mostra preço, repasse e o que fica para a clínica.
+- **Repasse do mês**: fecha um ou vários com prévia, e o vencimento escolhido nunca nasce no passado. Mês fechado não é recalculado.
+- **Profissionais**: a sala é um filtro, e sai da agenda dos trinta dias em volta de hoje.
+
+### 🧑‍💻 UX · 🛠️ DX · 🤝 CX
+
+**UX**: a gerente resolve o preço que falta e o repasse sem sair da tela, e vê num lugar só quanto cada convênio deve.
+
+**DX**: nenhuma migration e nenhuma tabela. A conta de cada tela é pura na Application, com teste. A glosa mora em Configuração.
+
+**CX**: nada do que já foi calculado muda. O desktop recebe as telas no próximo release do Gerente; a web, no deploy.

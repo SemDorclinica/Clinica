@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -282,7 +283,7 @@ public sealed class FaturamentoService
             var restam = lote.Codigos.Count(c => c.Id != codigo.Id);
             var situacao = lote.Status == StatusLoteTiss.Gerado ? "ainda não enviado" : "já enviado à operadora";
             avisos.Add($"A guia está no lote nº {lote.Numero} ({situacao}) e sai dele."
-                + (restam == 0 ? " O lote fica vazio e não poderá ser marcado como enviado." : $" O lote fica com {restam} guia(s)."));
+                + (restam == 0 ? " O lote fica vazio e não poderá ser marcado como enviado." : $" O lote fica com {Plural.Contar(restam, "guia", "guias")}."));
         }
         // Retestes de 11/12/2026: a glosa é da guia com ESTE número; o estorno a encerra (fica na
         // observação) para ela não voltar presa ao número da próxima baixa.

@@ -6,7 +6,7 @@ namespace Clinica.Ui.Blazor.Hospedagem;
 
 /// <summary>
 /// A CONVERSA AO LADO (out/2026, fase 2 do WhatsApp nativo — docs/whatsapp-nativo-implementacao.md,
-/// "Fase 2 — a conversa ao lado"): a Agenda do dia, a Ficha, as Confirmações e o Acompanhamento abrem a
+/// "Fase 2 — a conversa ao lado"): a Agenda do dia, a Ficha e as Confirmações abrem a
 /// conversa do paciente num painel à direita, SEM trocar de tela. O painel é a mesma tela de conversa da
 /// aba WhatsApp (<c>ConversasDoWhatsApp</c> no modo painel) — uma porta por pergunta; quem o desenha é a
 /// <c>CamadaDaConversaAoLado</c>, montada uma vez por navegador (na <c>Raiz</c> e no <c>PalcoDeTelas</c>),

@@ -1,0 +1,290 @@
+@*
+  HOJE (Contas a pagar/receber da Gestão, dez/2026): o dinheiro do dia e dos próximos. O que já se moveu hoje, o que entra
+  e o que sai até o fim do período, quem está atrasado com a clínica e o que pede ação, cada linha com o seu verbo.
+
+  É FLUXO: não há saldo, conta de banco nem "sobra" (decisão da direção, 21/12/2026). O atrasado a receber fica fora da
+  entrada prevista e a dívida vencida da clínica conta na saída. Os números vêm do ResumoDoDinheiro, o mesmo da lista de
+  Contas; trocar o período só refaz a conta, sem ler o banco de novo.
+*@
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina pagina-dinheiro @(_carregando && _d is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Contas a pagar/receber" Titulo="Hoje" Subtitulo="@Subtitulo">
+        <button type="button" class="botao icone" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+        <button type="button" class="botao" @onclick="@(() => IrAsync(ChaveContas, "Contas"))"><Icone Nome="lista" />Ver todas as contas</button>
+        <button type="button" class="botao primario" @onclick="NovaConta" disabled="@(!PodeEditar)"
+                title="@(PodeEditar ? null : "Seu acesso não permite lançar conta.")"><Icone Nome="mais" />Nova conta</button>
+    </CabecalhoPagina>
+
+    @if (_naoVerificado)
+    {
+        <section class="cartao"><FalhaDeLeitura Titulo="Não foi possível ler o dinheiro de hoje" Detalhe="@_erroLeitura" AoTentarDeNovo="CarregarAsync" /></section>
+    }
+    else if (_d is not { } d || _fluxo is not { } f)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="70%" /></div> }
+        </section>
+        <section class="cartao"><div class="cartao-corpo"><Esqueleto Altura="220" /></div></section>
+    }
+    else
+    {
+        <section class="kpis" aria-label="O dia de hoje">
+            <Kpi Rotulo="Já entrou hoje" Valor="@Formato.Dinheiro(d.Movimento.Entrou)" Icone="entrada" Tom="sucesso" Nota="Cartão conta no dia em que cai" />
+            <Kpi Rotulo="Ainda entra hoje" Valor="@Formato.Dinheiro(d.Movimento.AindaEntra)" Icone="relogio" Tom="neutro" Nota="O que vence hoje para a clínica" />
+            <Kpi Rotulo="Já saiu hoje" Valor="@Formato.Dinheiro(d.Movimento.Saiu)" Icone="saida" Tom="saida" Nota="Contas pagas hoje" />
+            <Kpi Rotulo="Ainda sai hoje" Valor="@Formato.Dinheiro(d.Movimento.AindaSai)" Icone="relogio" Tom="neutro" Nota="O que a clínica paga hoje" />
+        </section>
+
+        <section class="dinheiro-periodo" aria-label="Período">
+            <div class="segmentado" role="group" aria-label="Próximos dias">
+                @foreach (var n in Periodos)
+                {
+                    <button type="button" aria-pressed="@(_dias == n ? "true" : "false")" @onclick="() => TrocarPeriodo(n)">Próximos @n dias</button>
+                }
+            </div>
+            <p>De @Formato.Data(f.De) a @Formato.Data(f.Ate)</p>
+        </section>
+
+        <section class="dinheiro-dois">
+            <div class="cartao dinheiro-lado entra">
+                <h2>Entra</h2>
+                <div class="total">@Formato.Dinheiro(f.Entra)</div>
+                <ul class="dinheiro-partes">
+                    <li>Pacientes <b>@Formato.Dinheiro(f.EntraDePacientes)</b></li>
+                    <li>Convênios <b>@Formato.Dinheiro(f.EntraDeConvenios)</b></li>
+                    <li>Cartão a cair <b>@Formato.Dinheiro(f.EntraDeCartao)</b></li>
+                    <li>Outros <b>@Formato.Dinheiro(f.EntraDeOutros)</b></li>
+                    @if (f.ConvenioSemPrazo > 0m)
+                    {
+                        <li>Fora da soma: convênio sem prazo de pagamento <b>@Formato.Dinheiro(f.ConvenioSemPrazo)</b></li>
+                    }
+                </ul>
+            </div>
+            <div class="cartao dinheiro-lado sai">
+                <h2>Sai</h2>
+                <div class="total">@Formato.Dinheiro(f.Sai)</div>
+                <ul class="dinheiro-partes">
+                    <li class="@(f.SaiVencido > 0m ? "vencido" : null)">Já venceu <b>@Formato.Dinheiro(f.SaiVencido)</b></li>
+                    <li>A vencer <b>@Formato.Dinheiro(f.SaiAVencer)</b></li>
+                </ul>
+            </div>
+        </section>
+
+        @if (f.Entra > 0m || f.Sai > 0m)
+        {
+            var maior = Math.Max(1m, f.Faixas.Max(x => Math.Max(x.Entra, x.Sai)));
+            <section class="cartao">
+                <div class="cartao-titulo">
+                    <h2>@(f.Faixas.Count == _dias ? "Dia a dia" : "Semana a semana")</h2>
+                    <div class="dinheiro-legenda"><span>Entra</span><span class="sai">Sai</span></div>
+                </div>
+                <div class="dinheiro-barras @(f.Faixas.Count > 7 ? "muitas" : null)" role="list">
+                    @foreach (var x in f.Faixas)
+                    {
+                        var rotulo = $"{(x.De == x.Ate ? Formato.DataCurta(x.De) : $"{Formato.DataCurta(x.De)} a {Formato.DataCurta(x.Ate)}")}: entra {Formato.Dinheiro(x.Entra)}, sai {Formato.Dinheiro(x.Sai)}";
+                        <div class="dinheiro-faixa" role="listitem" title="@rotulo" aria-label="@rotulo">
+                            <div class="par"><i class="entra" style="height:@Altura(x.Entra, maior)"></i><i class="sai" style="height:@Altura(x.Sai, maior)"></i></div>
+                            <small>@Formato.DataCurta(x.De)</small>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        // Os quatro grupos somam o "já deviam ter entrado": o que não é paciente, convênio nem cartão também está atrasado.
+        var outrosAtrasados = d.Aberto.Contas.Where(c => c.Grupo == GrupoDaConta.OutrosAReceber && c.Atrasada(d.Aberto.Hoje)).ToList();
+        <section class="dinheiro-dois">
+            <div class="cartao">
+                <div class="cartao-titulo">
+                    <div>
+                        <h2>Atrasado com a clínica</h2>
+                        <p>@(f.AtrasadoAReceber > 0m ? $"{Formato.Dinheiro(f.AtrasadoAReceber)} já deviam ter entrado" : "Ninguém está atrasado")</p>
+                    </div>
+                </div>
+                @if (d.PacientesAtrasados.Count + d.ConveniosAtrasados.Count + d.CartaoAtrasado.Count + outrosAtrasados.Count == 0)
+                {
+                    <EstadoVazio Titulo="Nenhum atraso" Descricao="Pacientes, convênios e cartão estão em dia." Icone="ok" />
+                }
+                else
+                {
+                    <ul class="dinheiro-lista">
+                        @Grupo("Pacientes", d.PacientesAtrasados.Count, d.PacientesAtrasados.Sum(q => q.Total))
+                        @foreach (var q in d.PacientesAtrasados.Take(PorGrupo))
+                        {
+                            @LinhaAtrasada(q.Nome, $"{(q.Contas == 1 ? "1 conta" : $"{q.Contas} contas")} · desde {Formato.Data(q.DesdeQuando)}", q.Total, q.Primeira)
+                        }
+                        @Grupo("Convênios", d.ConveniosAtrasados.Count, d.ConveniosAtrasados.Sum(c => c.Falta))
+                        @foreach (var c in d.ConveniosAtrasados.Take(PorGrupo))
+                        {
+                            @LinhaAtrasada(c.Quem, $"{c.OQue} · {ContasDaTela.Prazo(c.Vence!.Value.DayNumber - d.Aberto.Hoje.DayNumber)}", c.Falta, c)
+                        }
+                        @Grupo("Cartão", d.CartaoAtrasado.Count, d.CartaoAtrasado.Sum(c => c.Falta))
+                        @foreach (var c in d.CartaoAtrasado.Take(PorGrupo))
+                        {
+                            @LinhaAtrasada(c.Quem, c.OQue, c.Falta, c)
+                        }
+                        @Grupo("Outros", outrosAtrasados.Count, outrosAtrasados.Sum(c => c.Falta))
+                        @foreach (var c in outrosAtrasados.Take(PorGrupo))
+                        {
+                            @LinhaAtrasada(c.Quem, ContasDaTela.Prazo(c.Vence!.Value.DayNumber - d.Aberto.Hoje.DayNumber), c.Falta, c)
+                        }
+                    </ul>
+                    @if (d.PacientesAtrasados.Count > PorGrupo || d.ConveniosAtrasados.Count > PorGrupo || d.CartaoAtrasado.Count > PorGrupo || outrosAtrasados.Count > PorGrupo)
+                    {
+                        <div class="rodape-lista"><button type="button" class="link" @onclick="@(() => IrAsync(ChaveContas, "Contas"))">Ver todos em Contas</button></div>
+                    }
+                }
+            </div>
+
+            <div class="cartao">
+                <div class="cartao-titulo">
+                    <div>
+                        <h2>Pede você</h2>
+                        <p>@(d.PedeVoce.Count == 0 ? "Nada esperando" : "Do mais urgente para o menos")</p>
+                    </div>
+                </div>
+                @if (d.PedeVoce.Count == 0)
+                {
+                    <EstadoVazio Titulo="Tudo em dia" Descricao="Nenhuma conta para pagar hoje e nada para resolver." Icone="ok" />
+                }
+                else
+                {
+                    <ul class="dinheiro-lista">
+                        @foreach (var a in d.PedeVoce)
+                        {
+                            var acao = a;
+                            <li>
+                                <div class="texto"><span class="principal">@acao.Titulo</span><span class="secundario @(acao.Urgente ? "urgente" : null)">@acao.Detalhe</span></div>
+                                @if (acao.Valor is { } v) { <span class="valor-linha">@Formato.Dinheiro(v)</span> }
+                                <button type="button" class="botao @(acao.Tipo is TipoDeAcao.Pagar or TipoDeAcao.ResolverDiferenca ? "primario" : null)" disabled="@(!PodeEditar && acao.Tipo is TipoDeAcao.Pagar or TipoDeAcao.ResolverDiferenca)"
+                                        aria-label="@($"{acao.Verbo}: {acao.Titulo}")" @onclick="() => AgirAsync(acao)">@acao.Verbo</button>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    }
+</div>
+
+<AcoesDaConta @ref="_acoes" AoMudar="CarregarAsync" />
+@if (_nova)
+{
+    <ContaForm ComecaComoSaida="true" TipoFixo="false" AoFechar="() => _nova = false" AoConcluir="ContaGravadaAsync" />
+}
+
+@code {
+    private const int PorGrupo = 5;
+    private const string ChaveContas = "contas";
+    private static readonly int[] Periodos = [7, 30, 90];
+
+    private DinheiroDeHoje? _d;
+    private FluxoDosProximosDias? _fluxo;
+    private int _dias = 30;
+    private DateTime _lidoAs = DateTime.Now;
+    private bool _carregando, _naoVerificado, _nova;
+    private string? _erroLeitura;
+    private int _geracao;
+    private AcoesDaConta? _acoes;
+
+    private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
+    private string Subtitulo
+    {
+        get
+        {
+            var dia = _lidoAs.ToString("dddd, d 'de' MMMM", Formato.PtBr);
+            return char.ToUpper(dia[0], Formato.PtBr) + dia[1..] + (_d is null ? null : $" · lido às {_lidoAs:HH:mm}");
+        }
+    }
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        _carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var lido = await escopo.ServiceProvider.GetRequiredService<ResumoDoDinheiro>().HojeAsync(DateOnly.FromDateTime(DateTime.Today), _dias);
+            if (geracao != _geracao || Descartada) return;
+            _d = lido;
+            _fluxo = DinheiroDaClinica.Fluxo(lido.Aberto, _dias); // o período pode ter mudado durante a leitura
+            _lidoAs = DateTime.Now;
+            _naoVerificado = false;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — o dinheiro de hoje não pôde ser lido", ex);
+            _naoVerificado = true;
+            _erroLeitura = FalhaNaTela.Frase(ex);
+            _d = null;
+            _fluxo = null;
+        }
+        finally
+        {
+            if (geracao == _geracao) _carregando = false;
+        }
+    }
+
+    private void TrocarPeriodo(int dias)
+    {
+        _dias = dias;
+        if (_d is { } d) _fluxo = DinheiroDaClinica.Fluxo(d.Aberto, dias);
+    }
+
+    /// <summary>A barra com valor nunca some: 2% no mínimo.</summary>
+    private static string Altura(decimal valor, decimal maior)
+        => valor <= 0m ? "0" : Math.Max(2m, valor / maior * 100m).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+
+    private static RenderFragment Grupo(string nome, int quantos, decimal total) => __builder =>
+    {
+        if (quantos > 0)
+        {
+            <li class="grupo-lista"><span class="texto">@nome</span><b>@Formato.Dinheiro(total)</b></li>
+        }
+    };
+
+    private RenderFragment LinhaAtrasada(string nome, string detalhe, decimal valor, ContaDaClinica conta) => __builder =>
+    {
+        <li>
+            <div class="texto"><span class="principal">@nome</span><span class="secundario">@detalhe</span></div>
+            <span class="valor-linha">@Formato.Dinheiro(valor)</span>
+            <button type="button" class="botao" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : MenuDaConta.SemAcesso)"
+                    aria-label="@($"{DinheiroDaClinica.Verbo(conta)}: {nome}")" @onclick="() => _acoes?.Abrir(conta)">@DinheiroDaClinica.Verbo(conta)</button>
+        </li>
+    };
+
+    private Task AgirAsync(AcaoDoDinheiro acao)
+    {
+        switch (acao.Tipo)
+        {
+            case TipoDeAcao.FecharMes: return IrAsync("contas-conferir", "Conferir");
+            case TipoDeAcao.InformarPrazo: return IrAsync("precos-e-prazos", "Preços e prazos");
+            case TipoDeAcao.VerContas: return IrAsync(ChaveContas, "Contas");
+        }
+        if (acao.Conta is { } conta) _acoes?.Abrir(conta);
+        return Task.CompletedTask;
+    }
+
+    private async Task IrAsync(string chave, string nome)
+    {
+        if (!await Host.NavegarAsync(chave)) Notificacoes.Info($"Abra \"{nome}\" pelo menu.");
+    }
+
+    private void NovaConta()
+    {
+        if (Exigir(Permissao.EditarFinanceiro, "lançar conta")) _nova = true;
+    }
+
+    private async Task ContaGravadaAsync(bool ehSaida)
+    {
+        _nova = false;
+        Notificacoes.Sucesso(ehSaida ? "Conta a pagar registrada." : "Conta a receber registrada.");
+        await CarregarAsync();
+    }
+}

@@ -28,13 +28,14 @@ public sealed class CampoLigadoPeloBindTests
 
     /// <summary>
     /// D15 por área: os arquivos já trocados não voltam a ter campo com value + @oninput. O número ao lado é o que ficou
-    /// de propósito no arquivo (o datetime-local do WhatsApp: o @bind desse tipo pede DateTime, e o campo é texto).
+    /// de propósito no arquivo (hoje, nenhum).
     /// </summary>
     [Theory]
     // Recepção, agenda e WhatsApp
     [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/AgendaDoDia.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/ConsultasDeConvenio.razor", 0)]
-    [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/ConversasDoWhatsApp.razor", 1)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/ConversasDoWhatsApp.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/DocumentosDaRecepcao.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/GradeDaAgenda.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/LancamentosDoBalcao.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Telas/Recepcao/ProfissionaisESalas.razor", 0)]
@@ -58,15 +59,15 @@ public sealed class CampoLigadoPeloBindTests
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Infusao/InfusaoExternaForm.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Infusao/PrescricaoDeInfusaoForm.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Documentos/CompradorDoReceituarioForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Documentos/DocumentoForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Assinatura/EscolherCertificadoForm.razor", 0)]
+    [InlineData("src/Clinica.Ui.Blazor/Formularios/Termo/AssinaturaDoPacienteForm.razor", 0)]
     // Financeiro, particular, gestão, relacionamento e moldura (chat da equipe e configuração do banco)
     [InlineData("src/Clinica.Ui.Blazor/Telas/QuemMeDeve.razor", 0)]
-    [InlineData("src/Clinica.Ui.Blazor/Telas/Relacionamento/Fila360.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Telas/Gestao/DocumentosEmitidos.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Telas/Particular/PacotesDaClinica.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Componentes/EscolhaDaMaquininha.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Formularios/ModelosTermoForm.razor", 0)]
-    [InlineData("src/Clinica.Ui.Blazor/Formularios/Relacionamento/ConfigurarAcompanhamentoForm.razor", 0)]
-    [InlineData("src/Clinica.Ui.Blazor/Formularios/Relacionamento/GerarRecallForm.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Formularios/Faturamento/WebServiceDoConvenioForm.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Moldura/ChatDaEquipe.razor", 0)]
     [InlineData("src/Clinica.Ui.Blazor/Moldura/ConfiguracaoDoBanco.razor", 0)]
@@ -83,12 +84,9 @@ public sealed class CampoLigadoPeloBindTests
         var achados = Directory.EnumerateFiles(src, "*.razor", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Sum(f => ValorComOnInput.Matches(File.ReadAllText(f)).Count);
-        // Eram 75 em 19/12/2026 (a busca do Estoque, a hora e a duração do Marcar já saíram). Ao trocar outro, baixe o teto.
-        // Recepção, agenda e WhatsApp: 72 → 57. Consultório, prontuário, enfermagem e infusão: 57 → 30. Financeiro,
-        // gestão, relacionamento e moldura: 30 → 16. Os 16 que ficam: DocumentoForm (10) e DocumentosDaRecepcao (2),
-        // mexidos por outra frente na mesma rodada; EscolherCertificadoForm (1) e AssinaturaDoPacienteForm (2), da
-        // assinatura (congelada); e o datetime-local do WhatsApp (1).
-        achados.Should().BeLessThanOrEqualTo(16);
+        // Eram 75 em 19/12/2026 e 16 em 22/12/2026, quando a busca de Documentos ainda perdia letras na homologação do
+        // PR 112 ("TESTE 108 F10.5" virava "TETE 108 10.5"). Os 16 foram trocados: agora é zero, e continua zero.
+        achados.Should().Be(0);
     }
 
     private static string Raiz()

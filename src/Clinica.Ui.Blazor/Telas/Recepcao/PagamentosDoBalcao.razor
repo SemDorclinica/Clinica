@@ -108,7 +108,7 @@
                                         <td><span class="principal">@l.Descricao</span>
                                             <span class="secundario">Lançada em @Formato.Data(l.Data)</span></td>
                                     }
-                                    <td class="nao-quebra numero">@(l.DataVencimento is { } v ? Formato.Data(v) : "—")</td>
+                                    <td class="nao-quebra numero">@PagamentosNaTela.Vencimento(l)</td>
                                     <td class="direita numero">@Formato.Dinheiro(l.Valor)</td>
                                     <td>
                                         @if (PagamentosNaTela.Recebido(l)) { <Selo Tom="sucesso">Recebido</Selo> }

@@ -1,50 +1,32 @@
-/* Estilo PRÓPRIO da tela (out/2026). O comum mora em ../clinica.css — aqui só o que esta tela tem de seu. */
-/* A cascata do bruto ao resultado: cada passo um bloco, o operador entre eles. Quebra em
-   linhas em tela estreita sem perder a ordem de leitura. */
-.resultado-cascata{display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--space-2)}
-.resultado-passo{flex:1 1 140px;min-width:0;display:flex;flex-direction:column;gap:var(--space-1);
-  padding:var(--space-3) var(--space-4);border:1px solid var(--borda);border-radius:var(--radius-control);background:var(--cinza-50)}
-.resultado-passo span{font-size:var(--text-small-size);color:var(--texto-secundario);font-weight:500}
-.resultado-passo b{font-family:var(--font-num);font-size:var(--text-h3-size);font-variant-numeric:tabular-nums;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.resultado-passo.deducao b{color:var(--aviso-texto)}
-.resultado-passo.total{background:var(--sucesso-suave);border-color:var(--verde-100)}
-.resultado-passo.total b{color:var(--sucesso-forte)}
-.resultado-passo.total.prejuizo{background:var(--erro-suave);border-color:var(--vermelho-100)}
-.resultado-passo.total.prejuizo b{color:var(--erro-texto)}
-.resultado-operador{display:grid;place-items:center;color:var(--texto-secundario);font-size:var(--text-h3-size);font-weight:600}
-/* Aba de teto: título e ação na mesma linha, a ação encostada à direita. */
-.resultado-teto-topo{align-items:flex-start}
-.resultado-teto-topo p{max-width:640px}
+/* Resultado do mês (nova Gestão, dez/2026): uma tabela só, com o caixa ao lado para conferir. */
+.resultado-grade{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--space-4);align-items:start}
 .resultado-situacao.atencao{color:var(--aviso-texto);font-weight:600}
 .resultado-situacao.estourou{color:var(--erro-texto);font-weight:600}
-.resultado-trilho{margin-top:var(--space-2);max-width:420px}
-.resultado-trilho > i{background:var(--acento)}
-.resultado-trilho.atencao > i{background:var(--aviso)}
-.resultado-trilho.estourou > i{background:var(--erro)}
 .resultado-campo-teto{max-width:220px}
-.abas .selo{margin-left:var(--space-2)}
-/* Caixa e competência lado a lado (out/2026): a mesma linha nos dois regimes, e à direita o
-   que, na competência, ainda não se moveu. */
-.resultado-regimes td:first-child{font-weight:500}
-.resultado-regimes-total td{font-weight:700;border-top:1px solid var(--borda)}
-.resultado-regimes-frase{margin:var(--space-3) 0 var(--space-2);color:var(--texto-secundario);font-size:var(--text-small-size)}
-/* Celular (nov/2026): a cascata vira uma conta de cima para baixo — rótulo à esquerda, valor
-   inteiro à direita, o operador entre as linhas. Lado a lado, o valor saía "R$ 16.62…". */
-@media (max-width:640px){
-  .resultado-cascata{flex-direction:column;gap:0}
-  .resultado-passo{flex:none;flex-direction:row;align-items:baseline;justify-content:space-between;gap:var(--space-3)}
-  .resultado-passo b{overflow:visible;text-overflow:clip}
-  .resultado-operador{padding:var(--space-1) 0;font-size:var(--text-body-size)}
-}
-/* Linha de categoria dentro da DRE: recuada e miúda, sem o bloco do .secundario (que é display:block). */
-.resultado-categoria th{padding-left:var(--space-4);font-weight:400;color:var(--texto-secundario)}
-.resultado-categoria td{font-size:var(--text-small-size);color:var(--texto-secundario)}
-/* Dez/2026 (homologação): a DRE pelo atendimento usa <th> como rótulo de LINHA, e o th da
-   .lista é cabeçalho de coluna — fundo cinza, 12px, borda forte. A coluna dos rótulos virava uma
-   faixa cinza de 60% da largura. Aqui o rótulo tem a cara de uma célula; o peso do seletor
-   (tela + tabela) vence o table.lista th do clinica.css sem mexer nele. */
+.resultado-teto{min-width:150px}
+.resultado-caixa dl{margin:var(--space-3) 0;display:flex;flex-direction:column;gap:var(--space-2)}
+.resultado-caixa dl > div{display:flex;justify-content:space-between;gap:var(--space-3);font-size:var(--text-table-size)}
+.resultado-caixa dt{color:var(--texto-secundario)}
+.resultado-caixa dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.resultado-caixa .total{border-top:1px solid var(--borda);padding-top:var(--space-2);font-weight:600}
+/* A DRE usa <th> como rótulo de LINHA, e o th da .lista é cabeçalho de coluna (fundo cinza, 12px): aqui o
+   rótulo tem a cara de uma célula, e o peso do seletor vence o table.lista th sem mexer nele. */
 .pagina table.lista.dre-tabela tbody th{background:transparent;font-size:var(--text-table-size);font-weight:500;
-  color:var(--texto-primario);border-bottom:1px solid var(--cinza-100);white-space:normal}
+  color:var(--texto-primario);border-bottom:1px solid var(--cinza-100);white-space:normal;min-width:150px}
 .pagina table.lista.dre-tabela tbody tr.resultado-categoria th{font-weight:400;color:var(--texto-secundario);padding-left:var(--space-8)}
+.pagina table.lista.dre-tabela tbody tr.resultado-categoria td{color:var(--texto-secundario)}
+.pagina table.lista.dre-tabela tbody tr.resultado-subtotal > *{font-weight:650;background:var(--cinza-50)}
+.pagina table.lista.dre-tabela tbody tr.resultado-total > *{font-weight:700;border-top:2px solid var(--borda)}
 .pagina table.lista.dre-tabela tbody tr:hover th{background:var(--cinza-50)}
+/* A célula "sem movimento" cobre cinco colunas: o .secundario (display:block) a tirava da tabela. */
+.pagina table.lista td.secundario{display:table-cell}
+@media (max-width:1180px){.resultado-grade{grid-template-columns:1fr}}
+/* No celular o rótulo da linha é o título do cartão; o realce do subtotal e do total vai para o cartão inteiro. */
+@media (max-width:640px){
+  .pagina table.lista.dre-tabela tbody th,.pagina table.lista.dre-tabela tbody tr.resultado-categoria th{display:block;width:100%;min-width:0;
+    padding:0 0 var(--space-2);border:0;font-weight:600}
+  .pagina table.lista.dre-tabela tbody tr:is(.resultado-subtotal,.resultado-total){background:var(--cinza-50)}
+  .pagina table.lista.dre-tabela tbody tr:is(.resultado-subtotal,.resultado-total) > *{background:transparent;border-top:0}
+  .resultado-teto{min-width:0}
+  .pagina table.lista td.secundario{display:block;padding-left:0}
+}

@@ -10,7 +10,7 @@ namespace Clinica.Tests;
 /// <summary>
 /// A retenção dentro da conversa do WhatsApp: o selo, a etiqueta, o convite e o "Como foi?" do caso,
 /// só para quem trata, e nenhum caminho de envio para quem não autorizou. (A LISTA da retenção, com os
-/// grupos, saiu da aba WhatsApp em nov/2026: é a Fila 360, testada em Fila360NaTelaTests.)
+/// grupos, saiu da aba WhatsApp em nov/2026: foi a Fila 360, que saiu em dez/2026.)
 /// </summary>
 public sealed class RetencaoNaTelaTests
 {

@@ -7,12 +7,14 @@ using Clinica.Infrastructure;
 namespace PreviaBlazor.Sementes;
 
 /// <summary>
-/// As regras do "Repasse médico" (a tabela de quanto cada médico recebe) e o HISTÓRICO do repasse por
+/// Os valores do Repasse (a grade de quanto cada médico recebe por atendimento, dez/2026) e o HISTÓRICO do repasse por
 /// guia recebida, cuja tela saiu em 18/12/2026 — os fechamentos gravados continuam no banco (guarda e
 /// trilha), e o Repasse do mês os lê para nunca pagar duas vezes a mesma sessão:
-/// - regras por consulta, por convênio: Amil R$ 65, Petrobras R$ 80, Sul América R$ 72 (Dra.
-///   Helena e Dr. Marcos); a Bianca só tem regra para a acupuntura com eletro — a consulta de
-///   convênio dela cai em "sem regra";
+/// - a Dra. Helena com o valor padrão de cada tipo e as exceções da consulta por convênio (Amil R$ 65,
+///   Petrobras R$ 80, Sul América R$ 72) e a consulta de especialidade com valor próprio em psiquiatria (R$ 70) e
+///   geriatria (R$ 62, Petrobras R$ 66); duas acupunturas Petrobras faturadas como consulta de especialidade no mês, uma
+///   de psiquiatria (paga 70) e uma de ginecologia (sem valor próprio: segue a consulta da Petrobras, 80); o Dr. Marcos com a acupuntura na grade e a regra antiga; a Bianca só
+///   tem a regra antiga da acupuntura com eletro, e a consulta de convênio dela fica sem valor;
 /// - consultas de convênio realizadas, com guia baixada e receita (realizada ou a receber);
 /// - fechamentos antigos de duas competências (pago, só conferido e cancelado), com a saída no caixa.
 /// Roda depois de Recebimentos (30: Sul América no catálogo, preços) e de RepassesResultado
@@ -62,6 +64,30 @@ public sealed class SementeRepasseMedico : ISemente
         Regra(helena, "SulAmericaPrevia", 72m);
         Regra(marcos, "Amil", 65m);
         Regra(marcos, "Petrobras", 80m);
+        // A grade da tela Repasse (dez/2026): o valor PADRÃO por tipo da Dra. Helena ("150,00 80,00 40,00 30,00"),
+        // que vale para todos os convênios e o particular; as consultas acima são as exceções por convênio. O Dr.
+        // Marcos tem só a acupuntura na grade (o resto vem da regra antiga, a de valor geral da semente de Repasses).
+        foreach (var (tipo, valor) in new[] { (TipoCodigo.Bsv, 150m), (TipoCodigo.Acupuntura, 80m), (TipoCodigo.Consulta, 40m), (TipoCodigo.Eletroacupuntura, 30m) })
+            db.Add(new RegraRepasse
+            {
+                ProfissionalId = helena.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
+                TipoGuia = tipo, VigenteDe = vigencia, CriadoPor = "Prévia"
+            });
+        // A consulta de especialidade da Dra. Helena por especialidade (dez/2026): psiquiatria e geriatria com valor
+        // próprio, e a geriatria da Petrobras com exceção; a ginecologia não tem e segue o valor da consulta.
+        foreach (var (especialidade, convenio, valor) in new (Especialidade, string?, decimal)[]
+                 { (Especialidade.Psiquiatria, null, 70m), (Especialidade.Geriatria, null, 62m), (Especialidade.Geriatria, "Petrobras", 66m) })
+            db.Add(new RegraRepasse
+            {
+                ProfissionalId = helena.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = valor,
+                TipoGuia = TipoCodigo.ConsultaEspecialidade, EspecialidadeCodigo = especialidade.ToString(), ConvenioCodigo = convenio,
+                VigenteDe = vigencia, CriadoPor = "Prévia"
+            });
+        db.Add(new RegraRepasse
+        {
+            ProfissionalId = marcos.Id, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 70m,
+            TipoGuia = TipoCodigo.Acupuntura, VigenteDe = vigencia, CriadoPor = "Prévia"
+        });
         // A Bianca: só a acupuntura com eletro (as sessões particulares da semente de Repasses).
         db.Add(new RegraRepasse
         {
@@ -158,6 +184,36 @@ public sealed class SementeRepasseMedico : ISemente
         var prevista = Consulta(petrobras[0], marcos, mesPassado.AddDays(26)); // receita A RECEBER
         Receita(prevista, petrobras[0], null, null);
         db.SaveChanges();
+
+        // ===== A acupuntura da Petrobras faturada como consulta de especialidade (a rotação da RegraPetrobras) =====
+        void ConsultaDeEspecialidade(Paciente p, Profissional prof, DateOnly atendidoEm, Especialidade especialidade)
+        {
+            var quando = atendidoEm.ToDateTime(new TimeOnly(14, 0));
+            var atendimento = db.Add(new Atendimento
+            {
+                PacienteId = p.Id, Data = atendidoEm, Modalidade = ModalidadeAtendimento.AcupunturaSimples,
+                ModalidadeCodigo = nameof(ModalidadeAtendimento.AcupunturaSimples),
+                Categoria = Clinica.Domain.Categoria.Verde, LancadoPor = "Prévia", LancadoEm = quando, RealizadoEm = quando
+            }).Entity;
+            db.Add(new Agendamento
+            {
+                PacienteId = p.Id, DataHora = quando, ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples,
+                ModalidadeCodigo = nameof(ModalidadeAtendimento.AcupunturaSimples), Status = StatusAgendamento.Realizado,
+                Atendimento = atendimento, ProfissionalId = prof.Id, DuracaoMinutos = 30
+            });
+            db.SaveChanges();
+            db.Add(new CodigoFaturamento
+            {
+                AtendimentoId = atendimento.Id, Tipo = TipoCodigo.ConsultaEspecialidade, Ordem = OrdemCodigo.Primeiro,
+                Especialidade = especialidade, EspecialidadeCodigo = especialidade.ToString(),
+                FormaObtencao = FormaObtencao.NaoAplica, DataPrevistaFaturamento = atendidoEm, Status = StatusCodigo.Baixado,
+                DataBaixa = atendidoEm, NumeroGuiaReal = $"{++numero:D8}", UsuarioBaixa = "Prévia",
+                Descricao = $"Acupuntura faturada como consulta de {especialidade} (Prévia)."
+            });
+            db.SaveChanges();
+        }
+        ConsultaDeEspecialidade(petrobras[1], helena, NoMes(2), Especialidade.Psiquiatria);
+        ConsultaDeEspecialidade(petrobras[0], helena, NoMes(5), Especialidade.Ginecologia);
 
         // ===== Fechamentos de duas competências: PAGOS, um só CONFERIDO e um CANCELADO =====
         // (o relatório para os médicos lê só fechamentos gravados: dois médicos, duas

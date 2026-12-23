@@ -33,7 +33,7 @@
                                 <td class="direita numero">@Formato.Dinheiro(l.Valor)</td>
                                 <td class="nao-quebra">@(l.DataVencimento is { } v ? Formato.Data(v) : "—")</td>
                                 <td class="nao-quebra">@(l.DataPagamento is { } d ? Formato.Data(d) : "—")</td>
-                                <td class="nao-quebra">@(l.OrigemDesdobramentoId is { } o ? $"#{o}" : "—")</td>
+                                <td>@(_origens.GetValueOrDefault(l.Id) ?? "—")</td>
                             </tr>
                         }
                     </tbody>
@@ -72,6 +72,8 @@
 
     private IReadOnlyList<LancamentoFinanceiro> _linhas = [];
     private IReadOnlyList<AlteracaoDeVencimento> _vencimentos = [];
+    // De onde cada linha nasceu (21/12/2026): a conta do repasse apurado diz "Repasse de novembro de 2026", não "—".
+    private IReadOnlyDictionary<int, string> _origens = new Dictionary<int, string>();
     private string? _falha;
     private decimal _original, _pago, _aberto;
 
@@ -85,6 +87,7 @@
             _linhas = await contas.HistoricoObrigacaoAsync(LancamentoId);
             if (_linhas.Count == 0) { _falha = "Não há histórico para este lançamento."; return; }
             _vencimentos = await contas.AlteracoesDeVencimentoAsync(_linhas.Select(l => l.Id));
+            _origens = await contas.OrigensNoHistoricoAsync(_linhas);
             _original = _linhas[0].ValorOriginalObrigacao ?? _linhas[0].Valor;
             _pago = _linhas.Where(l => l.Status == StatusLancamento.Realizado).Sum(l => l.Valor);
             _aberto = _linhas.Where(l => l.Status == StatusLancamento.Previsto).Sum(l => l.Valor);

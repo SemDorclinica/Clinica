@@ -8,41 +8,34 @@ namespace Clinica.Application.Servicos;
 /// O número ao lado de cada setor do Gerente v2 (dez/2026, #108, etapa B item 5). Regra fixa, sem IA:
 /// cada contador reusa a regra que JÁ decide a pendência noutra tela, e nenhum prazo novo nasce aqui.
 /// <list type="bullet">
-/// <item><b>Guias</b> ("guias paradas"): o código aberto cujo prazo da rodada venceu (data prevista +
-/// intervalo da rodada, padrão 10 dias, com a carência da ativação), a glosa com recurso que aperta
-/// (amarela ou vermelha) e a consulta a vencer na janela do alerta. A soma é a de
-/// <see cref="PendenciaService.TotalParaBadge"/>. Não conformidade NÃO conta: ela está documentada.</item>
 /// <item><b>Convênios</b> ("preço ou prazo faltando"): os pares convênio × tipo sem preço vigente
-/// (<see cref="AvisosDePrecoDoConvenio"/>) e as operadoras com guia no mês e sem prazo de pagamento —
+/// (<see cref="AvisosDePrecoDoConvenio"/>) e as operadoras atendidas no mês e sem prazo de pagamento —
 /// os MESMOS avisos da Previsão. Guia não conta aqui.</item>
-/// <item><b>Entradas</b> e <b>Saídas</b>: a conta a receber e a conta a pagar VENCIDAS — a regra é a do
-/// próprio lançamento (<c>LancamentoFinanceiro.EstaVencido</c>: prevista, vencimento antes de hoje), a
-/// mesma que pinta a linha em A receber e A pagar. Vence hoje ainda não é atraso.</item>
+/// <item><b>Contas a pagar/receber</b>: a conta a receber e a conta a pagar VENCIDAS, somadas. A regra é a
+/// do próprio lançamento (<c>LancamentoFinanceiro.EstaVencido</c>: prevista, vencimento antes de hoje), a
+/// mesma que pinta a linha na aba Em aberto. Vence hoje ainda não é atraso. Até 21/12/2026 eram dois setores
+/// (Entradas e Saídas), cada um com o seu lado; Quem me deve, o Caixa do dia e as taxas nunca contaram aqui.</item>
 /// <item><b>Estoque</b>: o item ativo no mínimo ou abaixo dele (<c>SaldoItemEstoque.AbaixoDoMinimo</c>)
 /// e o lote com saldo e validade JÁ vencida. O lote que vence nos próximos 60 dias é aviso da aba
 /// Validades, não pendência: não conta.</item>
 /// </list>
-/// "Lote enviado sem retorno" e "guia baixada fora de lote" não têm regra de prazo no sistema, e por
-/// isso não entram: inventar o prazo seria uma garantia aparente.
+/// O contador de guias paradas saiu com o setor Guias (21/12/2026, Lucas: "Guias não é baseamento para
+/// nada"): o faturamento TISS e as pendências dele moram no app Faturamento.
 /// </summary>
 public sealed class ContadoresDosSetoresService(
-    PendenciaService pendencias, ParametrosService parametros, PrevisaoDeRecebimentoService previsao,
-    ContasService contas, EstoqueService estoque, ILeituraParalela? paralela = null)
+    PrevisaoDeRecebimentoService previsao, ContasService contas, EstoqueService estoque, ILeituraParalela? paralela = null)
 {
-    /// <summary>A chave do setor Guias no mapa v2 (<c>NavegacaoGerenteV2.Mapa</c>; o teste do mapa confere).</summary>
-    public const string SetorGuias = "v2-guias";
-
-    /// <summary>A chave do setor Convênios no mapa v2.</summary>
+    /// <summary>A chave do setor Convênios no mapa v2 (<c>NavegacaoGerenteV2.Mapa</c>; o teste do mapa confere).</summary>
     public const string SetorConvenios = "v2-convenios";
 
-    /// <summary>As chaves de Entradas, Saídas e Estoque no mapa v2.</summary>
-    public const string SetorEntradas = "v2-entradas", SetorSaidas = "v2-saidas", SetorEstoque = "v2-estoque";
+    /// <summary>As chaves de Contas a pagar/receber e de Estoque no mapa v2.</summary>
+    public const string SetorContas = "v2-contas", SetorEstoque = "v2-estoque";
 
     /// <summary>Todos os setores que podem ter contador (o teste do mapa confere que cada um existe).</summary>
-    public static readonly IReadOnlyList<string> Setores = [SetorEntradas, SetorSaidas, SetorGuias, SetorConvenios, SetorEstoque];
+    public static readonly IReadOnlyList<string> Setores = [SetorContas, SetorConvenios, SetorEstoque];
 
     /// <summary>
-    /// Lê os contadores. São quatro blocos independentes (guias, convênios, contas, estoque), ~12 idas ao
+    /// Lê os contadores. São três blocos independentes (convênios, contas, estoque), poucas idas ao
     /// banco na abertura do Gerente e a cada cinco minutos de troca de tela. Com <see cref="ILeituraParalela"/>
     /// (o app) cada bloco corre no seu escopo e a espera é a do bloco mais lento; sem ela (os testes), em
     /// FILA no mesmo repositório. O resultado é o mesmo (<c>LeiturasDaGestaoTests</c> compara as duas formas).
@@ -50,16 +43,14 @@ public sealed class ContadoresDosSetoresService(
     /// </summary>
     public async Task<IReadOnlyDictionary<string, int>> LerAsync(DateOnly hoje, CancellationToken ct = default)
     {
-        var lerGuias = Antecipar(s => s.GuiasParadasAsync(hoje, ct));
         var lerConvenios = Antecipar(s => s.ConveniosAsync(hoje, ct));
         var lerContas = Antecipar(s => s.ContasVencidasAsync(hoje, ct));
         var lerEstoque = Antecipar(s => s.EstoqueAsync(hoje, ct));
 
-        var guias = await lerGuias();
         var convenios = await lerConvenios();
         var (aReceber, aPagar) = await lerContas();
         var repor = await lerEstoque();
-        return Montar(guias, convenios, aReceber, aPagar, repor);
+        return Montar(convenios, aReceber, aPagar, repor);
     }
 
     /// <summary>
@@ -75,21 +66,11 @@ public sealed class ContadoresDosSetoresService(
         return () => tarefa;
     }
 
-    private async Task<int> GuiasParadasAsync(DateOnly hoje, CancellationToken ct)
-    {
-        var prazo = await parametros.ObterIntervaloRodadaPendenciasAsync(ct);
-        var ativacao = await parametros.ObterInicioRodadaPrazoAsync(ct);
-        var paradas = await pendencias.CodigosVencidosParaDecisaoAsync(hoje, prazo, ativacao, ct);
-        var consultas = await pendencias.ConsultasAVencerAsync(hoje, ct);
-        var recursos = await pendencias.GlosasARecorrerAsync(hoje, ct);
-        return PendenciaService.TotalParaBadge(paradas.Count, consultas.Count, recursos.Select(r => r.Urgencia));
-    }
-
-    // Os MESMOS avisos da Previsão, sem ler o dinheiro de cada guia: o contador só precisa dos convênios atendidos.
+    // Os MESMOS avisos da Previsão, sem valorar os atendimentos: o contador só precisa dos convênios atendidos.
     private async Task<int> ConveniosAsync(DateOnly hoje, CancellationToken ct)
         => ContarConvenios(await previsao.AvisosDoMesAsync(hoje, ct));
 
-    // A MESMA regra de A receber e A pagar (ContasService.VencidasAsync), contada no banco.
+    // A MESMA regra da aba Em aberto (ContasService.VencidasAsync), contada no banco.
     private async Task<(int AReceber, int APagar)> ContasVencidasAsync(DateOnly hoje, CancellationToken ct)
     {
         var vencidas = await contas.ContarVencidasAsync(hoje, ct);
@@ -110,13 +91,15 @@ public sealed class ContadoresDosSetoresService(
     /// </summary>
     public static int ContarConvenios(AvisosDaPrevisao avisos) => avisos.Pendencias;
 
-    /// <summary>Só entra o setor que tem algo a resolver: contador zero não aparece.</summary>
-    public static IReadOnlyDictionary<string, int> Montar(int guias, int convenios, int entradas = 0, int saidas = 0, int estoque = 0)
+    /// <summary>
+    /// Só entra o setor que tem algo a resolver: contador zero não aparece. O setor Contas soma o que venceu a
+    /// receber e o que venceu a pagar (as duas pedem ação na mesma aba).
+    /// </summary>
+    public static IReadOnlyDictionary<string, int> Montar(int convenios, int aReceber = 0, int aPagar = 0, int estoque = 0)
     {
         var d = new Dictionary<string, int>(StringComparer.Ordinal);
-        if (entradas > 0) d[SetorEntradas] = entradas;
-        if (saidas > 0) d[SetorSaidas] = saidas;
-        if (guias > 0) d[SetorGuias] = guias;
+        var contas = Math.Max(aReceber, 0) + Math.Max(aPagar, 0);
+        if (contas > 0) d[SetorContas] = contas;
         if (convenios > 0) d[SetorConvenios] = convenios;
         if (estoque > 0) d[SetorEstoque] = estoque;
         return d;

@@ -134,7 +134,7 @@ public static class CadastroPacienteNaTela
 
     /// <summary>A dica do campo Sexo na ficha importada "a conferir" (G6-A1).</summary>
     public const string SexoAConferirNoCadastro =
-        "Veio da importação sem sexo. Escolha e salve: a guia do convênio deste paciente fica liberada na hora.";
+        "Veio da importação sem sexo. Escolha e salve: o atendimento pelo convênio deste paciente fica liberado na hora.";
 
     // O Salvar sempre responde (Clínico R9-D4).
     public const string Gravando = "Gravando o cadastro…";

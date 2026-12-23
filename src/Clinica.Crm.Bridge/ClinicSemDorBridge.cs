@@ -2,6 +2,7 @@ using Clinica.Crm.Contracts;
 using Clinica.Domain.Entities;
 using Clinica.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Crm.Bridge;
 
@@ -59,7 +60,7 @@ public sealed class ClinicSemDorBridge(ClinicaDbContext db)
         }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new("recorded", $"{avisos.Count} aviso(s) do @SemDor no sino da Recepção");
+        return new("recorded", $"{Plural.Contar(avisos.Count, "aviso", "avisos")} do @SemDor no sino da Recepção");
     }
 
     /// <summary>

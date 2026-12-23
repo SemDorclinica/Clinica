@@ -1,5 +1,7 @@
 # O Acompanhamento de pacientes em Blazor (out/2026)
 
+> **22/12/2026:** esta tela virou a Fila 360 em nov/2026 e **saiu do sistema** em dez/2026. O que segue é história; o que ficou está em `docs/fila-360.md`.
+
 > Pedido da cliente, sobre a aba **Relacionamento → Acompanhamento**: *"como a usuária assume,
 > atende, manda mensagem e vê o progresso?"*. Os dois desenhos e a comparação estão em
 > `docs/mockups/relacionamento-dois-desenhos.html`; a cliente aprovou o **desenho A** (a fila com

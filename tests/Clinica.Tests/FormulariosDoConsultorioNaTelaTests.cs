@@ -137,7 +137,7 @@ public class FormulariosDoConsultorioNaTelaTests
         Assert.Equal("vencida há 1 dia", contas[1].Atraso);
         Assert.Equal("01/09/2026", contas[0].Vencimento);
         Assert.Equal("R$ 180,00", contas[0].ValorTexto);
-        Assert.Equal("2 conta(s) vencida(s), somando R$ 360,00 · a mais antiga de 01/09/2026.", CobrancaDoPacienteNaTela.Resumo(devedor));
+        Assert.Equal("2 contas vencidas, somando R$ 360,00 · a mais antiga de 01/09/2026.", CobrancaDoPacienteNaTela.Resumo(devedor));
     }
 
     [Fact]

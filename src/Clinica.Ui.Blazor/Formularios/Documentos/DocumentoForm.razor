@@ -168,14 +168,14 @@
                         {
                             <div class="campos tres">
                                 <Campo Rotulo="Dias de afastamento">
-                                    <input class="campo" value="@r.DiasAfastamentoTexto" maxlength="4" inputmode="numeric"
-                                           @oninput="e => r.DiasAfastamentoTexto = e.Value?.ToString()" />
+                                    <input class="campo" maxlength="4" inputmode="numeric"
+                                           @bind="r.DiasAfastamentoTexto" @bind:event="oninput" />
                                 </Campo>
                                 <Campo Rotulo="Início do afastamento">
                                     <input class="campo" type="date" value="@Iso(r.PeriodoInicio)" @onchange="e => r.PeriodoInicio = LerData(e)" />
                                 </Campo>
                                 <Campo Rotulo="CID · opcional">
-                                    <input class="campo" value="@r.Cid" maxlength="20" aria-label="CID-10" @oninput="e => r.Cid = e.Value?.ToString()" />
+                                    <input class="campo" maxlength="20" aria-label="CID-10" @bind="r.Cid" @bind:event="oninput" />
                                 </Campo>
                             </div>
                             @AutorizacaoDoCid(r, descricaoAbaixo: true)
@@ -186,8 +186,9 @@
                             <div class="df-cid">
                                 <span class="campo-rotulo">CID-10 · opcional</span>
                                 <div class="df-cid-linha">
-                                    <input class="campo df-cid-campo" value="@r.Cid" maxlength="20" aria-label="CID-10"
-                                           @oninput="e => r.Cid = e.Value?.ToString()?.ToUpperInvariant()" />
+                                    @* D15: a maiúscula sai do CSS enquanto digita e do C# ao sair do campo; trocar o texto a cada tecla apagava letra. *@
+                                    <input class="campo df-cid-campo" maxlength="20" aria-label="CID-10"
+                                           @bind="r.Cid" @bind:event="oninput" @onchange="() => r.Cid = r.Cid?.ToUpperInvariant()" />
                                     <button type="button" class="botao" title="Procurar o código na lista da clínica" @onclick="AbrirBuscaCid">Procurar…</button>
                                     @if (!string.IsNullOrEmpty(r.DescricaoCid))
                                     {
@@ -208,10 +209,10 @@
                                     <input class="campo" type="date" value="@Iso(r.PeriodoInicio)" @onchange="e => r.PeriodoInicio = LerData(e)" />
                                 </Campo>
                                 <Campo Rotulo="Chegada">
-                                    <input class="campo" value="@r.HoraChegadaTexto" maxlength="5" placeholder="hh:mm" @oninput="e => r.HoraChegadaTexto = e.Value?.ToString()" @onchange="() => r.HoraChegadaTexto = RascunhoDeDocumento.HoraAoSairDoCampo(r.HoraChegadaTexto)" />
+                                    <input class="campo" maxlength="5" placeholder="hh:mm" @bind="r.HoraChegadaTexto" @bind:event="oninput" @onchange="() => r.HoraChegadaTexto = RascunhoDeDocumento.HoraAoSairDoCampo(r.HoraChegadaTexto)" />
                                 </Campo>
                                 <Campo Rotulo="Saída">
-                                    <input class="campo" value="@r.HoraSaidaTexto" maxlength="5" placeholder="hh:mm" @oninput="e => r.HoraSaidaTexto = e.Value?.ToString()" @onchange="() => r.HoraSaidaTexto = RascunhoDeDocumento.HoraAoSairDoCampo(r.HoraSaidaTexto)" />
+                                    <input class="campo" maxlength="5" placeholder="hh:mm" @bind="r.HoraSaidaTexto" @bind:event="oninput" @onchange="() => r.HoraSaidaTexto = RascunhoDeDocumento.HoraAoSairDoCampo(r.HoraSaidaTexto)" />
                                 </Campo>
                             </div>
                             @if (r.HorasVieramDaSessao)
@@ -228,12 +229,12 @@
                                 @foreach (var item in r.Itens)
                                 {
                                     <div class="df-item" @key="item">
-                                        <textarea class="campo" rows="1" aria-label="Exame / procedimento" maxlength="300" value="@item.Descricao"
-                                                  @oninput="e => item.Descricao = e.Value?.ToString() ?? string.Empty"></textarea>
-                                        <input class="campo" aria-label="Quantidade" value="@item.Quantidade" maxlength="200"
-                                               @oninput="e => item.Quantidade = e.Value?.ToString()" />
-                                        <textarea class="campo" rows="1" aria-label="Indicação clínica" value="@item.Detalhe"
-                                                  @oninput="e => item.Detalhe = e.Value?.ToString()"></textarea>
+                                        <textarea class="campo" rows="1" aria-label="Exame / procedimento" maxlength="300"
+                                                  @bind="item.Descricao" @bind:event="oninput"></textarea>
+                                        <input class="campo" aria-label="Quantidade" maxlength="200"
+                                               @bind="item.Quantidade" @bind:event="oninput" />
+                                        <textarea class="campo" rows="1" aria-label="Indicação clínica"
+                                                  @bind="item.Detalhe" @bind:event="oninput"></textarea>
                                         <button type="button" class="botao mini fantasma df-remover" title="Remover exame" aria-label="Remover exame"
                                                 @onclick="() => r.RemoverItem(item)">×</button>
                                     </div>
@@ -287,7 +288,7 @@
                             </select>
                         </Campo>
                         <Campo Rotulo="Título impresso (opcional)" Classe="largo">
-                            <input class="campo" value="@r.Titulo" maxlength="200" @oninput="e => r.Titulo = e.Value?.ToString()" />
+                            <input class="campo" maxlength="200" @bind="r.Titulo" @bind:event="oninput" />
                         </Campo>
                     </div>
                     @if (r.ReceitaLivre)
@@ -312,8 +313,8 @@
             {
                 <div class="df-modelos">
                     <Campo Rotulo="Buscar modelo">
-                        <div class="busca"><Icone Nome="busca" /><input class="campo" value="@_buscaModelo" maxlength="80" placeholder="Nome do modelo"
-                                                                     aria-label="Buscar modelo" @oninput="e => _buscaModelo = e.Value?.ToString()" /></div>
+                        <div class="busca"><Icone Nome="busca" /><input class="campo" maxlength="80" placeholder="Nome do modelo"
+                                                                     aria-label="Buscar modelo" @bind="_buscaModelo" @bind:event="oninput" /></div>
                     </Campo>
                     @if (ModelosVisiveis.Count == 0)
                     {

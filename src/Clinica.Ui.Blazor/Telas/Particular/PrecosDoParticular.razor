@@ -20,7 +20,7 @@
 
 <div class="pagina precos-particular @(Carregando && _todas.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Particular · Preço da sessão" Titulo="Preços do particular"
-                     Subtitulo="Quanto a clínica cobra do paciente sem convênio, por modalidade e especialidade atendida. É o valor que o Finalizar propõe ao concluir a sessão de um particular — proposta, não imposição: o desconto é dado no clique.">
+                     Subtitulo="Quanto a clínica cobra do paciente sem convênio, por modalidade e especialidade atendida. É o valor que já vem preenchido ao receber a sessão de um particular. É uma proposta: o desconto é dado na hora.">
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="Novo"
                 title="@(PodeEditar ? null : SemAcesso)"><Icone Nome="mais" />Novo preço</button>
@@ -93,7 +93,7 @@
                                 <td class="nao-quebra">@l.Vigencia</td>
                                 <td class="direita numero"><b>@l.Valor</b></td>
                                 <td class="nao-quebra"><Selo Tom="@(l.ValendoAgora ? "sucesso" : "neutro")"
-                                          Dica="@(l.ValendoAgora ? "É o valor que o Finalizar está propondo agora." : null)">@l.Situacao</Selo></td>
+                                          Dica="@(l.ValendoAgora ? "É o valor proposto agora ao receber a sessão." : null)">@l.Situacao</Selo></td>
                                 <td class="direita">
                                     <div class="botoes-linha">
                                         <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => Editar(l)"

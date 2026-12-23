@@ -3,6 +3,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -286,8 +287,7 @@ public sealed record LeituraDaGrade(
         = new Dictionary<int, StatusConsultaPaciente>();
 
     /// <summary>
-    /// Os avisos de VENCIDO do período (dez/2026 — guia além do prazo, consulta vencida ou para
-    /// vencer), pela chave do AGENDAMENTO. Regra em <see cref="AvisosDeVencido"/>.
+    /// Os avisos de VENCIDO do período (dez/2026 — consulta vencida ou para vencer), pela chave do AGENDAMENTO. Regra em <see cref="AvisosDeVencido"/>.
     /// </summary>
     public VencidosDosHorarios Vencidos { get; init; } = VencidosDosHorarios.Nenhum;
 }
@@ -352,9 +352,9 @@ public static class GradeDaAgendaNaTela
 
     // ===================== VENCIDO (dez/2026) =====================
 
-    /// <summary>Os selos de vencido de um cartão (guia vencida, consulta vencida, vence em breve).</summary>
+    /// <summary>Os selos de vencido de um cartão (consulta vencida ou que vence em breve).</summary>
     public static IReadOnlyList<SeloDeVencido> SelosDeVencido(LeituraDaGrade? l, int agendamentoId)
-        => l is null ? [] : AvisosDeVencido.Selos(l.Vencidos.Do(agendamentoId), l.Vencidos.PrazoGuiaDias);
+        => l is null ? [] : AvisosDeVencido.Selos(l.Vencidos.Do(agendamentoId));
 
     /// <summary>
     /// A classe do CARTÃO: <c>tom-vencido</c> pinta o cartão INTEIRO de neon (é o que se vê no cartão
@@ -368,7 +368,7 @@ public static class GradeDaAgendaNaTela
     };
 
     /// <summary>
-    /// O nome do cartão para o leitor de tela: "Abrir o horário de Ana — Guia vencida · 23 dias". A
+    /// O nome do cartão para o leitor de tela: "Abrir o horário de Ana — Consulta vencida · venceu 02/12". A
     /// marca do canto é só desenho (<c>::before</c>); o texto do aviso precisa estar AQUI.
     /// </summary>
     /// <remarks>
@@ -919,7 +919,8 @@ public static class GradeDaAgendaNaTela
     {
         var datas = emAberto.Take(10).Select(d => d.ToString("dd'/'MM'/'yyyy HH\\:mm", CultureInfo.InvariantCulture));
         var lista = string.Join("\n", datas) + (emAberto.Count > 10 ? $"\n… e mais {emAberto.Count - 10}." : string.Empty);
-        return $"Cancelar as {emAberto.Count} sessão(ões) ainda marcadas de {paciente}?\n\n{lista}"
+        var quais = emAberto.Count == 1 ? "a sessão ainda marcada" : $"as {emAberto.Count} sessões ainda marcadas";
+        return $"Cancelar {quais} de {paciente}?\n\n{lista}"
                + "\n\nAs que já foram atendidas continuam no histórico.";
     }
 
@@ -942,8 +943,8 @@ public static class GradeDaAgendaNaTela
 
     /// <summary>O aviso de quem já estava marcado quando a agenda foi fechada.</summary>
     public static string AvisoDoFechamento(IReadOnlyList<string> marcadosDentro)
-        => $"{marcadosDentro.Count} sessão(ões) estão marcadas dentro do período fechado. "
-           + "Elas continuam na agenda: remarque com o paciente.\n\n"
+        => $"{Plural.Contar(marcadosDentro.Count, "sessão está marcada", "sessões estão marcadas")} dentro do período fechado. "
+           + $"{Plural.Palavra(marcadosDentro.Count, "Ela continua", "Elas continuam")} na agenda: remarque com o paciente.\n\n"
            + string.Join("\n", marcadosDentro)
            + "\n\nPara empurrar todas de uma vez, use Profissionais e salas → Empurrar.";
 }

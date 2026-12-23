@@ -62,13 +62,19 @@ public class AcabamentoDeDesignDaRodadaTests
     }
 
     // D169 (homologação do PR 108, F7.4): Contas › Em aberto a 768 deixava a coluna Conta com ~60 px e os botões de
-    // ícone com ~28 px. Na janela média a tabela rola dentro do cartão e os botões de ícone têm alvo de 48 px.
+    // ícone com ~28 px. Os botões da linha têm alvo de 48 px (desde 21/12/2026 Adiar, Histórico e Cancelar têm nome e
+    // deixaram de ser `.icone`; o alvo vale para todos). D218 (homologação do PR 112): a tabela não rola mais para o lado;
+    // em cartão de até 1000 px a linha fica em dois andares, com Baixar e as outras ações à vista.
     [Fact]
-    public void Contas_a_768_rola_a_tabela_e_os_botoes_de_icone_tem_48px()
+    public void Contas_a_768_fica_em_dois_andares_e_os_botoes_da_linha_tem_48px()
     {
         var css = Ler("src/Clinica.Ui.Blazor/Ativos/css/telas/contas.css");
-        css.Should().Contain("@media (min-width:641px) and (max-width:1180px){\n  .pagina-contas .tabela-rolagem > table.lista{min-width:880px}");
-        css.Should().Contain(".pagina-contas td .botoes-linha .botao.icone{min-width:48px;min-height:48px}");
+        css.Should().NotContain("min-width:940px");
+        css.Should().Contain(".pagina-contas td .botoes-linha .botao{min-width:48px;min-height:48px}");
+        Ler("src/Clinica.Ui.Blazor/Telas/Contas.razor").Should().Contain("<div class=\"tabela-rolagem tabela-media\">");
+        var comum = Ler("src/Clinica.Ui.Blazor/Ativos/css/clinica.css");
+        comum.Should().Contain("{container:tabela / inline-size}");
+        comum.Should().Contain("@media (min-width:641px){@container tabela (max-width:1000px){");
     }
 
     // D6 (homologação do PR 108, F7.2): na Agenda › Dia, a linha com pedido de cancelamento empurrava a coluna Ações

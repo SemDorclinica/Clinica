@@ -111,7 +111,7 @@
                     {
                         @* O "Salvar e finalizar": grava a folha aberta → encerra → conclui (a ordem é amarra). *@
                         <button type="button" class="botao primario" disabled="@_ocupado" @onclick="FinalizarSessaoAsync"
-                                title="Grava a sessão, encerra o atendimento e gera as guias aplicáveis">@RotuloFinalizarSessao</button>
+                                title="Grava a sessão e encerra o atendimento">@RotuloFinalizarSessao</button>
                     }
                     @if (_mostrarMateriais)
                     {
@@ -465,7 +465,7 @@
                 await autorizacao.ServiceProvider.GetRequiredService<AgendaService>()
                     .ExigirConclusaoClinicaAsync(id, SessaoUsuario.Atual.UsuarioId);
             if (!ExigirAlgum(Permissao.EditarAgenda | Permissao.MovimentarFila, "finalizar o atendimento")) return;
-            if (!Exigir(Permissao.LancarAtendimento, "concluir a sessão e gerar as guias")) return;
+            if (!Exigir(Permissao.LancarAtendimento, "concluir a sessão")) return;
 
             // 1) O REGISTRO CLÍNICO — `TemAlgoParaGravar`, NUNCA `!SessaoEmBranco` (parcela 74).
             var gravar = modo == ModoDeFinalizar.ComoMedico ? folha.TemAlgoParaGravar || folha.EvolucaoId != 0

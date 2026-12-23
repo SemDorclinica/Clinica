@@ -199,9 +199,11 @@ public class RepasseEstoqueTests : IDisposable
         lancamento!.Tipo.Should().Be(TipoLancamento.Saida);
         lancamento.Status.Should().Be(StatusLancamento.Previsto);
         lancamento.Valor.Should().Be(150m);
-        // D94 (homologação 20/12/2026): com vencimento no fim do mês, ele aparece no A pagar e nos 90 dias.
-        lancamento.DataVencimento.Should().Be(lancamento.Data);
-        (await new ContasService(_repo).EmAbertoAsync(lancamento.Data, TipoLancamento.Saida))
+        // D94 (homologação 20/12/2026): com vencimento, ele aparece no A pagar e nos 90 dias. Homologação 21/12/2026: o
+        // vencimento é o dia 10 do mês seguinte (ou hoje, se já passou), não o fim do mês, que fazia a conta nascer vencida.
+        lancamento.DataVencimento.Should().Be(Clinica.Application.Modelos.ContaDoRepasseDoMes.VencimentoDaConta(
+            lancamento.Data, DateOnly.FromDateTime(HoraDaClinica.Agora())));
+        (await new ContasService(_repo).EmAbertoAsync(lancamento.DataVencimento!.Value, TipoLancamento.Saida))
             .Should().Contain(l => l.Id == lancamento.Id);
 
         // Repasse pago duas vezes é dinheiro que não volta.
@@ -211,6 +213,91 @@ public class RepasseEstoqueTests : IDisposable
         // E qualquer dia do mesmo mês aponta para o mês já apurado.
         var sobreposto = () => _repasses.ApurarDoMesAsync(profissionalId, Inicio.AddDays(15));
         await sobreposto.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    /// <summary>Uma sessão paga com regra de 50%: o mês de agosto pronto para apurar pelo serviço dado.</summary>
+    private async Task<int> MesProntoParaApurarAsync(RepasseService repasses)
+    {
+        var pacienteId = await CriarPacienteAsync();
+        var profissionalId = await CriarProfissionalAsync();
+        await CriarSessaoPagaAsync(pacienteId, profissionalId, Inicio.AddDays(4), 300m);
+        await repasses.SalvarRegraAsync(new RegraRepasse
+        {
+            ProfissionalId = profissionalId, Base = BaseRepasse.PercentualDaReceita, Percentual = 50m, Ativa = true
+        });
+        return profissionalId;
+    }
+
+    [Theory]
+    // Homologação 21/12/2026: a conta nascia vencida no último dia da competência ("venceu faz 21 dias").
+    [InlineData(2026, 9, 3, 2026, 9, 10)]   // apurada em dia: vence no dia 10 do mês seguinte
+    [InlineData(2026, 12, 21, 2026, 12, 21)] // apurada depois do dia 10 do mês seguinte: vence hoje, não no passado
+    public async Task A_conta_do_repasse_apurado_vence_no_dia_10_do_mes_seguinte_ou_hoje(
+        int ah, int mh, int dh, int av, int mv, int dv)
+    {
+        var repasses = new RepasseService(_repo, () => new DateTime(ah, mh, dh, 9, 0, 0));
+        var profissionalId = await MesProntoParaApurarAsync(repasses);
+
+        var apurado = await repasses.ApurarDoMesAsync(profissionalId, Inicio, "gerente");
+
+        var conta = await _repo.ObterLancamentoAsync(apurado.LancamentoFinanceiroId!.Value);
+        conta!.DataVencimento.Should().Be(new DateOnly(av, mv, dv));
+        // Plural de verdade (homologação 21/12/2026), sem "atendimento(s)".
+        conta.Observacoes.Should().StartWith("1 atendimento · ").And.NotContain("(s)");
+    }
+
+    [Fact]
+    public async Task A_conta_cancelada_fora_do_Repasse_aparece_na_linha_apurada()
+    {
+        // Homologação 21/12/2026, "Dr. Gerente 108": "Apurado R$ 60,00" e nenhuma conta a pagar. A conta foi cancelada
+        // em Contas antes de Contas recusar; a apuração seguiu viva. A linha agora diz, e o cartão Apurado avisa.
+        var profissionalId = await MesProntoParaApurarAsync(_repasses);
+        var apurado = await _repasses.ApurarDoMesAsync(profissionalId, Inicio, "gerente");
+
+        var emDia = (await _repasses.DoMesAsync(Inicio)).Single(l => l.ProfissionalId == profissionalId);
+        emDia.Conta.Should().Be(Clinica.Application.Modelos.ContaDaApuracao.EmAberto);
+        emDia.ApuradoSemConta.Should().BeFalse();
+
+        // O cancelamento antigo, direto no banco (o que o Contas fazia antes do dia 21).
+        var conta = await _db.Lancamentos.SingleAsync(l => l.Id == apurado.LancamentoFinanceiroId);
+        conta.Status = StatusLancamento.Cancelado;
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var linhas = await _repasses.DoMesAsync(Inicio);
+        var linha = linhas.Single(l => l.ProfissionalId == profissionalId);
+        linha.Situacao.Should().Be(Clinica.Application.Modelos.SituacaoDoRepasseDoMes.Apurado, "a apuração continua viva até ser desfeita");
+        linha.Conta.Should().Be(Clinica.Application.Modelos.ContaDaApuracao.Cancelada);
+        linha.ApuradoSemConta.Should().BeTrue();
+        Clinica.Application.Modelos.ContaDoRepasseDoMes.AvisoDaConta(linha.Conta).Should().Contain("Estorne o fechamento");
+        var resumo = Clinica.Application.Modelos.ContaDoRepasseDoMes.Resumir(linhas);
+        resumo.ApuradosSemConta.Should().Be(1);
+        Clinica.Application.Modelos.ContaDoRepasseDoMes.NotaDoApurado(resumo).Should().Be("1 fechamento sem conta a pagar: veja a linha");
+
+        // O caminho que a linha ensina: desfazer e apurar de novo lança a conta outra vez.
+        await _repasses.CancelarApuracaoAsync(apurado.Id, "refazer a conta", "gerente");
+        _db.ChangeTracker.Clear();
+        var refeito = await _repasses.ApurarDoMesAsync(profissionalId, Inicio, "gerente");
+        _db.ChangeTracker.Clear();
+        (await _repasses.DoMesAsync(Inicio)).Single(l => l.ProfissionalId == profissionalId).Conta
+            .Should().Be(Clinica.Application.Modelos.ContaDaApuracao.EmAberto);
+        refeito.LancamentoFinanceiroId.Should().NotBe(apurado.LancamentoFinanceiroId);
+    }
+
+    [Fact]
+    public async Task A_conta_do_repasse_apurado_diz_a_origem_no_historico_e_no_csv_do_caixa()
+    {
+        var profissionalId = await MesProntoParaApurarAsync(_repasses);
+        var apurado = await _repasses.ApurarDoMesAsync(profissionalId, Inicio, "gerente");
+        var contaId = apurado.LancamentoFinanceiroId!.Value;
+        var contas = new ContasService(_repo);
+
+        // Homologação 21/12/2026: a coluna "Origem" do histórico mostrava "—".
+        var historico = await contas.HistoricoObrigacaoAsync(contaId);
+        (await contas.OrigensNoHistoricoAsync(historico))[contaId].Should().Be("Repasse de agosto de 2026");
+
+        // A origem "repasse" do CSV do Caixa também reconhece a conta lançada pela apuração.
+        (await _financeiro.LancamentosDeRepasseAsync([contaId])).Should().Contain(contaId);
     }
 
     [Fact]

@@ -48,7 +48,7 @@
 .wa-canal.sms{background:var(--cinza-500)}
 .wa-canal svg{width:9px;height:9px}
 
-/* ---------- Coluna 1: a lista (a retenção saiu daqui em nov/2026: é a Fila 360) ---------- */
+/* ---------- Coluna 1: a lista ---------- */
 .wa-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:-1px}
 .wa-resumo{padding:0 var(--space-4) var(--space-2);font-size:var(--text-small-size);color:var(--texto-secundario);line-height:1.4}
 .wa-resumo b{color:var(--texto-primario)}

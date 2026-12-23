@@ -8,7 +8,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="@(Regra.Id == 0 ? "Novo valor de comissão" : "Editar valor de comissão")"
-       Subtitulo="Quanto vale, para a atendente, um paciente que voltou depois de ela assumir o caso." Largura="medio" AoFechar="AoFechar">
+       Subtitulo="Quanto vale, para a atendente, um paciente que voltou depois do contato dela." Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Fila">
@@ -28,7 +28,7 @@
                 </select>
             </Campo>
             <Campo Rotulo="Valor por paciente recuperado" Obrigatorio="true" Classe="largo"
-                   Dica="Pago depois do fluxo completo: assumiu → paciente voltou → concluiu a sessão → guia gerada → gestão validou.">
+                   Dica="Pago depois do fluxo completo: assumiu → paciente voltou → concluiu a sessão → gestão validou.">
                 <input class="campo valor" @bind="_valor" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="30,00" />
             </Campo>
             <Campo Rotulo="Vigente de" Obrigatorio="true">

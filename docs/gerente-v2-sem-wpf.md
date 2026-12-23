@@ -28,8 +28,7 @@ outros apps que alcançam a mesma tela pela mesma chave.
 | Setor (mapa) | Chave | Tela | Tecnologia | Quem mais usa |
 |---|---|---|---|---|
 | Visão geral | `painel` (Mesa) | `MesaDaDirecao` | Blazor | — |
-| Visão geral | `gestao-pendencias` | `PendenciasDaMesa` | Blazor | — |
-| Visão geral | `gestao-circuito` | `CircuitoDaMesa` | Blazor | — |
+| Convênios (desde 21/12/2026) | `gestao-circuito` | `CircuitoDaMesa` | Blazor | — |
 | Visão geral | `indicadores` | `IndicadoresDaClinica` | Blazor | — |
 | Visão geral | `auditoria-atendimento` | `AuditoriaDoAtendimento` | Blazor | — |
 | Agenda | `fila` (Dia) | `AgendaDoDia` (Recepção) | Blazor | Recepção |
@@ -38,17 +37,20 @@ outros apps que alcançam a mesma tela pela mesma chave.
 | Agenda | `ocupacao-agenda` | `VisaoGeralDaAgenda` (Recepção) | Blazor | Recepção |
 | Agenda | `ocupacao-especialidade` | `OcupacaoPorEspecialidade` (Recepção) | Blazor | Recepção |
 | Agenda | `consultorio-registros-pendentes` | `SessoesSemEvolucao` (Clínico) | Blazor | Clínico |
-| Entradas | `contas-receber` | `ContasAReceber` (Financeiro) | Blazor | Financeiro |
-| Entradas | `inadimplencia` | `QuemMeDeve` (Financeiro) | Blazor | Financeiro |
-| Entradas | `recebiveis` | `Recebiveis` (Financeiro) | Blazor | Financeiro |
-| Entradas | `custo-transacao` | `CustoDeTaxasEImpostos` | Blazor | — |
-| Entradas | `caixa` | `Caixa` (Financeiro) | Blazor | Financeiro |
-| Entradas | `fechamento-caixa` | `FechamentoDeCaixa` (Financeiro) | Blazor | Financeiro |
-| Saídas | `contas-pagar` | `ContasAPagar` (Financeiro) | Blazor | Financeiro |
-| Saídas | `plano-contas` | `PlanoDeContas` (Financeiro) | Blazor | Financeiro |
-| Saídas | `extrato-banco` | `ExtratoDoBanco` (Financeiro) | Blazor | Financeiro |
-| Saídas | `conciliacao` | `Conciliacao` (Financeiro) | Blazor | Financeiro |
-| Saídas | `fornecedores` | `Fornecedores` | Blazor | — |
+| Contas a pagar/receber (aba Em aberto) | `contas` | `Contas` (Financeiro) | Blazor | Financeiro |
+| Fora do menu desde 21/12/2026 (a chave abre) | `contas-receber` | `ContasAReceber` (Financeiro) | Blazor | Financeiro |
+| Fora do menu desde 21/12/2026 (a chave abre) | `inadimplencia` | `QuemMeDeve` (Financeiro) | Blazor | Financeiro |
+| Contas a pagar/receber | `recebiveis` | `Recebiveis` (Financeiro) | Blazor | Financeiro |
+| Fora do menu desde 21/12/2026 (a chave abre) | `custo-transacao` | `CustoDeTaxasEImpostos` | Blazor | — |
+| Fora do menu desde 21/12/2026 (a chave abre) | `caixa` | `Caixa` (Financeiro) | Blazor | Financeiro |
+| Contas a pagar/receber | `fechamento-caixa` | `FechamentoDeCaixa` (Financeiro) | Blazor | Financeiro |
+| Fora do menu desde 21/12/2026 (a chave abre) | `contas-pagar` | `ContasAPagar` (Financeiro) | Blazor | Financeiro |
+| Contas a pagar/receber (atalho) | `plano-contas` | `PlanoDeContas` (Financeiro) | Blazor | Financeiro |
+| Contas a pagar/receber | `extrato-banco` | `ExtratoDoBanco` (Financeiro) | Blazor | Financeiro |
+| Saiu em dez/2026 (a conciliação por guia) | `conciliacao` | `Conciliacao` (Financeiro) | Blazor | Financeiro |
+| Contas a pagar/receber (atalho) | `fornecedores` | `Fornecedores` | Blazor | — |
+| Contas a pagar/receber (atalho) | `taxas` | `TaxasEImpostos` (Financeiro) | Blazor | Financeiro |
+| Fora do menu desde 21/12/2026 (a chave abre) | `caixa-do-dia` | `CaixaDoDia` (Financeiro) | Blazor | Financeiro |
 | Guias | `faturamento-guias` | `ConsultaDeGuias` (Faturamento) | Blazor | Faturamento |
 | Guias | `faturamento-pendencias` | `PendenciasFaturamento` (Faturamento) | Blazor | Faturamento |
 | Guias | `faturamento-tiss` | `LotesTiss` (Faturamento) | Blazor | Faturamento |
@@ -63,14 +65,18 @@ outros apps que alcançam a mesma tela pela mesma chave.
 | Convênios | `faturamento-relatorios` | `RelatoriosDeGuias` (Faturamento) | Blazor | Faturamento |
 | Equipe e repasse | `equipe` | `ProfissionaisESalas` (Recepção) | Blazor | Recepção |
 | Equipe e repasse | `gestao-apuracao` | `AtendimentosEApuracao` | Blazor | — |
-| Equipe e repasse | `repasses` | `Repasses` (Financeiro) | Blazor | Financeiro |
-| Equipe e repasse | `repasse-medico` | `TabelaDeRepasse` (Financeiro) | Blazor | Financeiro |
+| Equipe e repasse | `repasse-do-mes` | `RepasseDoMes` (a tela Repasse; a `Repasses` por guia saiu em 18/12/2026) | Blazor | Financeiro |
+| Equipe e repasse | `repasse-medico` | chave antiga, oculta: abre a mesma `RepasseDoMes` (a `TabelaDeRepasse` saiu em 21/12/2026) | Blazor | Financeiro |
 | Equipe e repasse | `folgas-ferias` | `FolgasEFerias` | Blazor | — |
-| Estoque | `estoque-saldos` | `EstoqueSaldos` (Financeiro) | Blazor | Financeiro |
-| Estoque | `estoque-minimo` | `EstoqueAbaixoDoMinimo` (Financeiro) | Blazor | Financeiro |
-| Estoque | `estoque-validades` | `EstoqueValidades` (Financeiro) | Blazor | Financeiro |
-| Estoque | `estoque-movimentos` | `EstoqueMovimentos` (Financeiro) | Blazor | Financeiro |
-| Estoque | `estoque-inventario` | `EstoqueInventario` (Financeiro) | Blazor | Financeiro |
+| Convênios (nova Gestão, 21/12/2026) | `convenios-a-receber` | `ConveniosAReceber` | Blazor | — |
+| Convênios (nova Gestão, 21/12/2026) | `precos-e-prazos` | `PrecosEPrazos` | Blazor | — |
+| Equipe e repasse (nova Gestão, 21/12/2026) | `valores-do-repasse` | `ValoresDoRepasse` | Blazor | Financeiro |
+| Equipe e repasse (nova Gestão, 21/12/2026) | `profissionais` | `ProfissionaisDaClinica` | Blazor | — |
+| Estoque | `estoque-saldos` | `EstoqueSaldos` (Financeiro), a aba Estoque | Blazor | Financeiro |
+| Estoque | `estoque-minimo` | chave antiga, oculta (atalho): `EstoqueAbaixoDoMinimo`, a aba Estoque no chip Abaixo do mínimo (21/12/2026) | Blazor | Financeiro |
+| Estoque | `estoque-validades` | chave antiga, oculta (atalho): `EstoqueValidades`, a aba Estoque no chip Vence logo (21/12/2026) | Blazor | Financeiro |
+| Estoque | `estoque-movimentos` | `EstoqueMovimentos` (Financeiro), a aba Movimentos | Blazor | Financeiro |
+| Estoque | `estoque-inventario` | chave antiga, oculta (atalho): `EstoqueInventario`, a aba Movimentos no chip Inventário (21/12/2026) | Blazor | Financeiro |
 | Estoque | `estoque-compras` | `EstoqueCompras` (Financeiro) | Blazor | Financeiro |
 | Resultados | `resultado` | `ResultadoDoMes` (Financeiro) | Blazor | Financeiro |
 | Resultados | `producao` | `Producao` (Financeiro) | Blazor | Financeiro |

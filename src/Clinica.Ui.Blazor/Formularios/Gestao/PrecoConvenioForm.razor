@@ -1,8 +1,8 @@
 @*
-  O PREÇO DE UMA GUIA — cadastro e correção (o que no WPF era a PrecoConvenioWindow /
+  O PREÇO DE UM ATENDIMENTO PELO CONVÊNIO, cadastro e correção (o que no WPF era a PrecoConvenioWindow /
   PrecoEdicaoViewModel). Duas regras que precisam de espaço para serem ditas: a ESPECIALIDADE
   declarada VENCE o genérico do tipo, e o REAJUSTE entra como linha nova com a data em que passou
-  a valer — a guia de março continua sendo proposta pelo preço de março.
+  a valer: o atendimento de março continua sendo proposto pelo preço de março.
 
   Correções em relação ao WPF:
   - as OBSERVAÇÕES do preço voltam intactas na edição. A janela não as mostrava e o Salvar
@@ -18,7 +18,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="@(PrecoId == 0 ? "Preço novo" : "Editar preço")"
-       Subtitulo="Quanto a operadora paga por esta guia. É PROPOSTA para a conciliação do Financeiro, não imposição: a operadora pode ter pago menos (glosa parcial), e a linha mostra de onde veio o número."
+       Subtitulo="Quanto a operadora paga por este tipo de atendimento. É uma PROPOSTA, não imposição: a operadora pode ter pago menos (glosa parcial), e a linha mostra de onde veio o número."
        Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         @if (_carregando)
@@ -41,7 +41,7 @@
                         }
                     </select>
                 </Campo>
-                <Campo Rotulo="Tipo de guia" Obrigatorio="true">
+                <Campo Rotulo="Tipo de atendimento" Obrigatorio="true">
                     <select class="campo" value="@_tipo" @onchange="e => { if (Enum.TryParse<TipoCodigo>(e.Value?.ToString(), out var t)) _tipo = t; }">
                         @foreach (var t in Enum.GetValues<TipoCodigo>())
                         {
@@ -63,7 +63,7 @@
             <p class="campo-dica">Preencha a especialidade só quando o valor depender dela. Um preço com especialidade VENCE o genérico do tipo — senão a exceção ficaria cadastrada e a conciliação continuaria propondo o valor da regra geral.</p>
 
             <div class="campos tres">
-                <Campo Rotulo="Valor da guia" Obrigatorio="true" Erro="@_erroValor">
+                <Campo Rotulo="Valor" Obrigatorio="true" Erro="@_erroValor">
                     <input class="campo valor" @bind="_valor" @bind:event="oninput" maxlength="14" inputmode="decimal" placeholder="Ex.: 145,00" />
                 </Campo>
                 <Campo Rotulo="Vigente de">
@@ -73,7 +73,7 @@
                     <input type="date" class="campo" @bind="_vigenteAte" />
                 </Campo>
             </div>
-            <p class="campo-dica">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer. A guia de março continua sendo proposta pelo valor de março, e o que já foi lançado no caixa nunca muda.</p>
+            <p class="campo-dica">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer. O atendimento de março continua sendo proposto pelo valor de março, e o que já foi lançado no caixa nunca muda.</p>
 
             @if (_tipo == TipoCodigo.Eletroacupuntura)
             {

@@ -347,7 +347,7 @@ public class CentralDocumentosTests : IDisposable
         r.Emitidas.Should().Be(3);
         r.Canceladas.Should().Be(1);
         r.Vazio.Should().BeFalse();
-        r.Frase.Should().Be("3 folha(s) emitida(s), 1 cancelada(s).");
+        r.Frase.Should().Be("3 folhas emitidas, 1 cancelada.");
     }
 
     [Fact]
@@ -438,7 +438,7 @@ public class CentralDocumentosTests : IDisposable
             Inicio, Fim, acessos: PerfisAcesso.Padrao(PerfilAcesso.Financeiro)));
 
         doCaixa.Emitidas.Should().Be(1);
-        doCaixa.Frase.Should().Be("1 folha(s) emitida(s).");
+        doCaixa.Frase.Should().Be("1 folha emitida.");
     }
 
     /// <summary>
@@ -458,13 +458,13 @@ public class CentralDocumentosTests : IDisposable
         await ReceitaAsync(joao, profissional);
 
         var doPeriodo = ResumoFolhas.Montar(await _central.EmitidasAsync(Inicio, Fim));
-        doPeriodo.Frase.Should().Be("3 folha(s) emitida(s).");
+        doPeriodo.Frase.Should().Be("3 folhas emitidas.");
 
         var daMaria = ResumoFolhas.Montar(
             await _central.EmitidasAsync(Inicio, Fim, pacienteId: maria), "Maria Silva");
 
         daMaria.Emitidas.Should().Be(2);
-        daMaria.Frase.Should().Be("2 folha(s) emitida(s) de Maria Silva.");
+        daMaria.Frase.Should().Be("2 folhas emitidas de Maria Silva.");
     }
 
     /// <summary>

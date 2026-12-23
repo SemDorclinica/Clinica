@@ -1,7 +1,9 @@
 using System.Globalization;
 using Clinica.Application.Abstracoes;
 using Clinica.Domain;
+using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -90,9 +92,9 @@ public static class ConfiguracoesDaClinicaNaTela
     public static bool PedeConfirmacaoAoLigarGuia(bool naTela, bool gravada) => naTela && !gravada;
 
     public const string PerguntaLigarGuiaNoAgendamento =
-        "Com a chave ligada, marcar um horário já gera o atendimento e as guias.\n\n"
+        "Com a chave ligada, marcar um horário já registra o atendimento e os procedimentos dele.\n\n"
         + "Ligue SÓ DEPOIS de atualizar TODAS as máquinas da clínica: um programa antigo "
-        + "confirmando presença de um horário marcado pelo novo geraria guia em dobro.\n\n"
+        + "confirmando presença de um horário marcado pelo novo registraria o procedimento em dobro.\n\n"
         + "Todas as máquinas já estão atualizadas?";
 
     // ============================ Publicação (parcela 53) ============================
@@ -190,13 +192,13 @@ public static class ConfiguracoesDaClinicaNaTela
 
     /// <summary>
     /// Homologação 11/12/2026 (G18-A1): o botão gravava SEMPRE "ligada", com o 24 já preenchido —
-    /// um clique para mexer na enfermagem ligava a conclusão e a geração de guias, sem volta pela
+    /// um clique para mexer na enfermagem ligava a conclusão automática, sem volta pela
     /// tela. Agora ligar é uma escolha explícita, pergunta antes, e desligar grava falso.
     /// </summary>
     public static bool PedeConfirmacaoAoLigarConclusao(bool ligar, bool ligadaNoBanco) => ligar && !ligadaNoBanco;
 
     public static string PerguntaLigarConclusao(int horas) =>
-        $"A partir de agora, toda sessão salva é concluída sozinha {horas} horas depois da última gravação, e as guias dela são geradas automaticamente. Ligar a conclusão automática?";
+        $"A partir de agora, toda sessão salva é concluída sozinha {horas} horas depois da última gravação, e o atendimento dela é registrado automaticamente. Ligar a conclusão automática?";
 
     /// <summary>
     /// O prazo que vai para o banco. Ligada, ele é obrigatório e criticado; desligada, o campo não
@@ -221,7 +223,7 @@ public static class ConfiguracoesDaClinicaNaTela
         if (EnderecoDeEmail.Normalizar(email) is not null && !EnderecoDeEmail.Valido(email))
             return "O e-mail não parece um endereço válido (ex.: contato@clinica.com.br). Corrija ou deixe em branco.";
         if (Limpar(registroAns) is { } ans && !(ans.Length == 6 && ans.All(char.IsAsciiDigit)))
-            return "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai na guia TISS). Corrija ou deixe em branco.";
+            return "O Registro ANS da operadora tem 6 dígitos, só números (é o que vai no arquivo TISS do convênio). Corrija ou deixe em branco.";
         return null;
     }
 
@@ -246,7 +248,7 @@ public static class ConfiguracoesDaClinicaNaTela
 
     public static string ResumoPendenciasConclusao(int quantas) => quantas == 0
         ? "Nenhuma sessão com prazo vencido pendente de conclusão."
-        : $"{quantas} sessão(ões) com prazo vencido. Confira os impedimentos abaixo (até 100 por vez).";
+        : $"{Plural.Contar(quantas, "sessão", "sessões")} com prazo vencido. Confira os impedimentos abaixo (até 100 por vez).";
 
     // ============================ Backup (parcelas 35 e 52) ============================
 
@@ -280,19 +282,19 @@ public static class ConfiguracoesDaClinicaNaTela
         => r.Falhou || r.Resumo is null
             ? $"Não foi possível copiar: {r.Erro ?? "a cópia não foi gravada."}"
             : $"Cópia gravada em {r.Caminho} — "
-              + $"{r.Resumo.TotalLinhas.ToString("N0", PtBr)} registro(s) em "
-              + $"{r.Resumo.TotalTabelas} tabela(s)."
-              + (r.CopiasApagadas > 0 ? $" {r.CopiasApagadas} cópia(s) antiga(s) saíram da pasta." : string.Empty);
+              + $"{Plural.Contar(r.Resumo.TotalLinhas, "registro", "registros")} em "
+              + $"{Plural.Contar(r.Resumo.TotalTabelas, "tabela", "tabelas")}."
+              + (r.CopiasApagadas > 0 ? $" {Plural.Contar(r.CopiasApagadas, "cópia antiga saiu", "cópias antigas saíram")} da pasta." : string.Empty);
 
     public static string ResumoDoArquivoGerado(ResumoDoBackup m, string caminho)
-        => $"{m.TotalLinhas.ToString("N0", PtBr)} registro(s) de {m.TotalTabelas} tabela(s) gravados em {caminho}.";
+        => $"{Plural.Contar(m.TotalLinhas, "registro", "registros")} de {Plural.Contar(m.TotalTabelas, "tabela", "tabelas")} {Plural.Palavra(m.TotalLinhas, "gravado", "gravados")} em {caminho}.";
 
     /// <summary>Backup vazio é tecnicamente válido e praticamente inútil: a diferença é ESCRITA.</summary>
     public static string ResumoDaConferencia(ResumoDoBackup m) => m.Vazio
-        ? $"ATENÇÃO: o arquivo abriu, tem {m.TotalTabelas} tabela(s) e NENHUM registro. "
+        ? $"ATENÇÃO: o arquivo abriu, tem {Plural.Contar(m.TotalTabelas, "tabela", "tabelas")} e NENHUM registro. "
           + "Ele não serve para restaurar a clínica."
-        : $"Backup de {m.GeradoEm.ToString("dd/MM/yyyy HH:mm", PtBr)} — {m.TotalLinhas.ToString("N0", PtBr)} registro(s) "
-          + $"em {m.TotalTabelas} tabela(s). "
+        : $"Backup de {m.GeradoEm.ToString("dd/MM/yyyy HH:mm", PtBr)} — {Plural.Contar(m.TotalLinhas, "registro", "registros")} "
+          + $"em {Plural.Contar(m.TotalTabelas, "tabela", "tabelas")}. "
           + $"Pacientes: {m.Pacientes.ToString("N0", PtBr)} · "
           + $"Evoluções: {m.Evolucoes.ToString("N0", PtBr)} · "
           + $"Lançamentos: {m.Lancamentos.ToString("N0", PtBr)}.";
@@ -394,6 +396,57 @@ public static class ConfiguracoesDaClinicaNaTela
 
 /// <summary>O bloco "Operação" já validado.</summary>
 public sealed record OperacaoDaClinica(int JornadaMinutos, int DiasInatividadeRecall, string? CarimbadoraDeTempo);
+
+/// <summary>
+/// O que os formulários abertos pelas Configurações (Termos do procedimento, Campos do prontuário, O que a clínica atende
+/// por convênio) têm de NÃO GRAVADO. Eles gravam sem fechar (cada termo, cada campo, cada convênio tem o próprio Salvar),
+/// e a marca genérica do formulário — "algo foi digitado desde que abriu" — seguia acesa depois do Salvar e até ao só
+/// trocar o convênio ou o procedimento na lista: o × e o Esc perguntavam "Descartar o que foi digitado?" sem nada a
+/// perder (homologação de 21/12/2026). Aqui a conta é a de verdade: o que está na tela × o que está gravado.
+/// </summary>
+public static class AlteracoesDosFormulariosDaClinica
+{
+    /// <summary>
+    /// O termo em foco difere do gravado (ou, termo novo, tem algo escrito); a declaração digitada e ainda não
+    /// acrescentada também conta. Escolher o procedimento da amarração não conta: é escolha, não texto.
+    /// </summary>
+    public static bool TermoAlterado(string? nome, string? titulo, string? corpo, IEnumerable<string> declaracoes,
+        string? declaracaoNova, ModeloDocumento? gravado)
+    {
+        if (!string.IsNullOrWhiteSpace(declaracaoNova)) return true;
+        var linhas = declaracoes.ToList();
+        if (gravado is null)
+            return !string.IsNullOrWhiteSpace(nome) || !string.IsNullOrWhiteSpace(titulo) || !string.IsNullOrWhiteSpace(corpo)
+                   || linhas.Any(d => !string.IsNullOrWhiteSpace(d));
+        return !Igual(nome, gravado.Nome) || !Igual(titulo, gravado.Titulo) || !Igual(corpo, gravado.Corpo)
+               || !linhas.SequenceEqual(gravado.Itens.OrderBy(i => i.Ordem).Select(i => i.Descricao));
+    }
+
+    /// <summary>O campo em edição difere do gravado (ou, campo novo, saiu do que o "Novo campo" deixa).</summary>
+    public static bool CampoAlterado(string? rotulo, TipoCampoPersonalizado tipo, string? opcoes, string? ajuda,
+        string? modalidade, bool ativo, CampoPersonalizadoProntuario? gravado)
+    {
+        gravado ??= new CampoPersonalizadoProntuario { Rotulo = string.Empty, Tipo = TipoCampoPersonalizado.Texto, Ativo = true };
+        return !Igual(rotulo, gravado.Rotulo) || tipo != gravado.Tipo || !Igual(opcoes, gravado.Opcoes) || !Igual(ajuda, gravado.Ajuda)
+               || !Igual(modalidade, gravado.ModalidadeCodigo) || ativo != gravado.Ativo;
+    }
+
+    /// <summary>O que está marcado para o convênio difere do gravado (sem cobertura gravada = nada restringe).</summary>
+    public static bool CoberturaAlterada(IEnumerable<string> naoAtendidas, IEnumerable<string> especialidades, string? intervalo,
+        CoberturaDoConvenio? gravada)
+    {
+        gravada ??= new CoberturaDoConvenio([], [], 0);
+        var dias = int.TryParse(intervalo?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var d) ? d : (int?)null;
+        return !MesmoConjunto(naoAtendidas, gravada.ModalidadesNaoAtendidas)
+               || !MesmoConjunto(especialidades, gravada.Especialidades)
+               || dias != gravada.IntervaloDias;
+    }
+
+    private static bool Igual(string? a, string? b) => string.Equals(a ?? string.Empty, b ?? string.Empty, StringComparison.Ordinal);
+
+    private static bool MesmoConjunto(IEnumerable<string> a, IEnumerable<string> b)
+        => new HashSet<string>(a, StringComparer.OrdinalIgnoreCase).SetEquals(b);
+}
 
 /// <summary>O bloco "Publicação" já validado. Sem <see cref="GravarCredenciais"/>, as credenciais vêm do ambiente e não se tocam.</summary>
 public sealed record PublicacaoDaClinica(

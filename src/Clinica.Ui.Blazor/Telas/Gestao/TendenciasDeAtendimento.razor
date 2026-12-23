@@ -128,7 +128,8 @@
         <section class="kpis" aria-label="Resumo do período">
             <Kpi Rotulo="@(m == MetricaTendencia.Receita ? "Receita no período" : "Sessões no período")"
                  Valor="@TendenciaNaTela.Valor(p.TotalAtual, m)" Icone="@(m == MetricaTendencia.Receita ? "moeda" : "calendario")"
-                 Nota="@(m == MetricaTendencia.Receita ? "Realizada e ligada a atendimento" : "Só as realizadas — falta e cancelamento não contam")" />
+                 Dica="@(m == MetricaTendencia.Receita ? null : TendenciaNaTela.DicaDasSessoes)"
+                 Nota="@(m == MetricaTendencia.Receita ? "Realizada e ligada a atendimento" : TendenciaNaTela.NotaDasSessoes)" />
             <Kpi Rotulo="Período anterior" Valor="@TendenciaNaTela.Valor(p.TotalAnterior, m)" Icone="historico" Tom="neutro"
                  Nota="@($"{Formato.DataCurta(p.InicioAnterior)} a {Formato.DataCurta(p.FimAnterior)}")" />
             <Kpi Rotulo="Variação" Valor="@TendenciaNaTela.Variacao(p.VariacaoTotal)" Icone="percentual"
@@ -224,7 +225,7 @@
                 <div class="rodape-lista">
                     @(m == MetricaTendencia.Receita
                         ? "Receita realizada ligada a atendimento, pela data do pagamento (regime de caixa). Previsto e estornado não entram."
-                        : "Sessões realizadas, pelo dia do atendimento. A especialidade é a da consulta, ou a de quem atendeu.")
+                        : "Atendimentos com presença confirmada, no dia do atendimento, com ou sem horário na agenda. A especialidade é a da consulta, ou a de quem atendeu.")
                     @if (!AceitaMetaNaDimensao) { <text> Metas por recorte existem para categoria e especialidade.</text> }
                 </div>
             </section>

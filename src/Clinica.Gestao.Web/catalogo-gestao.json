@@ -11,10 +11,12 @@
      "painel-direcao",
      "direcao-dinheiro",
      "direcao-producao",
+     "direcao-rentabilidade",
      "direcao-pacientes",
      "precos",
      "conformidade",
-     "direcao-administracao"
+     "direcao-administracao",
+     "auditoria-atendimento"
     ],
     "doApp": [
      {
@@ -153,6 +155,20 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ConfirmacoesDeAgenda"
+   },
+   {
+    "chave": "agenda-pendencias",
+    "rotulo": "Faltas e pendências",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "VerAgenda",
+     "VerProntuario"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "FaltasEPendencias"
    },
    {
     "chave": "agenda-recepcao",
@@ -313,10 +329,12 @@
     "rotulo": "Configurações da clínica",
     "descricao": null,
     "oculto": false,
-    "requer": [
-     "GerenciarUsuarios"
+    "requer": [],
+    "requerAlgum": [
+     "ConfigurarFaturamento",
+     "GerenciarUsuarios",
+     "VerFinanceiro"
     ],
-    "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ConfiguracoesDaClinica"
@@ -680,6 +698,32 @@
     "componente": "Contas"
    },
    {
+    "chave": "contas-conferir",
+    "rotulo": "Conferir cartão e fechar o mês",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasConferir"
+   },
+   {
+    "chave": "contas-hoje",
+    "rotulo": "Dinheiro de hoje",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasHoje"
+   },
+   {
     "chave": "contas-pagar",
     "rotulo": "Contas a pagar",
     "descricao": null,
@@ -704,6 +748,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ContasAReceber"
+   },
+   {
+    "chave": "convenios-a-receber",
+    "rotulo": "A receber dos convênios",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ConveniosAReceber"
    },
    {
     "chave": "custo-transacao",
@@ -773,14 +830,6 @@
       "chave": "projecao-caixa"
      },
      {
-      "rotulo": "Margem por sessão",
-      "chave": "margem-por-sessao"
-     },
-     {
-      "rotulo": "Por convênio",
-      "chave": "rentabilidade-convenio"
-     },
-     {
       "rotulo": "Custo de receber",
       "chave": "custo-transacao"
      }
@@ -829,16 +878,32 @@
       "chave": "tendencias"
      },
      {
+      "rotulo": "Metas",
+      "chave": "metas"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "direcao-rentabilidade",
+    "rotulo": "Rentabilidade",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
       "rotulo": "Produção pela tabela",
       "chave": "producao-atendimento"
      },
      {
-      "rotulo": "Metas",
-      "chave": "metas"
+      "rotulo": "Margem por sessão",
+      "chave": "margem-por-sessao"
      },
      {
-      "rotulo": "Atendimento",
-      "chave": "auditoria-atendimento"
+      "rotulo": "Por convênio",
+      "chave": "rentabilidade-convenio"
      }
     ],
     "componente": null
@@ -1368,19 +1433,6 @@
     "componente": "CircuitoDaMesa"
    },
    {
-    "chave": "gestao-pendencias",
-    "rotulo": "Pendências",
-    "descricao": null,
-    "oculto": true,
-    "requer": [
-     "VerFaturamento"
-    ],
-    "requerAlgum": [],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "PendenciasDaMesa"
-   },
-   {
     "chave": "gestao-previsao-convenio",
     "rotulo": "Previsão por convênio e faixa",
     "descricao": null,
@@ -1444,6 +1496,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "IndicadoresDaClinica"
+   },
+   {
+    "chave": "indicadores-metas",
+    "rotulo": "Indicadores e metas",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerIndicadores"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "IndicadoresEMetas"
    },
    {
     "chave": "lancamentos",
@@ -1599,7 +1664,7 @@
    },
    {
     "chave": "painel-direcao",
-    "rotulo": "Mesa da direção",
+    "rotulo": "Visão geral",
     "descricao": null,
     "oculto": false,
     "requer": [
@@ -1661,6 +1726,20 @@
     "componente": "PedidosDaEnfermagem"
    },
    {
+    "chave": "pessoas-acessos",
+    "rotulo": "Pessoas e acessos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "GerenciarEquipe",
+     "GerenciarUsuarios"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PessoasEAcessos"
+   },
+   {
     "chave": "plano-contas",
     "rotulo": "Plano de contas",
     "descricao": null,
@@ -1706,10 +1785,6 @@
      {
       "rotulo": "Particular",
       "chave": "precos-particular"
-     },
-     {
-      "rotulo": "Regras de repasse",
-      "chave": "repasse-medico"
      }
     ],
     "componente": null
@@ -1728,6 +1803,19 @@
     "componente": "PrecosDoConvenio"
    },
    {
+    "chave": "precos-e-prazos",
+    "rotulo": "Preços e prazos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrecosEPrazos"
+   },
+   {
     "chave": "precos-particular",
     "rotulo": "Preços do particular",
     "descricao": null,
@@ -1739,6 +1827,19 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "PrecosDoParticular"
+   },
+   {
+    "chave": "previsao-recebimento",
+    "rotulo": "Previsão de recebimento",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrevisaoPorMesEOrigem"
    },
    {
     "chave": "producao",
@@ -1765,6 +1866,20 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ProducaoPorAtendimento"
+   },
+   {
+    "chave": "profissionais",
+    "rotulo": "Profissionais",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "EditarAgenda",
+     "GerenciarEquipe"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ProfissionaisDaClinica"
    },
    {
     "chave": "projecao-caixa",
@@ -1858,6 +1973,20 @@
     "componente": null
    },
    {
+    "chave": "registros",
+    "rotulo": "Registros",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "VerAuditoria",
+     "VerDocumentos"
+    ],
+    "perfilExclusivo": "Gerente",
+    "abas": [],
+    "componente": "Registros"
+   },
+   {
     "chave": "relacionamento",
     "rotulo": "Relacionamento",
     "descricao": null,
@@ -1871,10 +2000,6 @@
      {
       "rotulo": "Confirmações",
       "chave": "agenda-confirmacoes"
-     },
-     {
-      "rotulo": "Fila 360",
-      "chave": "retorno-pacientes"
      },
      {
       "rotulo": "Pedidos da enfermagem",
@@ -1898,7 +2023,7 @@
    },
    {
     "chave": "repasse-do-mes",
-    "rotulo": "Repasse do mês",
+    "rotulo": "Repasse",
     "descricao": null,
     "oculto": false,
     "requer": [
@@ -1911,7 +2036,7 @@
    },
    {
     "chave": "repasse-medico",
-    "rotulo": "Regras de repasse",
+    "rotulo": "Repasse",
     "descricao": null,
     "oculto": true,
     "requer": [
@@ -1920,7 +2045,7 @@
     "requerAlgum": [],
     "perfilExclusivo": null,
     "abas": [],
-    "componente": "TabelaDeRepasse"
+    "componente": "RepasseDoMes"
    },
    {
     "chave": "resultado",
@@ -1934,22 +2059,6 @@
     "perfilExclusivo": null,
     "abas": [],
     "componente": "ResultadoDoMes"
-   },
-   {
-    "chave": "retorno-pacientes",
-    "rotulo": "Fila 360",
-    "descricao": null,
-    "oculto": false,
-    "requer": [
-     "VerFichaPaciente"
-    ],
-    "requerAlgum": [
-     "GerenciarCampanhas",
-     "VerFaturamento"
-    ],
-    "perfilExclusivo": null,
-    "abas": [],
-    "componente": "Fila360"
    },
    {
     "chave": "saude-pacientes",
@@ -1991,6 +2100,19 @@
     "componente": "TendenciasDeAtendimento"
    },
    {
+    "chave": "valores-do-repasse",
+    "rotulo": "Valores do repasse",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ValoresDoRepasse"
+   },
+   {
     "chave": "whatsapp-crm",
     "rotulo": "WhatsApp",
     "descricao": null,
@@ -2003,6 +2125,12 @@
     "abas": [],
     "componente": "ConversasDoWhatsApp"
    }
+  ],
+  "substituidas": {
+   "retorno-pacientes": "agenda-confirmacoes"
+  },
+  "retiradas": [
+   "retorno-pacientes"
   ]
  }
 ]

@@ -21,7 +21,8 @@ namespace Clinica.Desktop.Shell;
 /// <param name="Aba">Índice da aba dentro do item; 0 quando o item é uma tela só.</param>
 /// <param name="Rotulo">O que casou com o termo — o nome da tela procurada.</param>
 /// <param name="Caminho">O item pai, quando o achado é uma aba. Nulo no item de menu.</param>
-public sealed record ResultadoPesquisa(ItemMenuModulo Item, int Aba, string Rotulo, string? Caminho);
+/// <param name="Acao">O Id da ação do Ctrl K ("receber-compra"); nulo quando a linha só abre a tela.</param>
+public sealed record ResultadoPesquisa(ItemMenuModulo Item, int Aba, string Rotulo, string? Caminho, string? Acao = null);
 
 /// <summary>
 /// Navegação do shell: monta a navegação a partir dos módulos carregados e troca a
@@ -202,6 +203,7 @@ public sealed partial class ShellViewModel : ObservableObject
         // MESMOS itens nos sete grupos e sub-abas da rev. 5 (NavegacaoGerenteV2); nada de tela nova.
         if (navegacaoV2 && _modulos.Any(m => m.Nome == "Direção"))
         {
+            BuscaComAcoes = true;
             var reorganizados = NavegacaoGerenteV2.Aplicar(Itens.ToList());
             Itens.Clear();
             foreach (var i in reorganizados) Itens.Add(i);
@@ -374,6 +376,9 @@ public sealed partial class ShellViewModel : ObservableObject
         // Atalhos antigos mantêm seu pedido de data, agora atendido pela Visão geral.
         if (chave == ChavesSuite.AgendaRecepcao && Itens.Any(i => i.Chave == ChavesSuite.OcupacaoAgenda))
             chave = ChavesSuite.OcupacaoAgenda;
+        // A tela que saiu da Gestão v2 (Quem me deve, Fechamento de caixa…): a chave antiga abre o destino.
+        // Só quando a tela não está carregada — no app Financeiro ela segue abrindo a si mesma.
+        if (!Itens.Any(i => i.Chave == chave)) chave = NavegacaoGerenteV2.Destino(chave);
         if (!Itens.Any(i => i.Chave == chave)) return false;
         var pai = Grupos
             .SelectMany(g => g.Itens)
@@ -569,6 +574,7 @@ public sealed partial class ShellViewModel : ObservableObject
         bool Casa(string? t) => Clinica.Application.Modelos.BuscaDeTelas.Contem(t, termoNormalizado);
         bool CasaPalavra(string chave) => Clinica.Application.Modelos.BuscaDeTelas.CasaPalavra(chave, termoNormalizado);
         var pelaPalavra = new List<ResultadoPesquisa>();
+        if (BuscaComAcoes) foreach (var acao in AcoesQueCasam(termoNormalizado)) ResultadosPesquisa.Add(acao);
 
         foreach (var item in Grupos.SelectMany(g => g.Itens))
         {
@@ -598,9 +604,40 @@ public sealed partial class ShellViewModel : ObservableObject
                     pelaPalavra.Add(new ResultadoPesquisa(item, i, abas[i].Aba.Rotulo, item.Rotulo));
             }
         }
+        // Gerente v2: a tela que é atalho de um setor (Plano de contas, Materiais dos atendimentos, Desempenho) não tem linha
+        // nem aba. Sem isto o app não a acharia mais. O resultado diz o setor, como na gestão web.
+        if (BuscaComAcoes)
+            foreach (var (setor, chave) in NavegacaoGerenteV2.Atalhos)
+            {
+                if (Itens.FirstOrDefault(i => i.Chave == chave) is not { } tela) continue;
+                var achado = new ResultadoPesquisa(tela, 0, tela.Rotulo, NavegacaoGerenteV2.Mapa.First(d => d.Chave == setor).Rotulo);
+                if (Casa(tela.Rotulo)) ResultadosPesquisa.Add(achado);
+                else if (CasaPalavra(chave)) pelaPalavra.Add(achado);
+            }
         foreach (var r in pelaPalavra) ResultadosPesquisa.Add(r);
 
         PesquisaAberta = ResultadosPesquisa.Count > 0;
+    }
+
+    /// <summary>A busca também faz (Ctrl K): só com a navegação do Gerente v2, que traz a lista de ações.</summary>
+    public bool BuscaComAcoes { get; private set; }
+
+    /// <summary>
+    /// As ações do Ctrl K que casam com o que foi digitado, para quem tem a permissão e alcança a tela. A chave da tela
+    /// é aba de um setor (ou item oculto, atalho): o item a abrir é o pai, já na aba certa.
+    /// </summary>
+    private IEnumerable<ResultadoPesquisa> AcoesQueCasam(string termo)
+    {
+        foreach (var a in NavegacaoGerenteV2.Acoes)
+        {
+            if (_sessaoClinica is { } s && !s.PodeAlgum(a.Requer)) continue;
+            if (!Clinica.Application.Modelos.BuscaDeTelas.Contem(a.Rotulo, termo)
+                && !Clinica.Application.Modelos.BuscaDeTelas.Contem(a.Palavras, termo)) continue;
+            if (Itens.FirstOrDefault(i => i.Chave == a.Tela) is not { } tela) continue;
+            var pai = Grupos.SelectMany(g => g.Itens).FirstOrDefault(i => i.Abas.Any(x => x.Chave == a.Tela));
+            var aba = pai is null ? 0 : Math.Max(0, AbasDisponiveis(pai).FindIndex(p => p.Aba.Chave == a.Tela));
+            yield return new ResultadoPesquisa(pai ?? tela, aba, a.Rotulo, pai?.Rotulo, a.Id);
+        }
     }
 
     [RelayCommand]
@@ -611,6 +648,8 @@ public sealed partial class ShellViewModel : ObservableObject
 
         FecharPesquisa();
         Navegar(resultado.Item, resultado.Aba);
+        // "Fazer" (Ctrl K): a tela aberta recebe o pedido e abre o formulário, com a permissão dela conferida de novo.
+        if (resultado.Acao is { } acao) _servicos.GetService<Clinica.Ui.Blazor.Hospedagem.PedidoDeAcao>()?.Definir(acao);
     }
 
     [RelayCommand]

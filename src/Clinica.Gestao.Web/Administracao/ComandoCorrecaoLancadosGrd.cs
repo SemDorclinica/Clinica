@@ -1,6 +1,7 @@
 using Clinica.Domain;
 using Clinica.Domain.Regras;
 using Clinica.Infrastructure;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Gestao.Web.Administracao;
 
@@ -49,8 +50,8 @@ public static class ComandoCorrecaoLancadosGrd
             ids = await escopo.ServiceProvider.GetRequiredService<CorrecaoLancadosGrdService>().CandidatosAsync(ct);
         if (so is { } um) ids = ids.Where(x => x == um).ToList();
         await saida.WriteLineAsync(aplicar
-            ? $"APLICAR — {ids.Count} atendimento(s); operador \"{RegularizacaoGrdService.OperadorDoServidor}\". Baixa e senha ficam."
-            : $"SIMULAR — {ids.Count} atendimento(s). Nada é gravado.");
+            ? $"APLICAR — {Plural.Contar(ids.Count, "atendimento", "atendimentos")}; operador \"{RegularizacaoGrdService.OperadorDoServidor}\". Baixa e senha ficam."
+            : $"SIMULAR — {Plural.Contar(ids.Count, "atendimento", "atendimentos")}. Nada é gravado.");
         var (corrigir, iguais, recusados, falhas) = (0, 0, 0, 0);
         foreach (var id in ids)
         {
@@ -66,7 +67,7 @@ public static class ComandoCorrecaoLancadosGrd
             await saida.WriteLineAsync(ok ? "  ✔ CORRIGIDO: " + msg : "  ✘ FALHOU (nada gravado): " + msg);
             if (!ok) falhas++;
         }
-        await saida.WriteLineAsync($"\nResumo: {corrigir} a corrigir{(aplicar ? $" ({falhas} com falha)" : "")}, {iguais} já de acordo com a regra, {recusados} recusado(s).");
+        await saida.WriteLineAsync($"\nResumo: {corrigir} a corrigir{(aplicar ? $" ({falhas} com falha)" : "")}, {iguais} já de acordo com a regra, {Plural.Contar(recusados, "recusado", "recusados")}.");
         return recusados + falhas == 0 ? 0 : 1;
     }
 

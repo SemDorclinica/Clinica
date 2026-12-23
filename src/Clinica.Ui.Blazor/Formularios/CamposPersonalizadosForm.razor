@@ -12,7 +12,7 @@
 @inject Dialogos Dialogos
 @inject Notificacoes Notificacoes
 
-<Modal Titulo="Campos do prontuário" Largura="largo" AoFechar="AoFechar"
+<Modal Titulo="Campos do prontuário" Largura="largo" AoFechar="AoFechar" Alterado="@NaoGravado"
        Subtitulo="O que ESTA clínica anota em cada sessão além dos campos do sistema — “nº de agulhas”, “aparelho usado”, “carga do exercício”. Eles aparecem na folha da sessão, entram no prontuário e saem na exportação. Não substituem nenhum campo do sistema.">
     <ChildContent>
         <p class="cfg-nota">@ConfiguracoesDaClinicaNaTela.LimiteDeCampos</p>
@@ -138,6 +138,10 @@
 
     /// <summary>Metade VISÍVEL da permissão (o bit do ViewModel WPF); quem impede é a conferência no comando.</summary>
     private static bool PodeConfigurar => SessaoUsuario.Atual.Pode(Permissao.GerenciarUsuarios);
+
+    /// <summary>O campo em edição tem algo não gravado: só aí o × e o Esc perguntam antes de fechar (o Salvar não fecha).</summary>
+    private bool NaoGravado => AlteracoesDosFormulariosDaClinica.CampoAlterado(_rotulo, _tipo, _opcoes, _ajuda, _modalidade, _ativo,
+        _id == 0 ? null : _campos.FirstOrDefault(c => c.Id == _id));
 
     protected override Task OnInitializedAsync() => CarregarAsync();
 

@@ -293,6 +293,8 @@ public sealed class FinanceiroService
         var dia = dataPagamento ?? lancamento.DataPagamento ?? lancamento.Data;
         // A gaveta conferida só recusa DINHEIRO (a regra de sempre do caixa): sem forma, a entrada não estava nela.
         await new FechamentoCaixaService(_repo).ExigirDiaAbertoAsync(dia, forma, ct);
+        // Informar a forma com outra data TIRA o dinheiro do mês em que ele estava: o mês de origem também precisa estar aberto.
+        await FechamentoDoMesService.ExigirMesAbertoAsync(_repo, lancamento.DataPagamento ?? lancamento.Data, ct);
         var d = await new TaxaService(_repo).CalcularPagamentoPacienteAsync(lancamento.Valor, dia, forma,
             adquirente, bandeira, parcelas, ct);
         var cartao = TaxaService.ModalidadeDe(forma) is not null;
@@ -325,6 +327,27 @@ public sealed class FinanceiroService
         _ => forma.ToString()
     };
 
+    /// <summary>A recusa de cancelar, em Contas ou no Caixa, a conta a pagar de um repasse apurado.</summary>
+    public const string MensagemContaDeRepasseApurado =
+        "Esta conta é um repasse apurado. Para desfazer, cancele a apuração em Equipe e repasse: a conta sai junto.";
+
+    /// <summary>
+    /// Por que este lançamento não se cancela por aqui, ANTES de pedir o motivo (homologação 21/12/2026: Contas
+    /// pedia o motivo e só depois dizia que a conta era de um repasse apurado). Nulo = pode pedir o motivo; as
+    /// outras recusas (conciliação, dia fechado) continuam no <see cref="CancelarAsync"/>, que é quem decide.
+    /// </summary>
+    public async Task<string?> RecusaDeCancelarAsync(int lancamentoId, CancellationToken ct = default)
+    {
+        var lancamento = await _repo.ObterLancamentoAsync(lancamentoId, ct);
+        if (lancamento is null || lancamento.Status == StatusLancamento.Cancelado) return null;
+        return await EhContaDeRepasseApuradoAsync(lancamento, ct) ? MensagemContaDeRepasseApurado : null;
+    }
+
+    /// <summary>A saída é a conta a pagar de uma apuração de repasse viva? A MESMA pergunta da recusa e do aviso antes do motivo.</summary>
+    private async Task<bool> EhContaDeRepasseApuradoAsync(LancamentoFinanceiro lancamento, CancellationToken ct)
+        => lancamento.Tipo == TipoLancamento.Saida
+           && (await _repo.RepassesApuradosAsync(ct: ct)).Any(r => r.LancamentoFinanceiroId == lancamento.Id && r.CanceladoEm is null);
+
     /// <summary>
     /// Cancela um lançamento. Nunca apaga: o registro sai dos totais mas permanece no
     /// histórico, junto com o motivo.
@@ -341,6 +364,10 @@ public sealed class FinanceiroService
 
         if (lancamento.Status == StatusLancamento.Cancelado)
             throw new InvalidOperationException("Este lançamento já está cancelado.");
+        // Teste de Contas na homologação (21/12/2026): a conta do repasse apurado cancelada aqui sumia de Contas,
+        // mas o Repasse seguia dizendo "Apurado · já lançado a pagar". Quem desfaz é a apuração, que leva a conta junto.
+        if (await EhContaDeRepasseApuradoAsync(lancamento, ct))
+            throw new InvalidOperationException(MensagemContaDeRepasseApurado);
         if (lancamento.Conciliado || lancamento.RecebimentoConfirmadoEm is not null
             || (await _repo.ParcelasCartaoDoLancamentoAsync(lancamento.Id, ct)).Any(p => p.RecebidoEm != null || p.ConciliadoEm != null))
             throw new InvalidOperationException("Desfaça a conciliação e a confirmação de depósito antes de cancelar o lançamento.");
@@ -377,6 +404,9 @@ public sealed class FinanceiroService
         if (lancamento.Status == StatusLancamento.Cancelado)
             throw new InvalidOperationException("Este lançamento está cancelado: a categoria dele não conta mais em lugar nenhum.");
         if (lancamento.CategoriaFinanceiraId == categoriaId) return lancamento;
+        // Trocar a categoria do que já aconteceu muda o resultado do mês; no mês fechado, só depois de reabrir.
+        if (lancamento.Status == StatusLancamento.Realizado)
+            await FechamentoDoMesService.ExigirMesAbertoAsync(_repo, lancamento.DataPagamento ?? lancamento.Data, ct);
 
         CategoriaFinanceira? nova = null;
         if (categoriaId is { } id)
@@ -419,7 +449,7 @@ public sealed class FinanceiroService
     public Task<IReadOnlyList<LancamentoFinanceiro>> ComDataInvalidaAsync(CancellationToken ct = default)
         => _repo.LancamentosComDataAntesDeAsync(new DateOnly(DatasDigitadas.AnoMinimo, 1, 1), ct);
 
-    /// <summary>Dos lançamentos informados, os que são a saída de um fechamento de repasse (a origem do CSV do Caixa).</summary>
+    /// <summary>Dos lançamentos informados, os que são a saída de um repasse, por guia ou apurado no mês (a origem do CSV do Caixa).</summary>
     public Task<IReadOnlySet<int>> LancamentosDeRepasseAsync(IReadOnlyCollection<int> lancamentoIds, CancellationToken ct = default)
         => _repo.LancamentosDeRepasseAsync(lancamentoIds, ct);
 

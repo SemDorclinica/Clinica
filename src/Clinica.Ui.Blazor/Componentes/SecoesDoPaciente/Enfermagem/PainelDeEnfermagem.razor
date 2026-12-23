@@ -127,7 +127,7 @@ else if (_estado is { } estado)
                 <button type="button" class="botao" disabled="@(!Pode(Permissao.VerProntuario) || _ocupado)" @onclick="ImprimirAsync"
                         title="Emite o papel do que aconteceu HOJE com este paciente, com a marca da clínica e o código de conferência. Ele fica na lista de documentos do paciente.">Imprimir a passagem</button>
                 <button type="button" class="botao primario" disabled="@(!estado.PodeRegistrarNova || _ocupado)" @onclick="RegistrarAsync"
-                        title="Salva a evolução de enfermagem com sua identificação. O médico conclui o atendimento e gera as guias.">@estado.RotuloDoBotao</button>
+                        title="Salva a evolução de enfermagem com sua identificação. O médico conclui o atendimento.">@estado.RotuloDoBotao</button>
             </div>
         </footer>
     </div>

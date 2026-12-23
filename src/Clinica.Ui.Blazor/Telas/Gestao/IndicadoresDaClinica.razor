@@ -44,12 +44,12 @@
         var p = _painel;
         <section class="kpis ind-kpis" aria-label="Resumo do período">
             <Kpi Rotulo="Atendidos" Valor="@((p.SessoesRealizadas ?? p.Atendidos).ToString(Formato.PtBr))" Icone="check" Tom="sucesso" ClasseValor="positivo"
-                 Nota="@($"de {p.Agendados} horário(s) agendado(s)" + (p.NotaSemHorario is { } sh ? $" · {sh}" : ""))">@Variacao(p.VariacaoAtendidos)</Kpi>
+                 Nota="@($"de {Plural.Contar(p.Agendados, "horário agendado", "horários agendados")}" + (p.NotaSemHorario is { } sh ? $" · {sh}" : ""))">@Variacao(p.VariacaoAtendidos)</Kpi>
             <Kpi Rotulo="Faltas (no-show)" Valor="@p.NoShow" Icone="cancelar" Tom="perigo" ClasseValor="negativo"
-                 Nota="@($"{p.Faltas} falta(s) sem aviso")">@Variacao(p.VariacaoNoShow)</Kpi>
+                 Nota="@($"{Plural.Contar(p.Faltas, "falta", "faltas")} sem aviso")">@Variacao(p.VariacaoNoShow)</Kpi>
             <Kpi Rotulo="Ocupação" Valor="@p.Ocupacao" Icone="calendario" Nota="@p.NotaOcupacao" Dica="@p.DicaOcupacao" />
             <Kpi Rotulo="Pacientes atendidos" Valor="@p.PacientesDistintos.ToString(Formato.PtBr)" Icone="pessoas" Tom="neutro"
-                 Nota="@($"{p.Encaixes} encaixe(s)")" />
+                 Nota="@($"{Plural.Contar(p.Encaixes, "encaixe", "encaixes")}")" />
             <Kpi Rotulo="NPS" Valor="@p.Nps" Icone="grafico" Nota="@p.NpsDetalhe" />
         </section>
         <p class="ind-jornada">@p.Jornada</p>
@@ -184,7 +184,7 @@
                             @foreach (var c in p.PorConvenio)
                             {
                                 <tr @key="c.Convenio">
-                                    <td><span class="principal">@c.Convenio</span>@if (c.Particular) { <Selo Tom="aviso">sem guia · caixa</Selo> }</td>
+                                    <td><span class="principal">@c.Convenio</span>@if (c.Particular) { <Selo Tom="aviso">particular · caixa</Selo> }</td>
                                     <td class="direita numero">@c.Atendidos</td>
                                     <td class="direita numero">@c.Pacientes</td>
                                     <td class="direita numero">@c.Parte</td>

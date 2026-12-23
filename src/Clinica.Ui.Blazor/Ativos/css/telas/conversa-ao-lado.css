@@ -36,7 +36,6 @@
 /* O botão das linhas: o ícone do canal no verde do WhatsApp (o verde é só do que é do canal). */
 .botao.wa-lado-abrir .icone{color:var(--sucesso-forte)}
 .botao.wa-lado-abrir:disabled .icone{color:inherit}
-.acomp-acoes{justify-content:flex-end;flex-wrap:nowrap}
 
 /* A pilha das notificações e o chat da equipe flutuam no canto direito: com a gaveta aberta, ficam à
    esquerda dela, em vez de cobrir o Enviar. No celular a gaveta é a tela toda e eles ficam onde estão. */

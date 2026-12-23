@@ -322,7 +322,7 @@ public sealed class PacoteService
             .Where(l => l.Status == StatusLancamento.Realizado)
             .Sum(l => l.Valor);
         if (recebido > 0m)
-            avisos.Add($"{recebido:C} já recebido(s) por este pacote continuam no caixa. "
+            avisos.Add($"O que já foi recebido por este pacote ({recebido:C}) continua no caixa. "
                        + "Se houver devolução, lance a saída no Caixa com a data dela.");
 
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria

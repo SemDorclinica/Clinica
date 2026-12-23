@@ -15,11 +15,11 @@
 
 <div class="pagina recebiveis @(Carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Recebíveis" Titulo="Recebíveis de cartão"
-                     Subtitulo="Previsão e conferência dos créditos de cada contrato, já descontadas as taxas.">
+                     Subtitulo="Previsão e conferência dos depósitos de cada contrato, já descontadas as taxas.">
         <label class="horizonte">
             <span>Horizonte</span>
             <select class="campo" value="@_horizonte" @onchange="TrocarHorizonteAsync" aria-label="Horizonte em dias">
-                @foreach (var h in RecebiveisNaTela.Horizontes) { <option value="@h">@h dias</option> }
+                @foreach (var h in RecebiveisNaTela.Horizontes) { <option value="@h">Próximos @h dias</option> }
             </select>
         </label>
         <button type="button" class="botao" @onclick="CarregarAsync" disabled="@Carregando"><Icone Nome="atualizar" />Atualizar</button>
@@ -40,7 +40,7 @@
             @* Vermelho só quando há atraso: é a única linha desta tela que pede ação. *@
             <Kpi Rotulo="Atrasado" Valor="@Formato.Dinheiro(r.LiquidoAtrasado)" Icone="alerta"
                  Tom="@(r.TemAtraso ? "perigo" : "neutro")" ClasseValor="@(r.TemAtraso ? "negativo" : null)"
-                 Nota="@(r.TemAtraso ? $"{r.QuantidadeAtrasada} crédito(s) que já deviam ter caído" : "Nenhum depósito passou da data")" />
+                 Nota="@RecebiveisNaTela.NotaDoAtrasado(r)" />
             <Kpi Rotulo="Total" Valor="@Formato.Dinheiro(r.Total)" Icone="moeda" Tom="neutro" Nota="A vencer mais o atrasado" />
             <Kpi Rotulo="Próximo depósito" Valor="@RecebiveisNaTela.Proximo(r)" Icone="calendario" Tom="neutro"
                  Nota="@(r.ProximoDeposito is null ? "Nada previsto no horizonte" : "Data prevista pela adquirente")" />
@@ -93,18 +93,25 @@
                             @foreach (var d in _depositos)
                             {
                                 var atrasado = d.Atrasado(Hoje);
-                                <tr class="@(atrasado ? "atrasado" : null)" @key="(d.Adquirente, d.Previsao)">
+                                var chave = $"previsto|{d.Adquirente}|{d.Previsao:yyyy-MM-dd}";
+                                var aberto = _abertos.Contains(chave);
+                                <tr class="@(atrasado ? "atrasado" : null) @(aberto ? "aberto" : null)" @key="chave">
                                     <td>
-                                        <span class="principal">@d.Adquirente · @Formato.Data(d.Previsao)</span>
+                                        @(AbrirDeposito(chave, aberto, $"{d.Adquirente} · {Formato.Data(d.Previsao)}", d.Creditos.Count))
                                         <span class="secundario @(atrasado ? "alerta-atraso" : null)">@RecebiveisNaTela.DetalheDoEsperado(d, Hoje)</span>
                                     </td>
                                     <td class="direita numero texto-secundario">@Formato.Dinheiro(d.Bruto)</td>
                                     <td class="direita numero texto-secundario">@Formato.Dinheiro(d.Taxa)</td>
                                     <td class="direita numero"><strong>@Formato.Dinheiro(d.Liquido)</strong></td>
                                     <td class="direita">
-                                        <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => ConfirmarAsync(d)"><Icone Nome="check" />Caiu</button>
+                                        <button type="button" class="botao mini primario" disabled="@(!PodeEditar)" @onclick="() => ConfirmarAsync(d)"
+                                                title="Confirmar que este depósito caiu na data informada em Caiu em"><Icone Nome="check" />Caiu</button>
                                     </td>
                                 </tr>
+                                @if (aberto && d.Creditos.Count > 0)
+                                {
+                                    <tr class="recebiveis-creditos" @key="@(chave + "|creditos")"><td colspan="5">@TabelaDeCreditos(d.Creditos)</td></tr>
+                                }
                             }
                         </tbody>
                     </table>
@@ -123,6 +130,25 @@
                 </div>
             </div>
 
+            @if (_datasErradas.Count > 0)
+            {
+                @* B7: a confirmação com o dia do depósito antes da venda continua aqui para poder ser desfeita, mas à parte —
+                   ela não é "dos últimos 30 dias" (homologação 21/12/2026). *@
+                <div class="recebiveis-datas-erradas">
+                    <Aviso Tom="atencao" Texto="@($"{RecebiveisNaTela.TituloDasDatasErradas(_datasErradas.Count)}: desfaça e confirme de novo no dia certo.")" />
+                    <div class="tabela-rolagem">
+                        <table class="lista">
+                            <thead>
+                                <tr><th>Adquirente / depósito</th><th class="direita" style="width:140px">Líquido</th><th class="direita" style="width:130px">Ações</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var d in _datasErradas) { @LinhaConfirmada(d, true) }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+
             @if (_confirmados.Count == 0)
             {
                 <EstadoVazio Titulo="@($"Nenhum depósito confirmado nos últimos {RecebiveisNaTela.DiasConfirmados} dias")" Icone="historico"
@@ -133,22 +159,10 @@
                 <div class="tabela-rolagem">
                     <table class="lista">
                         <thead>
-                            <tr><th>Adquirente / crédito</th><th class="direita" style="width:140px">Líquido</th><th class="direita" style="width:130px">Ações</th></tr>
+                            <tr><th>Adquirente / depósito</th><th class="direita" style="width:140px">Líquido</th><th class="direita" style="width:130px">Ações</th></tr>
                         </thead>
                         <tbody>
-                            @foreach (var d in _confirmados)
-                            {
-                                <tr @key="(d.Adquirente, d.Creditado)">
-                                    <td>
-                                        <span class="principal">@d.Adquirente · caiu em @Formato.Data(d.Creditado)</span>
-                                        <span class="secundario @(RecebiveisNaTela.Atrasou(d) ? "alerta-aviso" : null)">@RecebiveisNaTela.DetalheDoConfirmado(d)</span>
-                                    </td>
-                                    <td class="direita numero"><strong>@Formato.Dinheiro(d.Liquido)</strong></td>
-                                    <td class="direita">
-                                        <button type="button" class="botao mini contorno-perigo" disabled="@(!PodeEditar)" @onclick="() => DesfazerAsync(d)"><Icone Nome="historico" />Desfazer</button>
-                                    </td>
-                                </tr>
-                            }
+                            @foreach (var d in _confirmados) { @LinhaConfirmada(d, false) }
                         </tbody>
                     </table>
                 </div>
@@ -165,7 +179,12 @@
     private DateOnly? _dataCredito = DateOnly.FromDateTime(DateTime.Today);
 
     private List<DepositoEsperado> _depositos = [];
+    /// <summary>Os confirmados com o dia do depósito DENTRO da janela da aba (os últimos 30 dias).</summary>
     private List<DepositoConfirmado> _confirmados = [];
+    /// <summary>Os confirmados com data errada (B7, antes da venda): fora da contagem e da frase, num bloco à parte.</summary>
+    private List<DepositoConfirmado> _datasErradas = [];
+    /// <summary>Os depósitos abertos nas vendas, pela chave (aba + adquirente + dia): sobrevivem ao Atualizar.</summary>
+    private readonly HashSet<string> _abertos = [];
     private ResumoRecebiveis? _resumo;
     private string _resumoPrevistos = string.Empty;
     private string _resumoConfirmados = string.Empty;
@@ -183,6 +202,82 @@
     protected override Task OnInitializedAsync() => CarregarAsync();
 
     protected override Task AoVoltarAsync() => CarregarAsync();
+
+    private void Alternar(string chave)
+    {
+        if (!_abertos.Remove(chave)) _abertos.Add(chave);
+    }
+
+    /// <summary>
+    /// A linha do depósito abre nas vendas que o compõem (homologação 21/12/2026): "Stone · 19/12 — 3 créditos" dizia
+    /// quanto, e não de quem. O nome da linha é o botão — a coluna da ação continua só com o Caiu ou o Desfazer.
+    /// </summary>
+    private RenderFragment AbrirDeposito(string chave, bool aberto, string rotulo, int creditos) => __builder =>
+    {
+        if (creditos == 0)
+        {
+            <span class="principal">@rotulo</span>
+        }
+        else
+        {
+            <button type="button" class="abrir-deposito" aria-expanded="@(aberto ? "true" : "false")"
+                    title="@RecebiveisNaTela.VerCreditos(creditos, aberto)" @onclick="() => Alternar(chave)">
+                <Icone Nome="@(aberto ? "abaixo" : "direita")" /><span class="principal">@rotulo</span>
+            </button>
+        }
+    };
+
+    /// <summary>Uma linha da aba "Já caíram": o depósito, o atraso (ou a data errada), o líquido e o Desfazer.</summary>
+    private RenderFragment LinhaConfirmada(DepositoConfirmado d, bool dataErrada) => __builder =>
+    {
+        var chave = $"confirmado|{d.Adquirente}|{d.Creditado:yyyy-MM-dd}|{d.Previsto:yyyy-MM-dd}";
+        var aberto = _abertos.Contains(chave);
+        <tr class="@(aberto ? "aberto" : null)" @key="chave">
+            <td>
+                @(AbrirDeposito(chave, aberto, $"{d.Adquirente} · caiu em {Formato.Data(d.Creditado)}", d.Creditos.Count))
+                @if (dataErrada)
+                {
+                    <span class="secundario alerta-atraso">@RecebiveisNaTela.DetalheDaDataErrada(d)</span>
+                }
+                else
+                {
+                    <span class="secundario @(RecebiveisNaTela.Atrasou(d) ? "alerta-aviso" : null)">@RecebiveisNaTela.DetalheDoConfirmado(d)</span>
+                }
+            </td>
+            <td class="direita numero"><strong>@Formato.Dinheiro(d.Liquido)</strong></td>
+            <td class="direita">
+                <button type="button" class="botao mini contorno-perigo" disabled="@(!PodeEditar)" @onclick="() => DesfazerAsync(d)"><Icone Nome="historico" />Desfazer</button>
+            </td>
+        </tr>
+        @if (aberto && d.Creditos.Count > 0)
+        {
+            <tr class="recebiveis-creditos" @key="@(chave + "|creditos")"><td colspan="3">@TabelaDeCreditos(d.Creditos)</td></tr>
+        }
+    };
+
+    /// <summary>As vendas de um depósito: a data da venda, de quem, a parcela e os três valores — que somam a linha de cima.</summary>
+    private static RenderFragment TabelaDeCreditos(IReadOnlyList<CreditoDoDeposito> creditos) => __builder =>
+    {
+        <table class="lista recebiveis-tabela-creditos">
+            <thead>
+                <tr><th style="width:104px">Venda</th><th>Paciente / descrição</th><th style="width:120px">Parcela</th>
+                    <th class="direita" style="width:120px">Bruto</th><th class="direita" style="width:100px">Taxa</th><th class="direita" style="width:120px">Líquido</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var c in creditos)
+                {
+                    <tr>
+                        <td class="nao-quebra">@Formato.Data(c.Venda)</td>
+                        <td>@RecebiveisNaTela.QuemDoCredito(c)</td>
+                        <td class="nao-quebra texto-secundario">@RecebiveisNaTela.ParcelaDoCredito(c)</td>
+                        <td class="direita numero texto-secundario">@Formato.Dinheiro(c.Bruto)</td>
+                        <td class="direita numero texto-secundario">@Formato.Dinheiro(c.Taxa)</td>
+                        <td class="direita numero">@Formato.Dinheiro(c.Liquido)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    };
 
     private Task TrocarHorizonteAsync(ChangeEventArgs e)
     {
@@ -215,10 +310,11 @@
 
             var resumo = RecebiveisService.Resumir(esperados, hoje);
             _depositos = esperados.ToList();
-            _confirmados = confirmados.ToList();
+            _confirmados = confirmados.Where(d => !RecebiveisNaTela.ForaDaJanela(d, hoje)).ToList();
+            _datasErradas = confirmados.Where(d => RecebiveisNaTela.ForaDaJanela(d, hoje)).ToList();
             _resumo = resumo;
             _resumoPrevistos = RecebiveisNaTela.ResumoDosPrevistos(esperados.Count, resumo);
-            _resumoConfirmados = RecebiveisNaTela.ResumoDosConfirmados(confirmados, RecebiveisNaTela.DiasConfirmados);
+            _resumoConfirmados = RecebiveisNaTela.ResumoDosConfirmados(_confirmados, RecebiveisNaTela.DiasConfirmados);
             _naoVerificado = false;
             _carregou = true;
         }
@@ -232,6 +328,7 @@
             _resumo = null;
             _depositos = [];
             _confirmados = [];
+            _datasErradas = [];
         }
         finally
         {
@@ -258,7 +355,7 @@
             using (var escopo = Escopo())
                 n = await escopo.ServiceProvider.GetRequiredService<RecebiveisService>()
                     .ConfirmarAsync(d.LancamentoIds, dia, Operador, parcelaIds: d.ParcelaIds);
-            Notificacoes.Sucesso($"{n} recebimento(s) confirmado(s).");
+            Notificacoes.Sucesso(RecebiveisNaTela.AvisoDeConfirmados(n));
             await CarregarAsync();
         }
         catch (Exception ex)
@@ -285,7 +382,7 @@
             using (var escopo = Escopo())
                 n = await escopo.ServiceProvider.GetRequiredService<RecebiveisService>()
                     .DesfazerConfirmacaoAsync(d.LancamentoIds, Operador, parcelaIds: d.ParcelaIds);
-            Notificacoes.Info($"{n} recebimento(s) devolvido(s) à espera.");
+            Notificacoes.Info(RecebiveisNaTela.AvisoDeDevolvidos(n));
             await CarregarAsync();
         }
         catch (Exception ex)

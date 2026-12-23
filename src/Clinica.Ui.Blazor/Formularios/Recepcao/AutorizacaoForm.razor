@@ -4,7 +4,9 @@
   o telefone, então ela se registra na ficha. O CONSUMO não se digita: o AutorizacaoService
   conta os atendimentos dentro da vigência; "usadas antes do sistema" é só o saldo herdado.
   O convênio do PACIENTE já vem escolhido — errar o convênio faz a senha não valer para nada
-  sem que a tela reclame. Editar é objeto novo com o Id; quem valida é o serviço.
+  sem que a tela reclame. A lista só oferece o convênio que GERA GUIA (D215, o mesmo filtro do Preço novo): senha gravada
+  no Particular ou no "A definir" não serve para guia nenhuma. A autorização antiga mantém o convênio dela na lista.
+  Editar é objeto novo com o Id; quem valida é o serviço.
 *@
 @using Clinica.Domain.Regras
 @inherits TelaBase
@@ -20,11 +22,15 @@
         {
             <div class="campos">
                 <Campo Rotulo="Número da senha (opcional)"><input class="campo" @bind="_numero" maxlength="60" /></Campo>
-                <Campo Rotulo="Convênio">
-                    <select class="campo" @bind="_convenio">
-                        @foreach (var c in CatalogoConvenios.Ativos)
+                <Campo Rotulo="Convênio" Obrigatorio="true" Erro="@_erroConvenio">
+                    <select class="campo" @bind="_convenio" @bind:after="() => _erroConvenio = null">
+                        @if (_semConvenio)
                         {
-                            <option value="@c.Codigo">@c.Nome</option>
+                            <option value="">Escolha o convênio</option>
+                        }
+                        @foreach (var (codigo, nome) in _convenios)
+                        {
+                            <option value="@codigo">@nome</option>
                         }
                     </select>
                 </Campo>
@@ -55,26 +61,35 @@
     [Parameter] public EventCallback AoFechar { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
 
-    private string? _numero, _convenio, _observacoes, _erro;
+    private string? _numero, _convenio, _observacoes, _erro, _erroConvenio;
+    private IReadOnlyList<(string Codigo, string Nome)> _convenios = [];
+    /// <summary>Abriu sem convênio que sirva (paciente particular ou "A definir"): a lista começa em "Escolha o convênio".</summary>
+    private bool _semConvenio;
     private DateOnly _emissao = DateOnly.FromDateTime(DateTime.Today);
     private DateOnly _validade = DateOnly.FromDateTime(DateTime.Today.AddDays(90));
     private int _autorizadas = 10, _usadasAntes;
-    private bool _encerrada, _salvando, _carregando;
+    private bool _encerrada, _salvando, _carregando = true;
 
     protected override async Task OnInitializedAsync()
     {
-        _convenio = ConvenioPadrao ?? CatalogoConvenios.Ativos.FirstOrDefault()?.Codigo;
-        if (AutorizacaoId is not { } id) return;
-        _carregando = true;
         try
         {
-            AutorizacaoSessoes? a;
+            AutorizacaoSessoes? a = null;
+            IReadOnlyList<ConvenioCadastro> catalogo;
             using (var escopo = Escopo())
-                a = (await escopo.ServiceProvider.GetRequiredService<AutorizacaoService>().DoPacienteAsync(PacienteId))
-                    .FirstOrDefault(x => x.Id == id);
-            if (a is null) { _erro = "Autorização não encontrada."; return; }
+            {
+                // Sequencial no mesmo escopo: é o mesmo DbContext.
+                catalogo = await escopo.ServiceProvider.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
+                if (AutorizacaoId is { } id)
+                {
+                    a = (await escopo.ServiceProvider.GetRequiredService<AutorizacaoService>().DoPacienteAsync(PacienteId))
+                        .FirstOrDefault(x => x.Id == id);
+                    if (a is null) { _erro = "Autorização não encontrada."; return; }
+                }
+            }
+            MontarConvenios(catalogo, a);
+            if (a is null) return;
             _numero = a.Numero;
-            _convenio = a.ConvenioCodigo ?? a.Convenio.ToString();
             _emissao = a.DataEmissao;
             _validade = a.DataValidade;
             _autorizadas = a.QuantidadeAutorizada;
@@ -93,10 +108,32 @@
         }
     }
 
+    /// <summary>
+    /// A senha nova marca o convênio do paciente só quando ele está na lista. A autorização em edição mantém o convênio
+    /// dela, mesmo desligado ou fora do cadastro: trocar sozinho mudaria a senha de quem só veio corrigir a validade.
+    /// </summary>
+    private void MontarConvenios(IReadOnlyList<ConvenioCadastro> catalogo, AutorizacaoSessoes? emEdicao)
+    {
+        var dela = emEdicao is null ? null : emEdicao.ConvenioCodigo ?? emEdicao.Convenio.ToString();
+        _convenios = PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, dela, soQuemGeraGuia: true)
+            .Select(c => (c.Codigo, c.Nome)).ToList();
+        var procurado = dela ?? ConvenioPadrao;
+        _convenio = _convenios.Select(c => c.Codigo)
+            .FirstOrDefault(c => string.Equals(c, procurado, StringComparison.OrdinalIgnoreCase));
+        if (_convenio is null && dela is not null)
+        {
+            _convenios = [(dela, CatalogoConvenios.NomeOuCodigo(dela)), .. _convenios];
+            _convenio = dela;
+        }
+        _semConvenio = _convenio is null;
+    }
+
     private async Task SalvarAsync()
     {
         if (!Exigir(Permissao.EditarPaciente, "registrar autorização")) return;
         // Guardas que FALAM, perto do campo; quem impede de verdade é o serviço.
+        _erroConvenio = string.IsNullOrWhiteSpace(_convenio) ? "Escolha o convênio que autorizou as sessões." : null;
+        if (_erroConvenio is not null) { _erro = null; return; }
         if (_autorizadas <= 0) { _erro = "A autorização precisa de ao menos uma sessão."; return; }
         if (_validade < _emissao) { _erro = "A validade não pode ser anterior à emissão."; return; }
         _erro = null;

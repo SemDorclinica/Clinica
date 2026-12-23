@@ -63,6 +63,8 @@ public class ClinicaDbContext : DbContext
     public DbSet<LancamentoFinanceiro> Lancamentos => Set<LancamentoFinanceiro>();
     public DbSet<LancamentoRecorrente> Recorrentes => Set<LancamentoRecorrente>();
     public DbSet<FechamentoCaixa> FechamentosCaixa => Set<FechamentoCaixa>();
+    public DbSet<FechamentoDoMes> FechamentosDoMes => Set<FechamentoDoMes>();
+    public DbSet<GlosaDoConvenioNoMes> GlosasDoConvenioNoMes => Set<GlosaDoConvenioNoMes>();
     public DbSet<Profissional> Profissionais => Set<Profissional>();
     public DbSet<Sala> Salas => Set<Sala>();
     public DbSet<ListaEspera> ListaEspera => Set<ListaEspera>();
@@ -2487,6 +2489,39 @@ public class ClinicaDbContext : DbContext
             e.Ignore(x => x.Situacao);
         });
 
+        // Fechar o mês e a glosa do convênio pelo mês (Contas a pagar/receber, dez/2026). Nenhuma FK: o mês e o código do
+        // convênio são a chave, e o registro sobrevive a qualquer mudança no cadastro.
+        b.Entity<FechamentoDoMes>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Entrou).HasPrecision(14, 2);
+            e.Property(x => x.Saiu).HasPrecision(14, 2);
+            e.Property(x => x.TaxasDoCartao).HasPrecision(14, 2);
+            e.Property(x => x.Glosas).HasPrecision(14, 2);
+            e.Property(x => x.AReceber).HasPrecision(14, 2);
+            e.Property(x => x.Pendencias).HasMaxLength(1000);
+            e.Property(x => x.FechadoEm).HasColumnType("timestamp without time zone");
+            e.Property(x => x.FechadoPor).HasMaxLength(80);
+            e.Property(x => x.ReabertoEm).HasColumnType("timestamp without time zone");
+            e.Property(x => x.ReabertoPor).HasMaxLength(80);
+            e.Property(x => x.MotivoReabertura).HasMaxLength(500);
+            // Um fechamento VIGENTE por mês. Os reabertos (ReabertoEm preenchido) ficam no histórico.
+            e.HasIndex(x => x.Mes).IsUnique().HasFilter("\"ReabertoEm\" IS NULL");
+        });
+
+        b.Entity<GlosaDoConvenioNoMes>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ConvenioCodigo).IsRequired().HasMaxLength(40);
+            e.Property(x => x.Valor).HasPrecision(14, 2);
+            e.Property(x => x.Motivo).IsRequired().HasMaxLength(300);
+            e.Property(x => x.CriadaEm).HasColumnType("timestamp without time zone");
+            e.Property(x => x.CriadaPor).HasMaxLength(80);
+            e.Property(x => x.DesfeitaEm).HasColumnType("timestamp without time zone");
+            e.Property(x => x.DesfeitaPor).HasMaxLength(80);
+            e.HasIndex(x => x.Mes);
+        });
+
         // ---------- Dinheiro e insumo (parcela 4) ----------
         // Pacotes, repasse, estoque e os dois documentos financeiros. Como no resto do
         // financeiro, as FKs apontam do módulo PARA o faturamento, nunca o contrário.
@@ -2561,6 +2596,8 @@ public class ClinicaDbContext : DbContext
             e.Property(x => x.ModalidadeCodigo).HasMaxLength(40);
             e.Property(x => x.ConvenioCodigo).HasMaxLength(40);
             e.Property(x => x.TipoGuia).HasConversion<string>().HasMaxLength(40);
+            // A consulta de UMA especialidade (dez/2026), pelo código do catálogo; nula = qualquer uma.
+            e.Property(x => x.EspecialidadeCodigo).HasMaxLength(40);
             e.Property(x => x.Observacoes).HasMaxLength(500);
             e.Property(x => x.CriadoPor).HasMaxLength(80);
             e.Property(x => x.CriadoEm).HasColumnType("timestamp without time zone");

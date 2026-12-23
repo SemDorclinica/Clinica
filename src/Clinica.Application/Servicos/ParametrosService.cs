@@ -228,26 +228,14 @@ public sealed class ParametrosService
         await _repo.SalvarAsync(ct);
     }
 
-    // ---- Guia VENCIDA na agenda (dez/2026 — o aviso em azul neon da Recepção) ----
-
-    public const string ChaveDiasGuiaVencida = "DiasGuiaVencidaNaAgenda";
+    // ---- Prazo antigo da "guia vencida" (dez/2026) ----
 
     /// <summary>
-    /// A guia pendente de baixa vira "Guia vencida" na agenda quando passa MAIS que estes dias
-    /// da data prevista (<see cref="AvisosDeVencido.GuiaVencida"/>). Padrão 10 — o número que o
-    /// dono confirmou em 08/12/2026, o mesmo do prazo de decisão. Chave própria, e não o prazo
-    /// de decisão: mudar quando a agenda avisa não pode mudar quando o faturamento BLOQUEIA.
+    /// A chave do prazo que acendia "Guia vencida" na agenda da Recepção. O aviso e o campo saíram inteiros
+    /// (21/12/2026, o dono: "retire até os avisos de guias vencidas no sistema"); a linha fica no banco (nada
+    /// se apaga) e a chave só serve para o Histórico de alterações dizer o nome das mudanças antigas.
     /// </summary>
-    public async Task<int> ObterDiasGuiaVencidaAsync(CancellationToken ct = default)
-        => int.TryParse(await _repo.ObterConfiguracaoAsync(ChaveDiasGuiaVencida, ct), out var dias) && dias >= 1
-            ? dias
-            : AvisosDeVencido.DiasGuiaVencidaPadrao;
-
-    public async Task SalvarDiasGuiaVencidaAsync(int dias, CancellationToken ct = default)
-    {
-        await _repo.SalvarConfiguracaoAsync(ChaveDiasGuiaVencida, Math.Clamp(dias, 1, 365).ToString(), ct);
-        await _repo.SalvarAsync(ct);
-    }
+    public const string ChaveDiasGuiaVencida = "DiasGuiaVencidaNaAgenda";
 
     // ---- Guia no agendamento (parcela 70 — docs/guia-no-agendamento.md) ----
 
@@ -391,11 +379,11 @@ public sealed class ParametrosService
     public const string TussDaAcupuntura = "31601014";
 
     /// <summary>
-    /// D36: onde se informa o TUSS da eletro, com o nome que as telas têm nos dois menus. Não há
-    /// tela "Parâmetros" nem "Configurações" no menu; é a única porta para esse código.
+    /// D36: onde se informa o TUSS da eletro, com o nome que as telas têm nos dois menus. Na nova Gestão
+    /// (21/12/2026) é um bloco das Configurações; é a única porta para esse código.
     /// </summary>
     public const string OndeSeInformaOTussDaEletro =
-        "Informe em Tabela de preços › Convênios › Código TUSS da eletroacupuntura (no menu novo: Convênios › Tabela de preço).";
+        "Informe em Configurações › Convênios e códigos › Código TUSS da eletroacupuntura (no menu antigo: Tabela de preços › Convênios › Código TUSS da eletroacupuntura).";
 
     /// <summary>D36: onde ficam os dados do prestador e os outros códigos TUSS, com o nome da tela.</summary>
     public const string OndeFicamPrestadorECodigosTuss = "Regras e catálogos TISS (abas Clínica / prestador e Códigos TUSS)";
@@ -421,6 +409,14 @@ public sealed class ParametrosService
                 throw new InvalidOperationException(GuiaAnsNaBaixa.CodigoInvalidoParaEletro);
         }
         await _repo.SalvarConfiguracaoAsync(ChaveTussDaEletro, limpo, ct);
+        // O Salvar dos códigos TUSS copia este valor para o prestador, e a cópia serve de reserva
+        // (AplicarTussDaEletroAsync): apagar só aqui faria o código apagado voltar por ela.
+        if (limpo.Length == 0)
+        {
+            var prestador = await LerPrestadorAsync(ct);
+            if (prestador.CodigosTuss.Remove(TipoCodigo.Eletroacupuntura))
+                await _repo.SalvarConfiguracaoAsync(ChavePrestador, JsonSerializer.Serialize(prestador, OpcoesJson), ct);
+        }
         await _repo.SalvarAsync(ct);
     }
 

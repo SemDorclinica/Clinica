@@ -1,3 +1,5 @@
+using Clinica.Application.Formatacao;
+
 namespace Clinica.Application.Modelos;
 
 /// <summary>
@@ -44,8 +46,10 @@ public sealed record ResumoDaCarteira(string Resumo, string TituloVazio, string 
         // recorte é que "não achei" passa a ser verdade sobre o cadastro.
         var (titulo, descricao) = (lidos > 0 && mostrados == 0)
             ? ("Ninguém está sem vir há mais tempo",
-               $"Os {lidos} paciente(s) desta lista não estão marcados como sumidos — vieram "
-               + $"há menos de {diasParaDestaque} dias, ou ainda não têm sessão registrada. "
+               (lidos == 1
+                   ? "O paciente desta lista não está marcado como sumido — veio "
+                   : $"Os {lidos} pacientes desta lista não estão marcados como sumidos — vieram ")
+               + $"há menos de {diasParaDestaque} dias, ou ainda não {Plural.Palavra(lidos, "tem", "têm")} sessão registrada. "
                + "Desmarque “Só quem sumiu” para ver todos.")
             : buscando
                 ? ("Ninguém com esse nome ou CPF",
@@ -59,13 +63,13 @@ public sealed record ResumoDaCarteira(string Resumo, string TituloVazio, string 
 
         if (buscando)
             return new ResumoDaCarteira(
-                $"Busca “{busca}” — {mostrados} paciente(s) no cadastro da clínica."
+                $"Busca “{busca}” — {Plural.Contar(mostrados, "paciente", "pacientes")} no cadastro da clínica."
                 + (somenteSumidos ? " Só quem está sem vir há mais tempo." : string.Empty),
                 titulo, descricao);
 
         var quantos = somenteSumidos
-            ? $"{mostrados} de {lidos} paciente(s), só quem está sem vir há mais tempo"
-            : $"{lidos} paciente(s) atendidos na clínica, do que veio por último ao mais antigo";
+            ? $"{mostrados} de {Plural.Contar(lidos, "paciente", "pacientes")}, só quem está sem vir há mais tempo"
+            : $"{Plural.Contar(lidos, "paciente atendido", "pacientes atendidos")} na clínica, do que veio por último ao mais antigo";
 
         return new ResumoDaCarteira(
             lidos >= teto

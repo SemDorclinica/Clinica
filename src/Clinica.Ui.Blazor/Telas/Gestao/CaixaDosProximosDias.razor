@@ -6,7 +6,7 @@
   cadastra saldo inicial (a mesma honestidade do Fluxo de caixa).
 
   Cada parcela diz a sua procedência (conta lançada, conta fixa ainda não gerada, depósito de
-  maquininha), e o que não tem dia — o atrasado e a guia que o convênio não prometeu quando
+  maquininha), e o que não tem dia — o atrasado e a receita que o convênio não prometeu quando
   paga — fica em blocos à parte, fora da conta: pôr isso numa semana seria adivinhar.
 
   O que a tela afirma mora em DinheiroNaTela (Application, com teste); as leituras são do
@@ -57,7 +57,7 @@
                  Tom="@(p.Variacao < 0 ? "perigo" : "sucesso")" ClasseValor="@(p.Variacao < 0 ? "negativo" : "positivo")"
                  Nota="@(p.PiorSemana is { } pior ? $"ponto mais baixo na semana de {Formato.Data(pior.Inicio)}" : "o acumulado não fica abaixo de hoje")" />
             <Kpi Rotulo="Fora da linha do tempo" Valor="@Formato.Dinheiro(fora)" Icone="alerta" Tom="@(p.Atrasadas.Count > 0 ? "aviso" : "neutro")"
-                 Nota="@($"{p.Atrasadas.Count} já vencido(s) · {p.SemData.Count} sem data")" />
+                 Nota="@($"{Plural.Contar(p.Atrasadas.Count, "já vencido", "já vencidos")} · {p.SemData.Count} sem data")" />
         </section>
 
         <section class="cartao cartao-corpo" aria-label="Semana a semana">

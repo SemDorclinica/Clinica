@@ -139,7 +139,7 @@ public partial class ConversasDoWhatsApp
             }
         }
         Notificacoes.Sucesso(RascunhosDaConversa.DepoisDeMarcar(preparou, janelaFechada));
-        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção — guias deste horário", string.Join("\n\n", avisos));
+        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção a este horário", string.Join("\n\n", avisos));
     }
 
     /// <summary>Depois de cancelar: o rascunho "Cancelei o seu horário de …", se a janela está aberta e o campo vazio. Verdadeiro = preparou.</summary>

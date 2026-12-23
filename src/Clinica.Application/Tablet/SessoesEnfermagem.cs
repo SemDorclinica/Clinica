@@ -1,5 +1,6 @@
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Tablet;
 
@@ -68,7 +69,7 @@ public static class SessoesEnfermagemNaTela
 
     /// <summary>"Página 2 · 50 sessões · há mais" — a página cheia diz que existe a seguinte.</summary>
     public static string Resumo(int pagina, int quantidade, bool mais)
-        => $"Página {pagina + 1} · {quantidade} sessão(ões){(mais ? " · há mais na próxima página" : "")}";
+        => $"Página {pagina + 1} · {Plural.Contar(quantidade, "sessão", "sessões")}{(mais ? " · há mais na próxima página" : "")}";
 }
 
 /// <summary>

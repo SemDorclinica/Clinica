@@ -415,7 +415,7 @@
             if (erro is not null) Notificacoes.Erro(erro);
             else if (problemas.Count > 0)
                 await Dialogos.AvisoAsync("Validação do XML TISS",
-                    $"O XML do lote nº {numero} foi regenerado, com {problemas.Count} problema(s) de validação:\n\n• " +
+                    $"O XML do lote nº {numero} foi regenerado, com {Plural.Contar(problemas.Count, "problema", "problemas")} de validação:\n\n• " +
                     string.Join("\n• ", problemas.Take(ExportacaoLoteTiss.ProblemasPorLote)));
             else Notificacoes.Sucesso($"XML do lote nº {numero} regenerado.");
         }

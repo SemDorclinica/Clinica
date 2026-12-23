@@ -53,7 +53,9 @@ public static class PrevisaoDoEstoque
         var primeiro = ate.Min(m => m.Data);
         var inicio = primeiro > inicioDaJanela ? primeiro : inicioDaJanela;
         var dias = hoje.DayNumber - inicio.DayNumber + 1;
-        var consumo = ate.Where(m => m.Tipo == TipoMovimentoEstoque.Saida && m.Data >= inicio).Sum(m => m.Quantidade);
+        // A saída lançada errada e estornada não foi consumo: contá-la inflava a sugestão de compra por 90 dias.
+        var estornados = ate.Select(TelaDoEstoque.MovimentoEstornado).OfType<int>().ToHashSet();
+        var consumo = ate.Where(m => m.Tipo == TipoMovimentoEstoque.Saida && m.Data >= inicio && !estornados.Contains(m.Id)).Sum(m => m.Quantidade);
         if (consumo <= 0m || dias < HistoricoMinimo) return new(item, 0m, null);
         var porDia = consumo / dias;
         var restam = item.Saldo <= 0m ? 0 : (int)Math.Floor(item.Saldo / porDia);
@@ -73,13 +75,16 @@ public static class PrevisaoDoEstoque
         return Math.Max(pelaRegra, peloConsumo);
     }
 
-    /// <summary>"acaba hoje", "acaba em 1 dia", "acaba em 12 dias" ou "—" sem previsão.</summary>
+    /// <summary>
+    /// O valor da coluna "Acaba em": "hoje", "1 dia", "12 dias" ou "—" sem previsão. Homologação 21/12/2026: a lista
+    /// de compras em CSV repetia o cabeçalho na célula ("Acaba em: acaba em 10 dias"). A tela usa a MESMA frase.
+    /// </summary>
     public static string AcabaEm(PrevisaoDeConsumo p) => p.DiasAteAcabar switch
     {
         null => "—",
-        0 => "acaba hoje",
-        1 => "acaba em 1 dia",
-        { } d => $"acaba em {d} dias"
+        0 => "hoje",
+        1 => "1 dia",
+        { } d => $"{d} dias"
     };
 
     /// <summary>O que entra em Compras, do que acaba primeiro ao que só bateu no mínimo sem consumo recente.</summary>
@@ -90,9 +95,12 @@ public static class PrevisaoDoEstoque
             .ToList();
 
     public static readonly IReadOnlyList<string> CabecalhoCsv =
-        ["Item", "Unidade", "Saldo", "Mínimo", "Consumo por mês", "Acaba em", "Sugestão de compra", "Em embalagens de compra", "Custo médio"];
+        ["Item", "Unidade", "Saldo", "Mínimo", "Situação", "Consumo por mês", "Acaba em", "Sugestão de compra", "Em embalagens de compra", "Custo médio"];
 
-    /// <summary>A lista de compras que vai ao fornecedor, com a previsão ao lado da sugestão.</summary>
+    /// <summary>
+    /// A lista de compras que vai ao fornecedor, com a previsão ao lado da sugestão. As colunas e as frases são as da
+    /// aba Compras (Situação = <see cref="TelaDoEstoque.SituacaoDoMinimo"/>, Acaba em = <see cref="AcabaEm"/>).
+    /// </summary>
     public static IReadOnlyList<IReadOnlyList<string>> LinhasCsv(IEnumerable<PrevisaoDeConsumo> paraComprar)
         => paraComprar.Select(p =>
         {
@@ -100,7 +108,7 @@ public static class PrevisaoDoEstoque
             return (IReadOnlyList<string>)
             [
                 p.Item.Nome, p.Item.Unidade, TelaDoEstoque.Quantidade(p.Item.Saldo), TelaDoEstoque.Quantidade(p.Item.EstoqueMinimo),
-                p.ConsumoPorDia > 0m ? TelaDoEstoque.Quantidade(p.ConsumoPorMes) : "—", AcabaEm(p),
+                TelaDoEstoque.SituacaoDoMinimo(p.Item) ?? "—", p.ConsumoPorDia > 0m ? TelaDoEstoque.Quantidade(p.ConsumoPorMes) : "—", AcabaEm(p),
                 TelaDoEstoque.Quantidade(sugestao), TelaDoEstoque.EmEmbalagens(p.Item, sugestao) ?? "—", TelaDoEstoque.CustoMedio(p.Item)
             ];
         }).ToList();

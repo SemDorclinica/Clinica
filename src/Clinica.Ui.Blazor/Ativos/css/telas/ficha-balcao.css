@@ -12,7 +12,10 @@
 .fb-campos dd{margin:0;font-size:var(--text-small-size);font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 
 /* As ações do cabeçalho dobram para a linha de baixo em largura estreita — nunca espremem o nome. */
-.fb-acoes{flex:0 1 auto;align-self:flex-start}
+.tp-cracha .fb-acoes{flex:0 1 auto;align-self:flex-start;flex-wrap:wrap;justify-content:flex-start}
+.tp-cracha .fb-acoes .botao{white-space:nowrap}
+.ficha-balcao .abas{overflow-x:auto;scrollbar-width:none}
+.ficha-balcao .abas button{flex:none;white-space:nowrap}
 
 .fb-corpo{display:flex;flex-direction:column;gap:var(--space-3);min-width:0}
 .fb-corpo h3{margin:0 0 var(--space-2);font-size:var(--text-h3-size);font-weight:var(--text-h3-weight)}
@@ -29,7 +32,8 @@
 .fb-barra span{display:block;height:100%;background:var(--acento)}
 
 /* A linha do tempo: a hora alinhada numa coluna, o ponto na cor do tipo. */
-.fb-linha-tempo li{flex-wrap:nowrap;align-items:baseline}
+.fb-tempo-toda{grid-column:1/-1}
+.lista-simples.fb-linha-tempo li{flex-wrap:nowrap;align-items:baseline}
 .fb-quando{flex:none;min-width:7ch;color:var(--texto-secundario);font-size:var(--text-small-size);font-variant-numeric:tabular-nums}
 .fb-linha-tempo li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--borda-hover);align-self:center}
 .fb-linha-tempo li.fb-tempo-sessao::before{background:var(--acento)}

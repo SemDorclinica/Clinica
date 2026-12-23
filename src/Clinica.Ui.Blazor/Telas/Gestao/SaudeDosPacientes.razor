@@ -51,7 +51,6 @@
             <Kpi Rotulo="LTV por paciente" Valor="@(s.LtvMedio is { } l ? Formato.Dinheiro(l) : "—")" Icone="grafico" Tom="neutro"
                  Nota="@SaudeDosPacientesNaTela.NotaLtv(s)" Dica="Receita observada em 24 meses por paciente atendido." />
         </section>
-        <Aviso Tom="info" Texto="@GuiaEmNaoConformidade.Aviso(s.AtendimentosComGuiaEmNaoConformidadeNoMes)" />
 
         <section class="cartao lista-cartao" aria-label="Pacientes sem retorno">
             <div class="cartao-titulo">
@@ -103,7 +102,6 @@
 
         <div class="rodape-lista">
             Ticket e LTV usam o preço da tabela do convênio na data do atendimento; o particular, o que entrou no balcão. Sessão sem preço fica a apurar e não entra na média.
-            A guia não entra em nenhuma conta desta tela.
         </div>
     }
 </div>

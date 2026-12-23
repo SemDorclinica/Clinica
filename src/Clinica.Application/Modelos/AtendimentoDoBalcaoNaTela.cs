@@ -3,38 +3,16 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
-/// <summary>Uma guia da PRÉVIA: o que vai nascer, antes de nascer.</summary>
-public sealed record LinhaPreviaGuia(
-    string Tipo, string Ordem, string FaturarEm, string ComoObter,
-    string Especialidade, bool EhSegundo, string Nota);
-
-/// <summary>O que uma modalidade vai gerar — a frase escrita na linha dela.</summary>
-public sealed record ConsequenciaDaModalidade(string QuantasGuias, string Quando, bool TemSegundoCodigo)
-{
-    /// <summary>Antes de a leitura voltar: "…" e não vazio (vazio se lê como "não gera nada").</summary>
-    public static readonly ConsequenciaDaModalidade Calculando = new("…", "calculando…", false);
-
-    /// <summary>A leitura falhou: número velho na tela seria falha exibida como sucesso.</summary>
-    public static readonly ConsequenciaDaModalidade NaoCalculada = new("—", "não foi possível calcular", false);
-
-    /// <summary>O convênio não tem regra para esta modalidade.</summary>
-    public static readonly ConsequenciaDaModalidade SemPrevia = new("—", string.Empty, false);
-}
-
-/// <summary>Um código recém-gerado e o que o balcão diz ao paciente sobre ele.</summary>
-public sealed record CodigoGeradoNaTela(
-    string Tipo, string Especialidade, string Ordem, string FaturarEm, string ComoObter,
-    string Situacao, bool Baixado, bool TemImpedimento);
-
 /// <summary>
 /// As regras da tela "Lançar e marcar atendimento" (Blazor, out/2026) que o
-/// <c>NovoAtendimentoViewModel</c> WPF decidia: títulos por modo, o rótulo do botão que
-/// promete o número de guias, a prévia do motor de regras traduzida em linhas, as frases dos
-/// avisos (horário do dia, já lançado, carteirinha, cota, pendências), a pergunta de
-/// duplicidade e o resultado do lançamento. Subiram para cá pela regra da casa — o que a
+/// <c>NovoAtendimentoViewModel</c> WPF decidia: títulos por modo, o rótulo do botão, as frases
+/// dos avisos (horário do dia, já lançado, carteirinha, cota), a pergunta de duplicidade e o
+/// resultado do lançamento. Guia não é base de nada aqui (dez/2026, pedido do dono): a tela
+/// não conta, não mostra nem promete guia. Subiram para cá pela regra da casa — o que a
 /// tela AFIRMA mora onde o <c>dotnet test</c> alcança. As frases são as MESMAS do WPF.
 /// </summary>
 public static class AtendimentoDoBalcaoNaTela
@@ -48,7 +26,7 @@ public static class AtendimentoDoBalcaoNaTela
     public static string Subtitulo(bool marcar) => marcar
         // Neutro (R2-D6/R8-D4, dez/2026): "O paciente não está aqui" era falso quando ele está no balcão marcando o retorno.
         ? "Marcar para depois: o horário entra na agenda de quem atende — e quem precisar voltar ganha outro horário pela agenda."
-        : "O paciente está no balcão. Entra como encaixe com o check-in feito, e a guia nasce agora. Quem já está na agenda entra pela Fila.";
+        : "O paciente está no balcão. Entra como encaixe com o check-in feito, e o atendimento é registrado agora. Quem já está na agenda entra pela Fila.";
 
     /// <summary>"FOI feito" mentiria sobre uma sessão marcada para a semana que vem.</summary>
     public static string TituloPassoModalidade(bool marcar) => marcar ? "O que foi pedido" : "O que foi feito";
@@ -77,36 +55,17 @@ public static class AtendimentoDoBalcaoNaTela
         ? "Escolha o horário — numa das pílulas ou digitando em \u201COutro horário\u201D (ex.: 14:00)."
         : "Informe a hora da sessão no formato HH:mm.";
 
-    /// <summary>
-    /// A linha "Guias" do resumo quando a guia NÃO nasce neste clique (marcar com a chave
-    /// desligada): contar "1 guia · tudo hoje" ali afirmava uma guia que a marcação não cria.
-    /// </summary>
-    public const string GuiasNoFinalizar = "nascem quando o profissional finalizar";
-
-    /// <summary>
-    /// A linha "Guias" do resumo quando o horário foi marcado como PARTICULAR (nov/2026):
-    /// "nascem quando o profissional finalizar" prometeria uma guia que não vai existir.
-    /// </summary>
-    public const string GuiasDoParticular = "nenhuma — atendimento particular";
-
-    /// <summary>A nota sob o botão, no horário particular: onde está o dinheiro, já que guia não há.</summary>
+    /// <summary>A nota sob o botão, no horário particular: onde está o dinheiro.</summary>
     public const string NotaDoParticular =
-        "Atendimento particular: não há guia. A cobrança é registrada no caixa, no Finalizar da sessão.";
+        "Atendimento particular: o pagamento é registrado depois da sessão, no botão “Receber” da Agenda do dia.";
 
     /// <summary>No marcar a hora é "Outro horário" (as pílulas são o caminho normal); no lançar é a hora.</summary>
     public static string RotuloHora(bool marcar) => marcar ? "Outro horário" : "Hora";
 
-    /// <summary>O que acontece com as guias no modo marcar, escrito ANTES do clique.</summary>
-    public static string NotaGuiaNaMarcacao(bool chaveLigada) => chaveLigada
-        ? "As guias nascem JÁ NA MARCAÇÃO e vão para o faturamento — dá para efetivar no "
-          + "portal antes da sessão. Cancelamento e falta suspendem as guias sozinhos."
-        : "A guia nasce no dia da sessão, quando o profissional finalizar o atendimento.";
-
-    /// <summary>
-    /// A prévia só se mostra onde a guia NASCE neste clique: sempre no lançar; no marcar, só
-    /// com a chave "guia no agendamento" ligada.
-    /// </summary>
-    public static bool MostraPrevia(bool marcar, bool chaveLigada) => !marcar || chaveLigada;
+    /// <summary>O que acontece com o atendimento no modo marcar, escrito ANTES do clique.</summary>
+    public static string NotaDoRegistroNaMarcacao(bool chaveLigada) => chaveLigada
+        ? "O atendimento já fica registrado na marcação. Cancelamento e falta suspendem o registro sozinhos."
+        : "O atendimento é registrado no dia da sessão, quando o profissional finalizar.";
 
     /// <summary>
     /// O atendimento (e a exigência de convênio escolhido, parcela 92) só nasce neste clique
@@ -153,34 +112,14 @@ public static class AtendimentoDoBalcaoNaTela
     // ==================== o botão ====================
 
     /// <summary>
-    /// O rótulo do botão DIZ o que vai acontecer: "Lançar e gerar 2 guias", "Lançar no
-    /// horário das 09h00…", "Marcar qui, 22/10 às 14:30 e gerar 2 guias". Botão que promete o
-    /// número é o que faz alguém perceber, antes de clicar, que escolheu a modalidade errada.
+    /// O rótulo do botão DIZ o que vai acontecer: "Lançar atendimento", "Lançar atendimento no
+    /// horário das 09h00", "Marcar qui, 22/10 às 14:30". Não conta guia (dez/2026).
     /// </summary>
-    public static string RotuloDoBotao(bool marcar, bool chaveLigada, int? totalGuias,
-        string quandoPorExtenso, string? horaDoHorarioDoDia)
+    public static string RotuloDoBotao(bool marcar, string quandoPorExtenso, string? horaDoHorarioDoDia)
     {
-        if (marcar)
-        {
-            return !chaveLigada
-                ? $"Marcar {quandoPorExtenso}"
-                : totalGuias switch
-                {
-                    null => $"Marcar {quandoPorExtenso} e gerar as guias",
-                    0 => $"Marcar {quandoPorExtenso}",
-                    1 => $"Marcar {quandoPorExtenso} e gerar 1 guia",
-                    var t => $"Marcar {quandoPorExtenso} e gerar {t} guias"
-                };
-        }
-
+        if (marcar) return $"Marcar {quandoPorExtenso}";
         var sobre = horaDoHorarioDoDia is null ? "" : $" no horário das {horaDoHorarioDoDia}";
-        return totalGuias switch
-        {
-            null => $"Lançar{sobre} e gerar as guias",
-            0 => $"Lançar atendimento{sobre}",
-            1 => $"Lançar{sobre} e gerar 1 guia",
-            var t => $"Lançar{sobre} e gerar {t} guias"
-        };
+        return $"Lançar atendimento{sobre}";
     }
 
     // ==================== modalidades ====================
@@ -236,19 +175,8 @@ public static class AtendimentoDoBalcaoNaTela
         _ => "familia-acupuntura"
     };
 
-    /// <summary>"2 guias · a 2ª libera 09/08" — o que a regra do convênio gera nesta modalidade.</summary>
-    public static ConsequenciaDaModalidade Consequencia(PreviaLancamento? previa, bool marcar = false)
-    {
-        if (previa is null) return ConsequenciaDaModalidade.SemPrevia;
-        var total = previa.GuiasHoje + previa.GuiasDepois;
-        // No MARCAR a sessão pode ser na semana que vem: "tudo hoje" mentia sobre a data.
-        return new ConsequenciaDaModalidade(
-            total == 1 ? "1 guia" : $"{total} guias",
-            previa.LiberaEm is { } quando ? $"a 2ª libera {quando:dd/MM}" : marcar ? "tudo no dia da sessão" : "tudo hoje",
-            previa.GuiasDepois > 0);
-    }
+    // ==================== rótulos ====================
 
-    // ==================== a prévia ====================
 
     public static string RotularTipo(TipoCodigo t) => t switch
     {
@@ -268,45 +196,6 @@ public static class AtendimentoDoBalcaoNaTela
         FormaObtencao.Ligacao => "Ligar para o paciente",
         _ => f.ToString()
     };
-
-    public static int TotalDeGuias(PreviaLancamento previa) => previa.GuiasHoje + previa.GuiasDepois;
-
-    /// <summary>As guias da prévia em linhas — o 2º código com a nota de que é ele que se esquece.</summary>
-    public static IReadOnlyList<LinhaPreviaGuia> LinhasDaPrevia(PreviaLancamento previa)
-        => previa.Codigos
-            .Where(c => c.Status != StatusCodigo.NaoAplicavel)
-            .OrderBy(c => c.DataPrevistaFaturamento).ThenBy(c => c.Ordem)
-            .Select(c =>
-            {
-                var ehSegundo = c.Ordem == OrdemCodigo.Segundo;
-                return new LinhaPreviaGuia(
-                    RotularTipo(c.Tipo), ehSegundo ? "2º" : "1º",
-                    c.DataPrevistaFaturamento.ToString("dd/MM/yyyy"), RotularForma(c.FormaObtencao),
-                    c.EspecialidadeCodigo is { } cod ? CatalogoEspecialidades.Nome(cod) : Travessao,
-                    ehSegundo,
-                    ehSegundo
-                        ? "É esta que se esquece — ela entra no painel de pendências do faturamento."
-                        : "Já nasce faturável na data do atendimento.");
-            }).ToList();
-
-    public static string ResumoPrevia(PreviaLancamento previa)
-    {
-        var total = TotalDeGuias(previa);
-        return previa.LiberaEm is { } quando
-            ? $"{total} guia(s) — a 2ª só libera em {quando:dd/MM/yyyy}, e é ela que costuma se perder."
-            : $"{total} guia(s), todas faturáveis na data do atendimento.";
-    }
-
-    /// <summary>A linha curta da coluna direita — "2 guias · a 2ª libera 05/09".</summary>
-    public static string ResumoCurtoPrevia(PreviaLancamento previa)
-    {
-        var total = TotalDeGuias(previa);
-        return total == 1
-            ? "1 guia · hoje"
-            : previa.LiberaEm is { } libera ? $"{total} guias · a 2ª libera {libera:dd/MM}" : $"{total} guias · hoje";
-    }
-
-    public const string PreviaFalhou = "Não foi possível calcular a prévia das guias — o lançamento continua liberado.";
 
     // ==================== avisos ====================
 
@@ -329,8 +218,8 @@ public static class AtendimentoDoBalcaoNaTela
             ? $"Já tem horário em {data:dd/MM}: {horario.Descricao}{mais}. Marcar de novo cria um SEGUNDO "
               + "horário no mesmo dia."
             : $"Já tem horário em {data:dd/MM}: {horario.Descricao}{mais}. Ao lançar, o sistema usa ESSE "
-              + "horário — a modalidade escolhida aqui passa a valer para ele, o check-in é carimbado e "
-              + "a guia nasce nele. Nenhum encaixe é criado.";
+              + "horário: a modalidade escolhida aqui passa a valer para ele, o check-in é carimbado e "
+              + "o atendimento é registrado nele. Nenhum encaixe é criado.";
     }
 
     /// <summary>A capa do que o paciente já tem lançado no dia (parcela 70) — o aviso ANTES da pergunta.</summary>
@@ -340,17 +229,17 @@ public static class AtendimentoDoBalcaoNaTela
     /// <summary>
     /// O mesmo aviso no verbo do MODO (out/2026): na tela de marcar, "Lançar de novo cria OUTRO
     /// atendimento" falava de um gesto que ela não faz — e, com a chave desligada, marcar não
-    /// cria atendimento nem guia nenhuma: cria um segundo HORÁRIO no mesmo dia.
+    /// cria atendimento nenhum: cria um segundo HORÁRIO no mesmo dia.
     /// </summary>
     public static string? AvisoJaLancado(IReadOnlyList<CapaDoDia> capas, DateOnly data, bool marcar, bool criaAtendimento)
     {
         if (capas.Count == 0) return null;
-        var lista = string.Join(" · ", capas.Select(c => $"nº {c.Numero} ({c.Modalidade}, {c.Lancamento} — {c.ResumoGuias})"));
+        var lista = string.Join(" · ", capas.Select(c => $"nº {c.Numero} ({c.Descricao})"));
         if (!marcar)
-            return $"Já lançado em {data:dd/MM}: {lista}. Lançar de novo cria OUTRO atendimento e outro jogo de guias.";
+            return $"Já lançado em {data:dd/MM}: {lista}. Lançar de novo cria OUTRO atendimento.";
         return $"Já tem atendimento em {data:dd/MM}: {lista}. "
                + (criaAtendimento
-                   ? "Marcar de novo cria OUTRO atendimento e outro jogo de guias."
+                   ? "Marcar de novo cria OUTRO atendimento."
                    : "Marcar de novo cria um SEGUNDO horário no mesmo dia.");
     }
 
@@ -358,29 +247,29 @@ public static class AtendimentoDoBalcaoNaTela
     public static string PerguntaDeRepetido(string paciente, IReadOnlyList<CapaDoDia> capas, DateOnly dia, bool marcar)
         => PerguntaDeRepetido(paciente, capas, dia, marcar, criaAtendimento: true);
 
-    /// <summary>A pergunta no verbo do modo — marcar sem a chave cria um HORÁRIO, não guias.</summary>
+    /// <summary>A pergunta no verbo do modo: marcar sem a chave cria um HORÁRIO, não um atendimento.</summary>
     public static string PerguntaDeRepetido(string paciente, IReadOnlyList<CapaDoDia> capas, DateOnly dia, bool marcar, bool criaAtendimento)
     {
         if (marcar && !criaAtendimento)
         {
             var itens = string.Join("\n", capas.Take(4).Select(c =>
-                $"  • Nº {c.Numero} — {c.Modalidade}, {c.Lancamento} — {c.ResumoGuias}"));
-            if (capas.Count > 4) itens += $"\n  • … e mais {capas.Count - 4} atendimento(s)";
+                $"  • Nº {c.Numero}: {c.Descricao}"));
+            if (capas.Count > 4) itens += $"\n  • … e mais {Plural.Contar(capas.Count - 4, "atendimento", "atendimentos")}";
             return $"{paciente} já tem atendimento em {dia:dd/MM/yyyy}:\n\n{itens}\n\n"
                    + "Marcar de novo cria um SEGUNDO horário no mesmo dia.\n\nMarcar mesmo assim?";
         }
         var linhas = string.Join("\n", capas.Take(4).Select(c =>
-            $"  • Nº {c.Numero} — {c.Modalidade}, {c.Lancamento} — {c.ResumoGuias}"));
-        if (capas.Count > 4) linhas += $"\n  • … e mais {capas.Count - 4} atendimento(s)";
+            $"  • Nº {c.Numero}: {c.Descricao}"));
+        if (capas.Count > 4) linhas += $"\n  • … e mais {Plural.Contar(capas.Count - 4, "atendimento", "atendimentos")}";
         var verbo = marcar ? "Marcar" : "Lançar";
         return $"{paciente} já tem atendimento em {dia:dd/MM/yyyy}:\n\n{linhas}\n\n"
-               + $"{verbo} de novo cria OUTRO atendimento — e outro jogo de guias — para o mesmo dia.\n\n"
+               + $"{verbo} de novo cria OUTRO atendimento para o mesmo dia.\n\n"
                + $"{verbo} mesmo assim?";
     }
 
     public static string? AvisoCarteirinha(Paciente p)
         => p.CarteirinhaVencida
-            ? $"A carteirinha de {p.Nome} venceu em {p.ValidadeCarteirinha:dd/MM/yyyy} — o convênio pode recusar a guia."
+            ? $"A carteirinha de {p.Nome} venceu em {p.ValidadeCarteirinha:dd/MM/yyyy} ; o convênio pode recusar o atendimento."
             : null;
 
     /// <summary>A cota de sessões — o aviso que evita a glosa 2006 antes do prejuízo.</summary>
@@ -398,26 +287,6 @@ public static class AtendimentoDoBalcaoNaTela
 
     public static bool AutorizacaoNaUltima(SaldoAutorizacao? saldo) => saldo is { } s && !AutorizacaoCritica(s) && s.NaUltima;
 
-    /// <summary>Guias pendentes de atendimentos anteriores e NCs — para cobrar a guia na hora.</summary>
-    public static string? AvisoPendencias(IReadOnlyList<PendenciaCodigo> pendentes, int naoConformidades)
-    {
-        if (pendentes.Count == 0 && naoConformidades == 0) return null;
-        var partes = new List<string>();
-        if (pendentes.Count > 0)
-        {
-            var itens = string.Join("; ", pendentes.Take(3).Select(p =>
-            {
-                var ordinal = p.Ordem == OrdemCodigo.Segundo ? "2ª" : "1ª";
-                return $"{ordinal} guia de {RotularTipo(p.Tipo).ToLowerInvariant()} de {p.DataPrevista:dd/MM}";
-            }));
-            if (pendentes.Count > 3) itens += $"; +{pendentes.Count - 3}";
-            partes.Add($"{pendentes.Count} guia(s) pendente(s) de baixa — peça o documento ao paciente no próximo contato ({itens}).");
-        }
-        if (naoConformidades > 0)
-            partes.Add($"{naoConformidades} não conformidade(s) — serão reabertas ao lançar (o paciente voltou); cobre a(s) guia(s).");
-        return "Este paciente tem " + string.Join(" ", partes);
-    }
-
     /// <summary>
     /// Os alertas de elegibilidade que a tela JÁ diz por conta própria (carteirinha, cota,
     /// consulta) ficam de fora da lista — o mesmo aviso duas vezes se lê como dois problemas.
@@ -428,10 +297,10 @@ public static class AtendimentoDoBalcaoNaTela
         or ImpedimentoElegibilidade.ConsultaVencida or ImpedimentoElegibilidade.ConsultaARenovar;
 
     public const string SemConvenio =
-        "Sem convênio vinculado — o atendimento não gera guia e não pode ser lançado. Escolha o convênio do paciente — ou marque ESTE atendimento como Particular, acima.";
+        "Sem convênio vinculado: o atendimento não pode ser lançado. Escolha o convênio do paciente, ou marque ESTE atendimento como Particular, acima.";
 
     public static string RecusaSemConvenio(string paciente)
-        => $"{paciente} está sem convênio, e sem convênio o atendimento não gera guia. Escolha o convênio para lançar — "
+        => $"{paciente} está sem convênio, e sem convênio o atendimento não pode ser lançado. Escolha o convênio para lançar, "
            + "ou marque este atendimento como Particular (a escolha \u201CAtendimento por\u201D), se ele paga do bolso.";
 
     public const string SemProfissionalNaMarcacao =
@@ -511,7 +380,7 @@ public static class AtendimentoDoBalcaoNaTela
         if (precisaResponderForma) l.Add("plano ou particular");
         if (!temModalidade) l.Add(marcar ? "o que foi pedido" : "o que foi feito");
         if (consultaSemEspecialidade) l.Add("especialidade");
-        if (infertilidadeSemGuia) l.Add("guia da infertilidade");
+        if (infertilidadeSemGuia) l.Add("classificar a infertilidade");
         if (casal.SemParceiro) l.Add("parceiro(a)");
         if (casal.TitularSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Titular, casal.TitularParticular, casal.Parceiro));
         if (casal.ParceiroSemGuia) l.Add(CasalNaTela.FaltaClassificar(casal.Parceiro, casal.ParceiroParticular, casal.Titular));
@@ -535,7 +404,7 @@ public static class AtendimentoDoBalcaoNaTela
         if (consultaSemEspecialidade)
             return new(OndeFalta.Especialidade, "Falta: a especialidade da consulta", "Escolha a especialidade da consulta no passo 2.");
         if (infertilidadeSemGuia)
-            return new(OndeFalta.Infertilidade, "Falta: a guia da infertilidade", InfertilidadeNaTela.RecusaSemGuia);
+            return new(OndeFalta.Infertilidade, "Falta: classificar a infertilidade", InfertilidadeNaTela.RecusaSemGuia);
         // O CASAL (dez/2026, fatia 1b): escolhido "Casal", faltam o parceiro e a guia de cada um.
         if (casal is { SemParceiro: true })
             return new(OndeFalta.Casal, CasalNaTela.FaltaParceiroBotao, CasalNaAgenda.RecusaSemParceiro);
@@ -563,53 +432,16 @@ public static class AtendimentoDoBalcaoNaTela
 
     // ==================== resultado ====================
 
-    /// <summary>As linhas do resultado: o 1º nasce faturável; o 2º só a partir da data prevista.</summary>
-    public static IReadOnlyList<CodigoGeradoNaTela> CodigosGerados(IEnumerable<CodigoFaturamento> codigos, DateOnly hoje)
-        => codigos.OrderBy(c => c.DataPrevistaFaturamento).ThenBy(c => c.Ordem).Select(c =>
-        {
-            var liberada = c.EstaPendente(hoje);
-            var impedimento = c.Baixado || liberada || c.Status == StatusCodigo.NaoAplicavel
-                ? null : $"Libera em {c.DataPrevistaFaturamento:dd/MM/yyyy}";
-            return new CodigoGeradoNaTela(
-                RotularTipo(c.Tipo),
-                c.EspecialidadeCodigo is { } cod ? CatalogoEspecialidades.Nome(cod) : Travessao,
-                c.Ordem == OrdemCodigo.Segundo ? "2º" : "1º",
-                c.DataPrevistaFaturamento.ToString("dd/MM/yyyy"),
-                RotularForma(c.FormaObtencao),
-                c.Baixado ? "Já baixada pelo faturamento" : impedimento ?? "Liberada — o faturamento já pode dar baixa",
-                c.Baixado, impedimento is not null);
-        }).ToList();
-
-    /// <summary>"1 de 2 guia(s) já baixada(s)… — a próxima libera em…". Nulo sem guia faturável.</summary>
-    public static string? ResumoBaixas(IEnumerable<CodigoFaturamento> codigos, DateOnly hoje)
-    {
-        var faturaveis = codigos.Where(c => c.Status != StatusCodigo.NaoAplicavel).ToList();
-        if (faturaveis.Count == 0) return null;
-        var baixadas = faturaveis.Count(c => c.Baixado);
-        var proxima = faturaveis.Where(c => !c.Baixado && c.DataPrevistaFaturamento > hoje)
-            .OrderBy(c => c.DataPrevistaFaturamento).FirstOrDefault();
-        return $"{baixadas} de {faturaveis.Count} guia(s) já baixada(s) pelo faturamento"
-               + (proxima is null
-                   ? baixadas == faturaveis.Count ? " — nada pendente deste atendimento." : "."
-                   : $" — a próxima libera em {proxima.DataPrevistaFaturamento:dd/MM/yyyy} e entra no painel de pendências do faturamento.");
-    }
-
     /// <summary>O desfecho quando não há pacote/caixa/insumo a decidir.</summary>
-    public static string DesfechoSemDecisao(int guiasGeradas) => guiasGeradas == 0
-        ? "Atendimento registrado — sem guia a faturar."
-        : $"Atendimento registrado — {guiasGeradas} guia(s) no faturamento.";
+    public const string DesfechoSemDecisao = "Atendimento registrado.";
 
     /// <summary>
-    /// O desfecho da marcação, pelo que nasceu junto do horário. O horário PARTICULAR (pela ficha ou
-    /// escolhido neste horário) nunca promete guia (homologação, dez/2026 — Recepção D4).
+    /// O desfecho da marcação, pelo que nasceu junto do horário: com a chave ligada, o
+    /// atendimento já fica registrado; sem ela, só o horário. Não fala de guia (dez/2026).
     /// </summary>
-    public static string DesfechoDaMarcacao(DateTime dataHora, int? guias, bool particular = false) => guias switch
-    {
-        null when particular => $"Horário marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}. Atendimento particular: não há guia.",
-        null => $"Horário marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}. A guia nasce quando o profissional finalizar o atendimento.",
-        0 => "Horário marcado. Este convênio não gera guia (particular).",
-        var g => $"Horário marcado — {g} guia(s) já no faturamento; dá para efetivar no portal antes da sessão."
-    };
+    public static string DesfechoDaMarcacao(DateTime dataHora, bool atendimentoRegistrado, bool particular = false)
+        => $"Horário marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}."
+           + (particular ? " Atendimento particular." : atendimentoRegistrado ? " O atendimento já está registrado." : "");
 
     /// <summary>
     /// "comprovante-ana-e-beto-2026-12-10.pdf": o nome do PDF do comprovante sem espaço nem acento

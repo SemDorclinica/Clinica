@@ -41,7 +41,7 @@ public sealed class PrevisaoDoEstoqueTests
         p.DiasAteAcabar.Should().Be(12);
         p.AcabaLogo.Should().BeTrue();
         p.PedeCompra.Should().BeTrue("o item não tem mínimo, mas acaba em 12 dias");
-        PrevisaoDoEstoque.AcabaEm(p).Should().Be("acaba em 12 dias");
+        PrevisaoDoEstoque.AcabaEm(p).Should().Be("12 dias");
         // Cobre 60 dias de consumo: 600 − 120 no saldo.
         PrevisaoDoEstoque.SugestaoDeCompra(p).Should().Be(480m);
     }

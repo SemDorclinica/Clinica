@@ -25,7 +25,20 @@ public static class PagamentosNaTela
 
     public static bool Recebido(LancamentoFinanceiro l) => l.Status == StatusLancamento.Realizado;
 
-    public static bool Vencido(LancamentoFinanceiro l, DateOnly hoje) => EmAberto(l) && l.EstaVencido(hoje);
+    /// <summary>
+    /// O vencimento que vale, ou nulo. Homologação 21/12/2026 (2ª rodada): a parcela 2/2 de um pacote aparecia
+    /// "vencida em 01/01/0001" — o saldo de uma baixa parcial gravado com o campo de data apagado, antes da recusa
+    /// do D134 (19/12/2026). A linha já gravada diz "sem vencimento" e não conta como vencida.
+    /// </summary>
+    public static DateOnly? VencimentoValido(LancamentoFinanceiro l)
+        => l.DataVencimento is { } v && v.Year >= Domain.Regras.DatasDigitadas.AnoMinimo ? v : null;
+
+    /// <summary>"21/12/2026" ou "sem vencimento".</summary>
+    public static string Vencimento(LancamentoFinanceiro l)
+        => VencimentoValido(l) is { } v ? v.ToString("dd/MM/yyyy", PtBr) : "sem vencimento";
+
+    public static bool Vencido(LancamentoFinanceiro l, DateOnly hoje)
+        => EmAberto(l) && VencimentoValido(l) is { } v && v < hoje;
 
     public static string Situacao(LancamentoFinanceiro l, DateOnly hoje) => l.Status switch
     {
@@ -35,7 +48,7 @@ public static class PagamentosNaTela
                 ? $"Recebido em {l.DataPagamento?.ToString("dd/MM/yyyy", PtBr) ?? "—"} · {forma}"
                 : $"Recebido em {l.DataPagamento?.ToString("dd/MM/yyyy", PtBr) ?? "—"}",
         StatusLancamento.Cancelado => "Cancelado",
-        _ => l.EstaVencido(hoje) ? "Vencido" : "A receber"
+        _ => Vencido(l, hoje) ? "Vencido" : "A receber"
     };
 
     /// <summary>

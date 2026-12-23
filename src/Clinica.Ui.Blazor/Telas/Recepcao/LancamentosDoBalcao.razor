@@ -1,23 +1,23 @@
 @*
   LANÇAMENTOS DO BALCÃO (out/2026, migrado do LancamentosView/LancamentosViewModel do WPF).
 
-  A conferência antes de fechar o balcão: os atendimentos de um período, quem lançou, quantas
-  guias saíram e o que ainda não liberou — e o ESTORNO da sessão lançada por engano, onde o
+  A conferência antes de fechar o balcão: os atendimentos de um período, quem lançou e o
+  ESTORNO da sessão lançada por engano, onde o
   engano é percebido (parcela 94).
 
   O filtro é de CLIENTE, sobre o período já carregado: a consulta do banco é uma só, por
   período (AtendimentosNoPeriodoAsync, com códigos e paciente juntos). O que a tela AFIRMA —
-  a frase da guia, a pendência, a autoria, o teto de 366 dias, o recorte — mora em
+  a autoria, o teto de 366 dias, o recorte — mora em
   LancamentosNaTela, na Application, com teste.
 
-  HORÁRIOS MARCADOS (out/2026): com a guia nascendo só quando o profissional FINALIZA, marcar
+  HORÁRIOS MARCADOS (out/2026): com o atendimento nascendo só quando o profissional FINALIZA, marcar
   não cria atendimento — e a tela, que só lia atendimentos, ficava vazia o dia inteiro enquanto
   a secretária trabalhava. A lista dos horários marcados no período (pelo CriadoEm, com quem
   marcou e o que aconteceu depois) é a outra metade da conferência, e abre primeiro.
 
   A BUSCA e a FICHA DO ATENDIMENTO (nov/2026): a recepção achava o paciente e o nº do
-  atendimento e não tinha onde ver o que foi feito, as guias e o que foi cobrado. O campo
-  filtra o período por nome, nº do atendimento ou nº da guia; quando o texto é um NÚMERO, a
+  atendimento e não tinha onde ver o que foi feito e o que foi cobrado. O campo
+  filtra o período por nome ou nº do atendimento (o nº antigo de guia ainda acha); quando o texto é um NÚMERO, a
   busca vai ao banco em QUALQUER data (quem tem o número na mão não sabe o dia). "Abrir" mostra
   a ficha — DetalheDoAtendimentoForm, só leitura. As regras moram em DetalheDoAtendimentoNaTela.
 *@
@@ -28,7 +28,7 @@
 
 <div class="pagina rec-lancamentos @(Carregando && _carregadas.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Recepção · Atendimento" Titulo="Lançamentos"
-                     Subtitulo="O que foi marcado e o que foi atendido no período — a conferência antes de fechar o balcão. Quem marcou, quem lançou, quantas guias saíram e o que ainda não liberou.">
+                     Subtitulo="O que foi marcado e o que foi atendido no período: a conferência antes de fechar o balcão. Quem marcou e quem lançou.">
         @if (VendoRelatorio)
         {
             <div class="rec-lanc-periodo" role="group" aria-label="Período do relatório">
@@ -65,12 +65,7 @@
             <Kpi Rotulo="Horários marcados" Valor="@_marcacoes.Count.ToString(Formato.PtBr)" Icone="calendario"
                  Nota="@(_marcacoes.Count == 0 ? "Nenhuma marcação no período" : $"{AguardandoAtendimento} aguardando atendimento")" />
             <Kpi Rotulo="Atendimentos" Valor="@_carregadas.Count.ToString(Formato.PtBr)" Icone="lista"
-                 Nota="@(_carregadas.Count == 0 ? "Nenhum lançamento no período" : $"{Operadores} pessoa(s) lançaram")" />
-            <Kpi Rotulo="Guias geradas" Valor="@_carregadas.Sum(l => l.QuantidadeGuias).ToString(Formato.PtBr)" Icone="documento" Tom="neutro"
-                 Nota="@($"{_carregadas.Count(l => l.QuantidadeGuias == 0)} sem guia (particular ou suspensa)")" />
-            <Kpi Rotulo="Guia por liberar" Valor="@ComPendencia.ToString(Formato.PtBr)" Icone="relogio"
-                 Tom="@(ComPendencia > 0 ? "aviso" : "sucesso")" ClasseValor="@(ComPendencia > 0 ? "tom-aviso" : null)"
-                 Nota="Sessões cuja guia ainda não pode ser faturada" />
+                 Nota="@(_carregadas.Count == 0 ? "Nenhum lançamento no período" : (Operadores == 1 ? "1 pessoa lançou" : $"{Operadores} pessoas lançaram"))" />
         </section>
     }
 
@@ -79,7 +74,7 @@
             <button type="button" class="@(VendoMarcacoes ? "ativo" : null)" aria-pressed="@(VendoMarcacoes ? "true" : "false")"
                     title="Os horários marcados no período, com quem marcou" @onclick="() => _vista = VistaMarcacoes">Horários marcados (@_marcacoes.Count)</button>
             <button type="button" class="@(_vista == VistaAtendimentos ? "ativo" : null)" aria-pressed="@(_vista == VistaAtendimentos ? "true" : "false")"
-                    title="Os atendimentos finalizados no período, com as guias" @onclick="() => _vista = VistaAtendimentos">Atendimentos (@_carregadas.Count)</button>
+                    title="Os atendimentos finalizados no período" @onclick="() => _vista = VistaAtendimentos">Atendimentos (@_carregadas.Count)</button>
             <button type="button" class="@(VendoRelatorio ? "ativo" : null)" aria-pressed="@(VendoRelatorio ? "true" : "false")"
                     title="Os horários do período por modalidade, especialidade, convênio, profissional e situação — e a planilha do Excel"
                     @onclick="AbrirRelatorioAsync">Relatório</button>
@@ -94,8 +89,8 @@
             @* À vista nas DUAS listas: quem chega em "Horários marcados" com um número na mão não
                tem de adivinhar que a busca mora na outra. Digitar leva para Atendimentos. *@
             <Campo Rotulo="Buscar atendimento" Classe="rec-lanc-busca">
-                <input class="campo" type="search" @bind:get="_busca" @bind:set="Digitou" @bind:event="oninput" placeholder="Paciente, nº do atendimento ou nº da guia"
-                       aria-label="Buscar por paciente, número do atendimento ou número da guia" autocomplete="off" spellcheck="false"
+                <input class="campo" type="search" @bind:get="_busca" @bind:set="Digitou" @bind:event="oninput" placeholder="Paciente ou nº do atendimento"
+                       aria-label="Buscar por paciente ou número do atendimento" autocomplete="off" spellcheck="false"
                        @onchange="_ => BuscarPorNumeroAsync()" />
             </Campo>
             <Campo Rotulo="Convênio">
@@ -113,14 +108,6 @@
                     @foreach (var o in _operadores) { <option value="@o">@o</option> }
                 </select>
             </Campo>
-            @if (!VendoMarcacoes)
-            {
-                <label class="alternar rec-lanc-alternar" title="As sessões cuja guia ainda não pode ser faturada">
-                    <input type="checkbox" checked="@_filtro.SomenteComPendencia"
-                           @onchange="e => Filtrar(_filtro with { SomenteComPendencia = e.Value is true })" />
-                    Só com guia por liberar
-                </label>
-            }
             @if (_filtro.Ativo)
             {
                 <button type="button" class="botao fantasma" @onclick="() => Filtrar(FiltroInicial)">Limpar filtros</button>
@@ -186,7 +173,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="rodape-lista">O atendimento e as guias nascem quando o profissional finaliza a sessão — aí ela aparece em "Atendimentos".</div>
+            <div class="rodape-lista">O atendimento nasce quando o profissional finaliza a sessão; aí ela aparece em "Atendimentos".</div>
         }
         else if (_falhaDaBusca is not null)
         {
@@ -196,7 +183,7 @@
         {
             @if (_porNumero is not null) { <div class="rodape-lista">@_resumoDaBusca</div> }
             <EstadoVazio Titulo="@(Recortando ? "Nenhum atendimento bate com a busca ou o filtro" : "Nenhum atendimento no período")"
-                         Descricao="@(Recortando ? "Limpe a busca e os filtros para ver o período inteiro. Busca por NÚMERO (do atendimento ou da guia) vale para qualquer data; por nome, só o período escolhido." : "O atendimento nasce quando o profissional finaliza a sessão. O que foi só marcado está em Horários marcados.")"
+                         Descricao="@(Recortando ? "Limpe a busca e os filtros para ver o período inteiro. Busca por NÚMERO do atendimento vale para qualquer data; por nome, só o período escolhido." : "O atendimento nasce quando o profissional finaliza a sessão. O que foi só marcado está em Horários marcados.")"
                          Icone="@(Recortando ? "filtro" : "vazio")" />
         }
         else
@@ -208,7 +195,6 @@
                         <tr>
                             <th class="nao-quebra" style="width:64px">Dia</th>
                             <th>Paciente · modalidade · quem lançou</th>
-                            <th style="width:220px">Guias</th>
                             <th class="nao-quebra" style="width:130px">Atendimento</th>
                             <th style="width:200px">Convênio</th>
                             <th class="direita" style="width:190px"><span class="rec-lanc-oculto">Ações</span></th>
@@ -217,21 +203,17 @@
                     <tbody>
                         @foreach (var l in _linhas)
                         {
-                            <tr @key="l.AtendimentoId" class="@(l.TemPendencia ? "rec-lanc-pendente" : null)">
+                            <tr @key="l.AtendimentoId">
                                 <td class="nao-quebra numero">@(_porNumero is null ? l.DataRotulo : l.Data.ToString("dd/MM/yy"))</td>
                                 <td>
                                     <span class="principal">@l.Paciente</span>
                                     <span class="secundario">@l.Modalidade · @l.Lancamento@(l.Estornado ? " · ESTORNADO" : null)</span>
                                 </td>
-                                <td>
-                                    <span>@l.Guias</span>
-                                    <span class="secundario @(l.TemPendencia ? "rec-lanc-aviso" : null)">@l.Pendencia</span>
-                                </td>
                                 <td class="nao-quebra numero">@l.Numero</td>
                                 <td><Selo Tom="neutro" Dica="@l.Convenio"><span class="rec-lanc-convenio">@l.Convenio</span></Selo></td>
                                 <td class="direita">
                                     <span class="rec-lanc-acoes">
-                                        <button type="button" class="botao mini" title="O que foi feito, as guias e o que foi cobrado neste atendimento"
+                                        <button type="button" class="botao mini" title="O que foi feito e o que foi cobrado neste atendimento"
                                                 @onclick="() => _abrindo = l">Abrir</button>
                                         @if (!l.Estornado)
                                         {
@@ -246,7 +228,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="rodape-lista">O estorno nunca apaga: o atendimento fica marcado e as guias ficam no histórico, com o motivo na trilha.</div>
+            <div class="rodape-lista">O estorno nunca apaga: o atendimento fica marcado e no histórico, com o motivo na trilha.</div>
         }
         }
     </section>
@@ -354,7 +336,6 @@
                             <th style="width:150px">Profissional</th>
                             <th class="nao-quebra" style="width:110px">Situação</th>
                             <th class="nao-quebra" style="width:120px">Atendimento</th>
-                            <th style="width:220px">Guias · baixa</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -373,10 +354,6 @@
                                 <td>@(l.Profissional ?? "—")</td>
                                 <td><Selo Tom="@(l.Situacao switch { StatusAgendamento.Realizado => "sucesso", StatusAgendamento.Faltou => "aviso", StatusAgendamento.Cancelado => "neutro", _ => "info" })">@l.SituacaoTexto</Selo></td>
                                 <td class="nao-quebra numero">@(l.NumeroAtendimento ?? "—")</td>
-                                <td>
-                                    <span>@(l.GuiasTexto.Length > 0 ? l.GuiasTexto : "—")</span>
-                                    @if (l.BaixaTexto.Length > 0) { <span class="secundario">@l.BaixaTexto</span> }
-                                </td>
                             </tr>
                         }
                     </tbody>
@@ -386,7 +363,7 @@
         }
     </text>;
 
-    private static readonly FiltroLancamentos FiltroInicial = new(LancamentosNaTela.Todos, LancamentosNaTela.Todos, LancamentosNaTela.Todos, false);
+    private static readonly FiltroLancamentos FiltroInicial = new(LancamentosNaTela.Todos, LancamentosNaTela.Todos, LancamentosNaTela.Todos);
 
     private DateOnly _de = Hoje;
     private DateOnly _ate = Hoje;
@@ -425,7 +402,6 @@
     private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
     private bool EhHoje => _de == Hoje && _ate == Hoje;
     private static bool PodeEstornar => Pode(Permissao.LancarAtendimento);
-    private int ComPendencia => LancamentosNaTela.ComPendencia(_carregadas);
     private bool VendoMarcacoes => _vista == VistaMarcacoes;
     private int AguardandoAtendimento => _marcacoes.Count(m => m.TomSituacao == "aviso");
     private int Operadores => _carregadas.Select(l => l.Operador).Where(o => o != LancamentosNaTela.SemRegistroDeOperador).Distinct().Count();
@@ -519,8 +495,7 @@
             _filtro = new FiltroLancamentos(
                 LancamentosNaTela.Preservar(_filtro.Convenio, _convenios),
                 LancamentosNaTela.Preservar(_filtro.Modalidade, _modalidades),
-                LancamentosNaTela.Preservar(_filtro.Operador, _operadores),
-                _filtro.SomenteComPendencia);
+                LancamentosNaTela.Preservar(_filtro.Operador, _operadores));
             Aplicar();
             _lido = true;
         }

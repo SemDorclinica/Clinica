@@ -223,13 +223,13 @@
                                     <Icone Nome="imprimir" />Imprimir</button>
                                 @if (SessaoUsuario.Atual.Perfil == PerfilAcesso.Profissional || !Tela.PodeFinalizarSessao)
                                 {
-                                    @* UM botão para o médico: o Salvar dele já grava, conclui o atendimento e gera as
-                                       guias (FolhaDoAtendimento.TentarSalvarAsync) — o nome diz isso, e o "Salvar e
+                                    @* UM botão para o médico: o Salvar dele já grava e conclui o atendimento
+                                       (FolhaDoAtendimento.TentarSalvarAsync) — o nome diz isso, e o "Salvar e
                                        finalizar" do cabeçalho, que fazia o mesmo, não aparece nesta seção. Sem
                                        horário (aberta pela busca) não há o que concluir, e o nome não promete. *@
                                     <button type="button" class="botao primario" disabled="@(!PodeEditar || _ocupado || !f.Carregada)" @onclick="SalvarAsync"
                                             title="@(f.ConcluiAoSalvar
-                                                       ? "Grava a evolução, conclui o atendimento e gera as guias (Ctrl+S)."
+                                                       ? "Grava a evolução e conclui o atendimento (Ctrl+S)."
                                                        : "Grava a evolução no prontuário (Ctrl+S).")">
                                         <Icone Nome="check" />@(f.ConcluiAoSalvar ? "Salvar e concluir sessão" : "Salvar sessão")</button>
                                 }
@@ -247,7 +247,7 @@
                                                 title="Grava a evolução no prontuário sem concluir a sessão (Ctrl+S).">Salvar sessão</button>
                                     }
                                     <button type="button" class="botao primario" disabled="@_ocupado" @onclick="FinalizarAsync"
-                                            title="Grava a evolução, encerra o atendimento e gera as guias aplicáveis.">
+                                            title="Grava a evolução e encerra o atendimento.">
                                         <Icone Nome="check" />@Tela.RotuloFinalizarSessao</button>
                                 }
                             </div>
@@ -776,7 +776,7 @@
                 await escopo.ServiceProvider.GetRequiredService<Clinica.Application.Abstracoes.IAcompanhamentoPacienteService>()
                     .IndicarBsvAsync(SessaoUsuario.Atual.UsuarioId, id);
             _folha.BsvIndicado = true;
-            Informar("Paciente incluído no acompanhamento BSV da recepção.", erro: false);
+            Informar("Indicação de BSV registrada. A recepção a vê na conversa do paciente, na aba WhatsApp.", erro: false);
         }
         catch (Exception ex)
         {

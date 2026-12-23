@@ -119,9 +119,8 @@ internal static partial class Program
             var visiveis = shell.Grupos.SelectMany(g => g.Itens).ToList();
             if (nome.StartsWith("Faturamento"))
             {
-                Conferir(visiveis.Count == 2 && visiveis.Any(i => i.Chave == ChavesSuite.FaturamentoTiss)
-                    && visiveis.Any(i => i.Chave == ChavesSuite.RetornoPacientes),
-                    $"{nome}: guias e acompanhamento compartilhado no menu");
+                Conferir(visiveis.Count == 1 && visiveis.Any(i => i.Chave == ChavesSuite.FaturamentoTiss),
+                    $"{nome}: só as guias no menu");
                 Conferir(shell.TituloTela == "Faturamento de guias" && shell.TelaAtual is Clinica.Desktop.Shell.Componentes.TelaComAbas,
                     $"{nome}: abertura direta no faturamento");
                 var composta = (Clinica.Desktop.Shell.Componentes.TelaComAbas)shell.TelaAtual!;

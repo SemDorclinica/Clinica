@@ -14,59 +14,100 @@
   O que decide (rótulos, nome único, recusa de duplicado, cópia campo a campo, prazos e o
   Salvar que RELÊ o prestador antes de gravar) mora em ConfiguracoesFaturamentoNaTela, na
   Application, com teste.
+
+  21/12/2026: na Gestão esta tela mora DENTRO das Configurações (Embutida): sem cabeçalho e sem abas,
+  os catálogos empilhados com um Salvar só. Prazos e dados da clínica não entram, porque a página já
+  os tem. No app Faturamento nada mudou.
 *@
 @inherits TelaBase
 
-<div class="pagina fat-configuracoes @(_carregando && _carregou ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Faturamento · Configurações" Titulo="Regras e catálogos TISS"
-                     Subtitulo="Configurações globais do faturamento: valem imediatamente em todas as máquinas da clínica.">
-        @if (_pendente)
-        {
-            <Selo Tom="aviso" Dica="Há mudanças na tela que ainda não foram gravadas.">Alterações não salvas</Selo>
-        }
-        <button type="button" class="botao" @onclick="AtualizarAsync" disabled="@(_carregando || _salvando)"><Icone Nome="atualizar" />Atualizar</button>
-        @if (SalvaPeloBotaoPrincipal)
-        {
-            <button type="button" class="botao primario" @onclick="SalvarAsync"
-                    disabled="@(!PodeConfigurar || !_carregou || _naoVerificado || _salvando)"
-                    title="@(PodeConfigurar ? "Ctrl+S" : "Seu acesso não permite alterar as configurações do faturamento.")">
-                <Icone Nome="check" />@(_salvando ? "Salvando…" : "Salvar configurações")
-            </button>
-        }
-    </CabecalhoPagina>
-
-    <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@_mensagem" />
-
-    <section class="cartao lista-cartao">
-        <div class="abas" role="tablist" aria-label="Configurações do faturamento">
-            @foreach (var (aba, rotulo) in Abas)
-            {
-                <button type="button" role="tab" aria-selected="@(_aba == aba ? "true" : "false")" @onclick="() => TrocarAba(aba)">@rotulo</button>
-            }
-        </div>
-
+@if (Embutida)
+{
+    <div class="fat-configuracoes fat-cfg-embutida @(_carregando && _carregou ? "carregando" : null)">
         @if (_naoVerificado)
         {
-            <FalhaDeLeitura Titulo="Não foi possível ler as configurações" Detalhe="@_erroLeitura" AoTentarDeNovo="CarregarAsync" />
+            <FalhaDeLeitura Titulo="Não foi possível ler os convênios e os códigos" Detalhe="@_erroLeitura" AoTentarDeNovo="CarregarAsync" />
         }
         else if (!_carregou)
         {
-            <div class="cartao-corpo"><Esqueleto Altura="260" /></div>
+            <div class="cartao-corpo"><Esqueleto Altura="200" /></div>
         }
         else
         {
-            @switch (_aba)
+            <div hidden="@(!AVista("convenios-lista"))">@AbaConvenios</div>
+            <div hidden="@(!AVista("modalidades"))">@AbaModalidades</div>
+            <div hidden="@(!AVista("especialidades"))">@AbaEspecialidades</div>
+            <div hidden="@(!AVista("tuss"))">@AbaTuss</div>
+            @if (CatalogoAVista)
             {
-                case Aba.Convenios: @AbaConvenios break;
-                case Aba.Prazos: @AbaPrazos break;
-                case Aba.Modalidades: @AbaModalidades break;
-                case Aba.Especialidades: @AbaEspecialidades break;
-                case Aba.Clinica: @AbaClinica break;
-                default: @AbaTuss break;
+                <footer class="cfg-tiss-rodape">
+                    <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@_mensagem" />
+                    <div class="cfg-acoes">
+                        <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(!PodeConfigurar || _salvando)"
+                                title="@(PodeConfigurar ? "Ctrl+S" : "Seu acesso não permite alterar as configurações do faturamento.")">
+                            <Icone Nome="check" />@(_salvando ? "Salvando…" : RotuloSalvar)
+                        </button>
+                        @if (_pendente) { <Selo Tom="aviso" Dica="Convênios, modalidades, especialidades ou códigos TUSS com mudança que ainda não foi gravada.">Não salvo</Selo> }
+                    </div>
+                    <span class="campo-dica">Grava os convênios, as modalidades, as especialidades e os códigos TUSS de uma vez. Vale na hora em todas as máquinas.</span>
+                </footer>
             }
         }
-    </section>
-</div>
+    </div>
+}
+else
+{
+    <div class="pagina fat-configuracoes @(_carregando && _carregou ? "carregando" : null)">
+        <CabecalhoPagina Sobretitulo="Faturamento · Configurações" Titulo="Regras e catálogos TISS"
+                         Subtitulo="Configurações globais do faturamento: valem imediatamente em todas as máquinas da clínica.">
+            @if (_pendente)
+            {
+                <Selo Tom="aviso" Dica="Há mudanças na tela que ainda não foram gravadas.">Alterações não salvas</Selo>
+            }
+            <button type="button" class="botao" @onclick="AtualizarAsync" disabled="@(_carregando || _salvando)"><Icone Nome="atualizar" />Atualizar</button>
+            @if (SalvaPeloBotaoPrincipal)
+            {
+                <button type="button" class="botao primario" @onclick="SalvarAsync"
+                        disabled="@(!PodeConfigurar || !_carregou || _naoVerificado || _salvando)"
+                        title="@(PodeConfigurar ? "Ctrl+S" : "Seu acesso não permite alterar as configurações do faturamento.")">
+                    <Icone Nome="check" />@(_salvando ? "Salvando…" : "Salvar configurações")
+                </button>
+            }
+        </CabecalhoPagina>
+
+        <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@_mensagem" />
+
+        <section class="cartao lista-cartao">
+            <div class="abas" role="tablist" aria-label="Configurações do faturamento">
+                @foreach (var (aba, rotulo) in Abas)
+                {
+                    <button type="button" role="tab" aria-selected="@(_aba == aba ? "true" : "false")" @onclick="() => TrocarAba(aba)">@rotulo</button>
+                }
+            </div>
+
+            @if (_naoVerificado)
+            {
+                <FalhaDeLeitura Titulo="Não foi possível ler as configurações" Detalhe="@_erroLeitura" AoTentarDeNovo="CarregarAsync" />
+            }
+            else if (!_carregou)
+            {
+                <div class="cartao-corpo"><Esqueleto Altura="260" /></div>
+            }
+            else
+            {
+                @switch (_aba)
+                {
+                    case Aba.Convenios: @AbaConvenios break;
+                    case Aba.Prazos: @AbaPrazos break;
+                    case Aba.Modalidades: @AbaModalidades break;
+                    case Aba.Especialidades: @AbaEspecialidades break;
+                    case Aba.Clinica: @AbaClinica break;
+                    default: @AbaTuss break;
+                }
+            }
+        </section>
+    </div>
+}
 
 @if (_editando is { } convenio)
 {
@@ -86,13 +127,42 @@
 }
 
 @code {
+    /// <summary>Dentro das Configurações da Gestão: sem cabeçalho nem abas; quem responde ao teclado é a página de fora.</summary>
+    [Parameter] public bool Embutida { get; set; }
+    /// <summary>Quais blocos a busca da página de fora deixou à vista (chaves de IndiceDasConfiguracoes). Nulo mostra todos.</summary>
+    [Parameter] public Func<string, bool>? Mostra { get; set; }
+    /// <summary>Mudou o "não salvo": a página de fora redesenha o selo e o índice dela.</summary>
+    [Parameter] public EventCallback AoMudar { get; set; }
+
+    /// <summary>Há edição que ainda não foi gravada? (lido pela página que embute)</summary>
+    public bool Pendente => !Descartada && _pendente;
+
+    /// <summary>O Ctrl+S da página de fora: o mesmo Salvar do botão, com as mesmas barreiras.</summary>
+    public async Task SalvarPelaPaginaAsync()
+    {
+        await SalvarAsync();
+        StateHasChanged();
+    }
+
+    /// <summary>O Atualizar da página de fora, que já perguntou se pode descartar.</summary>
+    public async Task RelerPelaPaginaAsync()
+    {
+        if (Descartada) return;
+        await CarregarAsync();
+        StateHasChanged();
+    }
+
+    private bool AVista(string bloco) => Mostra?.Invoke(bloco) ?? true;
+    private bool CatalogoAVista => AVista("convenios-lista") || AVista("modalidades") || AVista("especialidades") || AVista("tuss");
+    private string RotuloSalvar => Embutida ? "Salvar convênios e códigos" : "Salvar configurações";
+
     // ============================ Abas ============================
 
     private RenderFragment AbaConvenios => @<text>
         <div class="fat-cfg-topo">
             <div>
                 <h2>Convênios atendidos</h2>
-                <p>Cada linha é uma operadora. Abra uma delas para dar nome, escolher a regra de faturamento que ela segue, definir a forma do número da guia e cadastrar o particular. Lembre de clicar em “Salvar configurações” ao terminar.</p>
+                <p>Cada linha é uma operadora. Abra uma delas para dar nome, escolher a regra de faturamento que ela segue, definir a forma do número da guia e cadastrar o particular. Lembre de clicar em “@RotuloSalvar” ao terminar.</p>
             </div>
             <div class="fat-cfg-acoes">
                 <button type="button" class="botao" @onclick="() => _regrasFamilia = true"
@@ -195,11 +265,6 @@
                     </Campo>
                 </div>
                 <span class="campo-dica">O prazo de decisão conta a partir de a guia VIRAR pendente (a data prevista de faturamento), não do atendimento: o 2º código só existe 24 h depois, e contar do atendimento cobraria decisão sobre uma guia que ninguém tinha como tirar.</span>
-                <div class="campos tres">
-                    <Campo Rotulo="Guia vencida na agenda (dias)" Dica="De 1 a 365. A guia pendente de baixa há MAIS que isto vira o aviso em azul neon da Recepção (Agenda do dia, Grade e Visão geral). Padrão 10.">
-                        <input class="campo" inputmode="numeric" maxlength="3" @bind="_diasGuiaVencida" @bind:event="oninput" @bind:after="MarcarPendentePrazos" />
-                    </Campo>
-                </div>
                 <label class="alternar"><input type="checkbox" @bind="_aplicaConsultas" @bind:after="MarcarPendentePrazos" /> A rodada de pendências também cobra consultas a renovar</label>
                 <label class="alternar"><input type="checkbox" @bind="_aplicaCarteirinhas" @bind:after="MarcarPendentePrazos" /> A rodada de pendências também cobra carteirinhas vencidas</label>
                 <Aviso Tom="@(_mensagemPrazosEhErro ? "erro" : "sucesso")" Texto="@_mensagemPrazos" />
@@ -253,7 +318,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="rodape-lista">As modalidades embutidas não podem ser excluídas nem trocar de comportamento — apenas renomeadas ou desativadas. Lembre de clicar em “Salvar configurações” ao terminar.</div>
+        <div class="rodape-lista">As modalidades embutidas não podem ser excluídas nem trocar de comportamento — apenas renomeadas ou desativadas. Lembre de clicar em “@RotuloSalvar” ao terminar.</div>
     </text>;
 
     private RenderFragment AbaEspecialidades => @<text>
@@ -302,7 +367,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="rodape-lista">As especialidades embutidas (usadas na rotação da Petrobras) não podem ser excluídas — apenas renomeadas ou desativadas. A guia interna padrão vem escolhida só para paciente mulher; para homem, a recepção escolhe. Lembre de clicar em “Salvar configurações” ao terminar.</div>
+        <div class="rodape-lista">As especialidades embutidas (usadas na rotação da Petrobras) não podem ser excluídas — apenas renomeadas ou desativadas. A guia interna padrão vem escolhida só para paciente mulher; para homem, a recepção escolhe. Lembre de clicar em “@RotuloSalvar” ao terminar.</div>
     </text>;
 
     private RenderFragment AbaClinica => @<text>
@@ -342,7 +407,7 @@
             <div class="fat-cfg-topo sem-borda">
                 <div>
                     <h2>Códigos TUSS</h2>
-                    <p>Código TUSS de cada procedimento, usado no lote TISS. Pode variar conforme a operadora. Grava pelo “Salvar configurações”.</p>
+                    <p>Código TUSS de cada procedimento, usado no lote TISS. Pode variar conforme a operadora. Grava pelo “@RotuloSalvar”.</p>
                 </div>
             </div>
             <div class="campos tres">
@@ -377,9 +442,15 @@
     private List<EspecialidadeCadastro> _especialidades = [];
     private Dictionary<TipoCodigo, string?> _tuss = new();
 
+    /// <summary>Convênios, modalidades, especialidades e códigos como estão no banco: cópias, nunca os objetos do serviço.</summary>
+    private sealed record Catalogos(List<ParametroConvenio> Familias, List<ConvenioCadastro> Convenios,
+        List<ModalidadeCadastro> Modalidades, List<EspecialidadeCadastro> Especialidades, Dictionary<TipoCodigo, string?> Tuss);
+
+    /// <summary>O que esta tela viu ao abrir: o Salvar manda só as linhas mudadas aqui (MudancasDaTela).</summary>
+    private Catalogos? _comoAbriu;
+
     // Prazos (componente RegrasFaturamento do WPF): texto como a pessoa digita.
     private string? _janela, _glosa, _rodada;
-    private string? _diasGuiaVencida;
     private bool _aplicaConsultas, _aplicaCarteirinhas, _prazosCarregados, _prazosPendentes;
     private string? _mensagemPrazos;
     private bool _mensagemPrazosEhErro;
@@ -451,7 +522,7 @@
             ? Task.CompletedTask
             : CarregarAsync(silencioso: true);
 
-    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho switch
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => Embutida ? Task.CompletedTask : atalho switch
     {
         AtalhoDeTela.Salvar => _aba switch
         {
@@ -465,7 +536,13 @@
 
     private void TrocarAba(Aba aba) => _aba = aba;
 
-    private void MarcarPendente() { _pendente = true; _mensagem = null; }
+    private void MarcarPendente()
+    {
+        var primeira = !_pendente;
+        _pendente = true;
+        _mensagem = null;
+        if (primeira && Embutida) _ = AoMudar.InvokeAsync();
+    }
     private void MarcarPendentePrazos() { _prazosPendentes = true; _mensagemPrazos = null; }
 
     private async Task AtualizarAsync()
@@ -479,6 +556,35 @@
     }
 
     private async Task CarregarAsync() => await CarregarAsync(silencioso: false);
+
+    /// <summary>Em FILA, no mesmo escopo: os serviços dividem o DbContext.</summary>
+    private static async Task<Catalogos> LerCatalogosAsync(IServiceProvider sp)
+    {
+        var parametros = sp.GetRequiredService<ParametrosService>();
+        var snap = await parametros.ObterAsync();
+        var convenios = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
+        var modalidades = await sp.GetRequiredService<ModalidadeCatalogoService>().ListarAsync();
+        var especialidades = await sp.GetRequiredService<EspecialidadeCatalogoService>().ListarAsync();
+        var prestador = await parametros.ObterPrestadorAsync();
+        return new(
+            snap.Todos.OrderBy(p => p.Convenio).Select(ConfiguracoesFaturamentoNaTela.Copia).ToList(),
+            convenios.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList(),
+            modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList(),
+            especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList(),
+            ConfiguracoesFaturamentoNaTela.CodigosTussDaTela.ToDictionary(t => t.Tipo, t => (string?)prestador.CodigoTuss(t.Tipo)));
+    }
+
+    private void PublicarCatalogos(Catalogos lidos)
+    {
+        _comoAbriu = lidos;
+        _familias = lidos.Familias.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
+        _convenios = lidos.Convenios.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
+        _modalidades = lidos.Modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
+        _especialidades = lidos.Especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
+        _tuss = new(lidos.Tuss);
+        // O formulário aberto edita a linha no lugar: as cópias são novas, e ele passa a editar a nova.
+        if (_editando is { } aberto) _editando = _convenios.FirstOrDefault(c => c.Codigo == aberto.Codigo);
+    }
 
     /// <summary>
     /// Tudo numa leitura, SEQUENCIAL no mesmo escopo (o DbContext não aceita duas operações ao
@@ -496,13 +602,10 @@
             var sp = escopo.ServiceProvider;
             var parametros = sp.GetRequiredService<ParametrosService>();
 
-            var snap = await parametros.ObterAsync();
-            var convenios = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
-            var modalidades = await sp.GetRequiredService<ModalidadeCatalogoService>().ListarAsync();
-            var especialidades = await sp.GetRequiredService<EspecialidadeCatalogoService>().ListarAsync();
+            var catalogos = await LerCatalogosAsync(sp);
             var prestador = await parametros.ObterPrestadorAsync();
 
-            int janela = 0, glosa = 0, rodada = 0, diasGuiaVencida = Clinica.Application.Modelos.AvisosDeVencido.DiasGuiaVencidaPadrao;
+            int janela = 0, glosa = 0, rodada = 0;
             bool aplicaConsultas = false, aplicaCarteirinhas = false;
             var podePrazos = PodePrazos;
             if (podePrazos)
@@ -510,19 +613,13 @@
                 janela = await parametros.ObterJanelaAlertaConsultaAsync();
                 glosa = await parametros.ObterPrazoRecursoGlosaAsync();
                 rodada = await parametros.ObterIntervaloRodadaPendenciasAsync();
-                diasGuiaVencida = await parametros.ObterDiasGuiaVencidaAsync();
                 aplicaConsultas = await parametros.ObterRodadaAplicaConsultasAsync();
                 aplicaCarteirinhas = await parametros.ObterRodadaAplicaCarteirinhasAsync();
             }
             if (geracao != _geracao || Descartada) return;
 
             // Cópias — a tela edita as SUAS, e o Salvar grava cópias de novo (a regra 3).
-            _familias = snap.Todos.OrderBy(p => p.Convenio).Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
-            _convenios = convenios.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
-            _modalidades = modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
-            _especialidades = especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList();
-            _tuss = ConfiguracoesFaturamentoNaTela.CodigosTussDaTela
-                .ToDictionary(t => t.Tipo, t => (string?)prestador.CodigoTuss(t.Tipo));
+            PublicarCatalogos(catalogos);
             _pendente = false;
 
             if (podePrazos)
@@ -530,7 +627,6 @@
                 _janela = janela.ToString(CultureInfo.InvariantCulture);
                 _glosa = glosa.ToString(CultureInfo.InvariantCulture);
                 _rodada = rodada.ToString(CultureInfo.InvariantCulture);
-                _diasGuiaVencida = diasGuiaVencida.ToString(CultureInfo.InvariantCulture);
                 _aplicaConsultas = aplicaConsultas;
                 _aplicaCarteirinhas = aplicaCarteirinhas;
                 _prazosCarregados = true;
@@ -701,15 +797,34 @@
             var sp = escopo.ServiceProvider;
             var parametros = sp.GetRequiredService<ParametrosService>();
 
-            await parametros.SalvarAsync(_familias.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
-            await parametros.SalvarCodigosTussAsync(_tuss);
-            await sp.GetRequiredService<ConvenioCatalogoService>().SalvarAsync(_convenios.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
-            await sp.GetRequiredService<ModalidadeCatalogoService>().SalvarAsync(_modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
-            await sp.GetRequiredService<EspecialidadeCatalogoService>().SalvarAsync(_especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia).ToList());
-            // A lista mostra o que foi gravado: nome em branco virou o padrão da família no serviço (D16).
-            foreach (var c in _convenios) c.Nome = ConvenioCatalogoService.NomeGravado(c);
+            // Só o que ESTA tela mudou: regravar a lista inteira desfazia o convênio que outra pessoa ajustou (ou trazia de
+            // volta a modalidade que ela excluiu) enquanto esta página estava aberta. Mudado aqui e lá: recusa, e nada é gravado.
+            var banco = await LerCatalogosAsync(sp);
+            var abriu = _comoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var familias = m.Linhas(_familias.Select(ConfiguracoesFaturamentoNaTela.Copia), abriu.Familias, banco.Familias, x => x.Convenio.ToString(), x => x.Nome);
+            var convenios = m.Linhas(_convenios.Select(ConfiguracoesFaturamentoNaTela.Copia), abriu.Convenios, banco.Convenios, x => x.Codigo, x => x.Nome);
+            var modalidades = m.Linhas(_modalidades.Select(ConfiguracoesFaturamentoNaTela.Copia), abriu.Modalidades, banco.Modalidades, x => x.Codigo, x => x.Nome);
+            var especialidades = m.Linhas(_especialidades.Select(ConfiguracoesFaturamentoNaTela.Copia), abriu.Especialidades, banco.Especialidades, x => x.Codigo, x => x.Nome);
+            var tuss = new Dictionary<TipoCodigo, string?>();
+            foreach (var (tipo, rotulo) in ConfiguracoesFaturamentoNaTela.CodigosTussDaTela)
+            {
+                var noBanco = banco.Tuss.GetValueOrDefault(tipo);
+                var codigo = m.Valor(_tuss.GetValueOrDefault(tipo), abriu.Tuss.GetValueOrDefault(tipo), noBanco, $"o código TUSS de {rotulo}");
+                if (!MudancasDaTela.Igual(codigo, noBanco)) tuss[tipo] = codigo;
+            }
+            m.Conferir();
+
+            if (familias.Count > 0) await parametros.SalvarAsync(familias);
+            if (tuss.Count > 0) await parametros.SalvarCodigosTussAsync(tuss);
+            if (convenios.Count > 0) await sp.GetRequiredService<ConvenioCatalogoService>().SalvarAsync(convenios);
+            if (modalidades.Count > 0) await sp.GetRequiredService<ModalidadeCatalogoService>().SalvarAsync(modalidades);
+            if (especialidades.Count > 0) await sp.GetRequiredService<EspecialidadeCatalogoService>().SalvarAsync(especialidades);
+            // A tela mostra o que ficou GRAVADO: o nome em branco que virou o padrão da família (D16) e o que os outros mudaram.
+            PublicarCatalogos(await LerCatalogosAsync(sp));
 
             _pendente = false;
+            if (Embutida) await AoMudar.InvokeAsync();
             _mensagem = "Configurações salvas. Valem imediatamente em todas as máquinas.";
             _mensagemEhErro = false;
             Notificacoes.Sucesso("Configurações salvas.");
@@ -752,12 +867,6 @@
             _mensagemPrazosEhErro = true; AvisarRecusa(_mensagemPrazos);
             return;
         }
-        if (Clinica.Application.Modelos.AvisosDeVencido.LerPrazo(_diasGuiaVencida, out var erroVencida) is not { } diasGuiaVencida)
-        {
-            _mensagemPrazos = erroVencida;
-            _mensagemPrazosEhErro = true; AvisarRecusa(_mensagemPrazos);
-            return;
-        }
 
         _salvando = true;
         try
@@ -767,7 +876,6 @@
             await p.SalvarJanelaAlertaConsultaAsync(prazos.JanelaAlertaConsultaDias);
             await p.SalvarPrazoRecursoGlosaAsync(prazos.PrazoRecursoGlosaDias);
             await p.SalvarIntervaloRodadaPendenciasAsync(prazos.IntervaloRodadaPendenciasDias);
-            await p.SalvarDiasGuiaVencidaAsync(diasGuiaVencida);
             await p.SalvarRodadaAplicaAsync(_aplicaConsultas, _aplicaCarteirinhas);
             _prazosPendentes = false;
             _mensagemPrazos = "Regras de faturamento salvas.";

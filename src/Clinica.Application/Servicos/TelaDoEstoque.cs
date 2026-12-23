@@ -43,13 +43,33 @@ public static class TelaDoEstoque
     /// <summary>Custo médio sem entrada com custo é "—": o item não tem preço conhecido, não preço zero.</summary>
     public static string CustoMedio(SaldoItemEstoque s) => s.CustoMedio is { } c ? Dinheiro(c) : "—";
 
-    /// <summary>A busca casa o nome, códigos, fabricante, apresentação, local, grupo e uso.</summary>
+    /// <summary>
+    /// A busca casa o nome, códigos, fabricante, apresentação, local, grupo e uso. Cada palavra digitada tem de ser o
+    /// COMEÇO de uma palavra do cadastro, e todas valem juntas (<see cref="Busca.CasaPalavras"/>; homologação
+    /// 21/12/2026: "armário 2" trazia os itens do Armário 1, porque o "2" casava dentro de "0,25" e de "AG2530").
+    /// </summary>
     public static bool CasaBusca(SaldoItemEstoque s, string? termo)
-    {
-        var t = termo?.Trim();
-        return string.IsNullOrEmpty(t)
-            || (s.TextoBusca + " " + Cadastro(s)).Contains(t, StringComparison.CurrentCultureIgnoreCase);
-    }
+        => Busca.CasaPalavras(s.TextoBusca + " " + Cadastro(s), termo);
+
+    /// <summary>
+    /// A contagem ao lado da busca, DENTRO do chip (homologação 21/12/2026: com "Abaixo do mínimo" ligado, a tela
+    /// dizia "0 de 14 item(ns) na busca", contando o estoque inteiro): "Busca: 0 de 2 itens abaixo do mínimo".
+    /// </summary>
+    public static string ResumoDaBusca(int achados, int noRecorte, RecorteDoEstoque recorte)
+        => $"Busca: {achados.ToString(PtBr)} de {Plural.Contar(noRecorte, "item", "itens")}" + recorte switch
+        {
+            RecorteDoEstoque.AbaixoDoMinimo => " abaixo do mínimo",
+            RecorteDoEstoque.Vencendo => Plural.Palavra(noRecorte, " que vence logo", " que vencem logo"),
+            _ => ""
+        };
+
+    /// <summary>
+    /// "abaixo do mínimo" (saldo menor que o mínimo), "no mínimo" (igual) ou nulo (sem mínimo, ou acima dele).
+    /// Homologação 21/12/2026: o Álcool com 5 fr e mínimo 6 aparecia em Compras como "no mínimo". A mesma frase vai
+    /// à tela e à lista de compras em CSV.
+    /// </summary>
+    public static string? SituacaoDoMinimo(SaldoItemEstoque s)
+        => !s.AbaixoDoMinimo ? null : s.Saldo < s.EstoqueMinimo ? "abaixo do mínimo" : "no mínimo";
 
     /// <summary>
     /// A frase do cabeçalho. A tela abre pelos ALERTAS: quem entra aqui quer saber o que
@@ -59,13 +79,19 @@ public static class TelaDoEstoque
     {
         var sem = abaixoDoMinimo == 0 && lotesVencendo == 0;
         return (sem
-            ? $"{itens} item(ns) no estoque — nada abaixo do mínimo nem vencendo."
-            : $"{abaixoDoMinimo} item(ns) para repor · {lotesVencendo} lote(s) vencendo ou vencidos.", sem);
+            ? $"{Itens(itens)} no estoque — nada abaixo do mínimo nem vencendo."
+            : $"{Itens(abaixoDoMinimo)} para repor · {(lotesVencendo == 1 ? "1 lote vencendo ou vencido" : $"{lotesVencendo} lotes vencendo ou vencidos")}.", sem);
     }
 
-    /// <summary>"VENCIDO" ou "vence em N dia(s)".</summary>
+    private static string Itens(int n) => n == 1 ? "1 item" : $"{n} itens";
+
+    /// <summary>"VENCIDO", "vence amanhã" ou "vence em N dias" (sem o "dia(s)").</summary>
     public static string SituacaoDoLote(ValidadeProxima v, DateOnly hoje)
-        => v.Vencido(hoje) ? "VENCIDO" : $"vence em {v.DiasRestantes(hoje)} dia(s)";
+    {
+        if (v.Vencido(hoje)) return "VENCIDO";
+        var dias = v.DiasRestantes(hoje);
+        return dias switch { 0 => "vence hoje", 1 => "vence amanhã", _ => $"vence em {dias} dias" };
+    }
 
     /// <summary>
     /// Quanto comprar: até o MÁXIMO cadastrado, ou o DOBRO do mínimo quando não há máximo —
@@ -148,7 +174,7 @@ public static class TelaDoEstoque
 
         var resumo = maisRecentePrimeiro.Count == 0
             ? "Nenhum movimento registrado."
-            : $"{maisRecentePrimeiro.Count} movimento(s) · saldo atual {Quantidade(saldo)}";
+            : $"{Plural.Contar(maisRecentePrimeiro.Count, "movimento", "movimentos")} · saldo atual {Quantidade(saldo)}";
         return new ExtratoDoItem(linhas, saldo, resumo);
     }
 
@@ -170,10 +196,228 @@ public static class TelaDoEstoque
         if (m.FatorConversao is > 1 or < 1)
             partes.Add($"{Quantidade(m.QuantidadeInformada ?? 0m)} {m.UnidadeInformada} × {Quantidade(m.FatorConversao.Value)} unidades");
         if (m.LancamentoFinanceiroId is { } conta) partes.Add($"compra vinculada à conta #{conta}");
-        if (m.Tipo == TipoMovimentoEstoque.Ajuste)
+        if (m.Tipo == TipoMovimentoEstoque.Ajuste && !EhEstorno(m))
             partes.Add(m.AjusteParaCima == true ? "contagem achou a mais" : "contagem achou a menos");
         return partes.Count == 0 ? "—" : string.Join(" · ", partes);
     }
+
+    // ==================== Recortes do setor Estoque e compras (21/12/2026) ====================
+    //
+    // Lucas, 21/12/2026: "Estoque e compras melhorar também e diminuir sub abas, no máximo 3". As seis abas
+    // (Saldos, Abaixo do mínimo, Validades, Movimentos, Inventário, Compras) viraram três: ESTOQUE (os saldos, com
+    // o que está abaixo do mínimo e o que vence como filtro na mesma tela), MOVIMENTOS (entradas, saídas, perdas
+    // e contagens de inventário num registro só) e COMPRAS. O filtro é chip, nunca aba dentro de aba. As chaves
+    // antigas seguem abrindo, cada uma já no recorte certo (<see cref="RecorteDaChave"/>).
+
+    /// <summary>
+    /// O recorte em que cada chave antiga abre. Só as do setor; o que não é dele (null, "compras", "materiais",
+    /// "custo") devolve nulo para os dois recortes.
+    /// </summary>
+    public static (RecorteDoEstoque? Estoque, RecorteDosMovimentos? Movimentos) RecorteDaChave(string? foco) => foco switch
+    {
+        "saldos" => (RecorteDoEstoque.Todos, null),
+        "minimo" => (RecorteDoEstoque.AbaixoDoMinimo, null),
+        "validades" => (RecorteDoEstoque.Vencendo, null),
+        "movimentos" => (null, RecorteDosMovimentos.Todos),
+        "inventario" => (null, RecorteDosMovimentos.Inventario),
+        _ => (null, null)
+    };
+
+    /// <summary>
+    /// Os itens que o chip mostra. "Abaixo do mínimo" é a mesma regra do cartão (<see cref="SaldoItemEstoque.AbaixoDoMinimo"/>,
+    /// que já deixa o inativo de fora); "Vence logo" é o item com algum lote vencido ou a vencer na janela, com saldo.
+    /// </summary>
+    public static IReadOnlyList<SaldoItemEstoque> ItensDoRecorte(IReadOnlyList<SaldoItemEstoque> saldos,
+        IReadOnlyList<ValidadeProxima> validades, RecorteDoEstoque recorte, string? busca)
+    {
+        var vencendo = validades.Select(v => v.ItemId).ToHashSet();
+        return saldos.Where(s => CasaBusca(s, busca) && recorte switch
+        {
+            RecorteDoEstoque.AbaixoDoMinimo => s.AbaixoDoMinimo,
+            RecorteDoEstoque.Vencendo => vencendo.Contains(s.ItemId),
+            _ => true
+        }).ToList();
+    }
+
+    /// <summary>Quantos itens cada chip tem, para a contagem aparecer ANTES do clique.</summary>
+    public static int ContarItens(IReadOnlyList<SaldoItemEstoque> saldos, IReadOnlyList<ValidadeProxima> validades,
+        RecorteDoEstoque recorte) => ItensDoRecorte(saldos, validades, recorte, null).Count;
+
+    /// <summary>Os lotes que vencem de um item, do que vence primeiro (o selo da linha no chip "Vence logo").</summary>
+    public static IReadOnlyList<ValidadeProxima> LotesDoItem(IReadOnlyList<ValidadeProxima> validades, int itemId)
+        => validades.Where(v => v.ItemId == itemId).OrderBy(v => v.Validade).ToList();
+
+    /// <summary>
+    /// "lote AL-0425 · 8 un · vence em 20 dias": o que o item tem na prateleira para descartar ou usar primeiro. A
+    /// unidade vai junto (homologação 21/12/2026: "lote AL-0425 · 5" não dizia 5 o quê).
+    /// </summary>
+    public static string DescricaoDoLote(ValidadeProxima v, DateOnly hoje, string? unidade = null)
+        => string.Join(" · ", new[]
+        {
+            string.IsNullOrWhiteSpace(v.Lote) ? "sem nº de lote" : $"lote {v.Lote}",
+            string.IsNullOrWhiteSpace(unidade) ? Quantidade(v.Quantidade) : QuantidadeComUnidade(v.Quantidade, unidade),
+            SituacaoDoLote(v, hoje)
+        });
+
+    /// <summary>
+    /// Os lotes que vencem logo de um item, e quanto do saldo fica de fora deles (homologação 21/12/2026: "sem lote · 7"
+    /// num item com saldo 9 parecia conta errada). O chip "Vence logo" mostra só os lotes vencidos ou a vencer em
+    /// <see cref="EstoqueService.DiasAlertaValidade"/> dias; o resto do saldo está em lotes que vencem depois ou que
+    /// entraram sem validade — e a linha agora diz isso.
+    /// </summary>
+    public static string DescricaoDosLotes(IReadOnlyList<ValidadeProxima> lotes, SaldoItemEstoque s, DateOnly hoje)
+    {
+        var texto = string.Join(" | ", lotes.Select(v => DescricaoDoLote(v, hoje, s.Unidade)));
+        var fora = s.Saldo - lotes.Sum(v => v.Quantidade);
+        return fora > 0
+            ? $"{texto} | outros {QuantidadeComUnidade(fora, s.Unidade)} vencem depois de {EstoqueService.DiasAlertaValidade} dias ou não têm validade"
+            : texto;
+    }
+
+    // ==================== Formulário de movimento ====================
+
+    /// <summary>
+    /// Por que o formulário não oferece este tipo de movimento para o item (nulo quando oferece). O item inativo
+    /// não se movimenta (o serviço recusa: "Reative o item antes…"); a saída de ROTINA de item só de procedimentos
+    /// também não (<see cref="EstoqueService.RecusaDaSaidaDeRotina"/>). O formulário desliga o tipo com a frase,
+    /// em vez de deixá-la para depois do Registrar (homologação 21/12/2026).
+    /// </summary>
+    public static string? RecusaDoTipo(ItemEstoque item, TipoMovimentoEstoque tipo)
+        => !item.Ativo ? "Item inativo: reative-o no cadastro (Editar) antes de movimentar."
+            : tipo == TipoMovimentoEstoque.Saida ? EstoqueService.RecusaDaSaidaDeRotina(item)
+            : null;
+
+    /// <summary>A sugestão do campo de lote: "AL-0425 — 5 un, vence 01/02/2027" (ou "sem validade").</summary>
+    public static string DescricaoDoLoteComSaldo(LoteComSaldo l, string unidade)
+        => $"{(string.IsNullOrWhiteSpace(l.Lote) ? "sem nº de lote" : l.Lote)} — {QuantidadeComUnidade(l.Quantidade, unidade)}, "
+           + (l.Validade is { } v ? $"vence {v.ToString("dd/MM/yyyy", PtBr)}" : "sem validade");
+
+    // ==================== Contagem (inventário) ====================
+
+    /// <summary>
+    /// A diferença que a contagem digitada dá, ANTES de gravar (homologação 21/12/2026: o formulário só dizia o saldo
+    /// do sistema, e quem contava não via se a conta batia). Nula enquanto não há número legível ou ele é negativo.
+    /// </summary>
+    public static ContagemNaTela Contagem(string? contado, decimal saldo, string unidade)
+    {
+        if (string.IsNullOrWhiteSpace(contado) || !LeituraDeValores.TentarLerNumero(contado, out var q))
+            return new(null, null);
+        if (q < 0m) return new(null, "A contagem não pode ser negativa.");
+        var d = q - saldo;
+        return d == 0m
+            ? new(0m, "Bate com o sistema: nada será registrado.")
+            : d > 0m
+                ? new(d, $"Diferença: +{QuantidadeComUnidade(d, unidade)} — a contagem achou a mais, e o acerto soma ao saldo.")
+                : new(d, $"Diferença: −{QuantidadeComUnidade(-d, unidade)} — a contagem achou a menos, e o acerto tira do saldo.");
+    }
+
+    /// <summary>O teto do período da aba Movimentos: um ano. Mais que isso é exportação, não consulta.</summary>
+    public const int MaximoDiasMovimentos = 366;
+
+    /// <summary>A recusa do período da aba Movimentos, dita ao lado das datas; nulo quando o período vale.</summary>
+    public static string? RecusaDoPeriodoMovimentos(DateOnly de, DateOnly ate)
+        => ate < de ? "A data final é anterior à inicial."
+            : ate.DayNumber - de.DayNumber + 1 > MaximoDiasMovimentos ? $"Escolha um período de até {MaximoDiasMovimentos} dias."
+            : null;
+
+    /// <summary>Se o movimento pertence ao chip. "Inventário" é o acerto pela contagem (<see cref="TipoMovimentoEstoque.Ajuste"/>).</summary>
+    public static bool CasaRecorte(MovimentoEstoque m, RecorteDosMovimentos recorte) => recorte switch
+    {
+        RecorteDosMovimentos.Entradas => m.Tipo == TipoMovimentoEstoque.Entrada,
+        RecorteDosMovimentos.Saidas => m.Tipo == TipoMovimentoEstoque.Saida,
+        RecorteDosMovimentos.Perdas => m.Tipo == TipoMovimentoEstoque.Perda,
+        RecorteDosMovimentos.Inventario => m.Tipo == TipoMovimentoEstoque.Ajuste,
+        _ => true
+    };
+
+    /// <summary>Quantos movimentos do período cada chip tem.</summary>
+    public static int ContarMovimentos(IReadOnlyList<MovimentoEstoque> movimentos, RecorteDosMovimentos recorte)
+        => movimentos.Count(m => CasaRecorte(m, recorte));
+
+    /// <summary>
+    /// As linhas do registro de movimentos, na ordem que o repositório devolve (mais recente primeiro). O número
+    /// leva o sinal de <see cref="MovimentoEstoque.Delta"/> (a mesma conta do saldo e do Extrato) e a unidade do
+    /// item; o detalhe é o do Extrato. A busca casa o nome do item e o detalhe (lote, fornecedor, motivo).
+    /// </summary>
+    public static IReadOnlyList<LinhaDoMovimento> Movimentos(IReadOnlyList<MovimentoEstoque> movimentos,
+        RecorteDosMovimentos recorte, string? busca)
+    {
+        var linhas = new List<LinhaDoMovimento>();
+        // Só os estornos interessam à recusa: comparar cada linha com o período inteiro pesava a cada tecla da busca.
+        var estornos = movimentos.Where(EhEstorno).ToList();
+        foreach (var m in movimentos)
+        {
+            if (!CasaRecorte(m, recorte)) continue;
+            var item = string.IsNullOrWhiteSpace(m.Item?.Nome) ? $"Item #{m.ItemEstoqueId}" : m.Item!.Nome;
+            var detalhe = Detalhe(m);
+            if (!Busca.CasaPalavras(item + " " + detalhe, busca)) continue;
+            var unidade = m.Item?.Unidade;
+            var numero = m.Delta >= 0 ? $"+{Quantidade(m.Delta)}" : $"−{Quantidade(-m.Delta)}";
+            linhas.Add(new LinhaDoMovimento(
+                m.Id, m.ItemEstoqueId, m.Data, item,
+                EhEstorno(m) ? "Estorno" : m.Tipo == TipoMovimentoEstoque.Ajuste ? "Inventário" : RotulosEnum.De(m.Tipo),
+                string.IsNullOrWhiteSpace(unidade) ? numero : $"{numero} {unidade}",
+                m.Delta >= 0, detalhe,
+                string.IsNullOrWhiteSpace(m.CriadoPor) ? "—" : m.CriadoPor!,
+                m.Tipo == TipoMovimentoEstoque.Perda) { RecusaDoEstorno = RecusaDoEstorno(m, estornos) });
+        }
+        return linhas;
+    }
+
+    // ==================== Estorno e compras recebidas (21/12/2026) ====================
+
+    /// <summary>
+    /// O começo da observação do estorno: é ele que liga o acerto ao movimento desfeito (não há coluna para isso). Os
+    /// dois-pontos separam o #1 do #12.
+    /// </summary>
+    public static string InicioDoEstorno(int movimentoId) => $"{PrefixoDoEstorno}{movimentoId}:";
+    private const string PrefixoDoEstorno = "Estorno do movimento #";
+
+    public static bool EhEstorno(MovimentoEstoque m)
+        => m.Tipo == TipoMovimentoEstoque.Ajuste && m.Observacao?.StartsWith(PrefixoDoEstorno, StringComparison.Ordinal) == true;
+
+    /// <summary>O número do movimento que este estorno desfez; nulo quando não é estorno.</summary>
+    public static int? MovimentoEstornado(MovimentoEstoque m)
+    {
+        if (!EhEstorno(m)) return null;
+        var numero = m.Observacao![PrefixoDoEstorno.Length..].Split(':', 2)[0];
+        return int.TryParse(numero, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : null;
+    }
+
+    /// <summary>
+    /// Por que este movimento não se estorna (nulo quando pode), com a saída de cada caso. <paramref name="outros"/> são os
+    /// movimentos conhecidos do item: a tela passa os do período, e o serviço, todos.
+    /// </summary>
+    public static string? RecusaDoEstorno(MovimentoEstoque m, IEnumerable<MovimentoEstoque> outros)
+    {
+        if (EhEstorno(m)) return "Este já é um estorno. Se ele está errado, lance o movimento certo ou conte o estoque.";
+        if (m.LancamentoFinanceiroId is not null)
+            return "Esta entrada veio de uma compra com conta a pagar. Acerte a quantidade em Contar estoque e o valor em Contas a pagar.";
+        if (m.AtendimentoId is not null)
+            return "Este consumo é de uma sessão e entra no custo dela. Se a quantidade está errada, use Contar estoque.";
+        if (m.Data > DateOnly.FromDateTime(DateTime.Today)) return "Este movimento está com data futura. Corrija a data no Extrato do item.";
+        var inicio = InicioDoEstorno(m.Id);
+        return outros.Any(o => o.ItemEstoqueId == m.ItemEstoqueId && o.Observacao?.StartsWith(inicio, StringComparison.Ordinal) == true)
+            ? "Este movimento já foi estornado."
+            : null;
+    }
+
+    /// <summary>
+    /// As compras do período: as entradas que apontam para a mesma conta são UMA compra. O valor é o informado na nota
+    /// (quantidade × custo na embalagem digitada), o mesmo que virou a conta.
+    /// </summary>
+    public static IReadOnlyList<CompraRecebida> Compras(IEnumerable<MovimentoEstoque> movimentos)
+        => movimentos.Where(m => m.Tipo == TipoMovimentoEstoque.Entrada && m.LancamentoFinanceiroId is not null)
+            .GroupBy(m => m.LancamentoFinanceiroId!.Value)
+            .Select(g =>
+            {
+                var linhas = g.OrderBy(m => m.Id).ToList();
+                return new CompraRecebida(g.Key, linhas[0].Data, linhas[0].Fornecedor ?? "—", linhas[0].DocumentoEntrada,
+                    linhas.Select(m => $"{m.Item?.Nome ?? $"Item #{m.ItemEstoqueId}"} ({QuantidadeComUnidade(m.QuantidadeInformada ?? m.Quantidade, m.UnidadeInformada ?? m.Item?.Unidade ?? "un")})").ToList(),
+                    linhas.Sum(m => Math.Round((m.QuantidadeInformada ?? m.Quantidade) * (m.CustoInformado ?? m.CustoUnitario ?? 0m), 2, MidpointRounding.AwayFromZero)),
+                    string.IsNullOrWhiteSpace(linhas[0].CriadoPor) ? "—" : linhas[0].CriadoPor!);
+            })
+            .OrderByDescending(c => c.Data).ThenByDescending(c => c.ContaId).ToList();
 
     // ==================== Custo por sessão ====================
 
@@ -190,8 +434,8 @@ public static class TelaDoEstoque
         var frase = sem
             ? "Nenhuma sessão baixou insumo neste período. " + OndeSeRegistraABaixa
             : r.SessoesComCustoIncompleto > 0
-                ? $"{r.SessoesComCustoIncompleto} sessão(ões) com custo incompleto. O total soma apenas os custos conhecidos; média e comparação aguardam custos completos."
-                : $"{r.Sessoes} sessão(ões) com insumo · mais cara: {Dinheiro(r.MaisCara!.Custo)} em {r.MaisCara.Data.ToString("dd/MM/yyyy", PtBr)}.";
+                ? $"{Plural.Contar(r.SessoesComCustoIncompleto, "sessão", "sessões")} com custo incompleto. O total soma apenas os custos conhecidos; média e comparação aguardam custos completos."
+                : $"{Plural.Contar(r.Sessoes, "sessão", "sessões")} com insumo · mais cara: {Dinheiro(r.MaisCara!.Custo)} em {r.MaisCara.Data.ToString("dd/MM/yyyy", PtBr)}.";
         return new ResumoDoCusto(r.Sessoes.ToString(PtBr), medio, total, frase, sem);
     }
 
@@ -224,8 +468,8 @@ public static class TelaDoEstoque
     public static string ResumoMateriais(PoliticaMateriais politica, IReadOnlyList<MateriaisDoAtendimento> lista)
         => politica.Modo == ModoMateriais.Desativado
             ? "Desativado. A rotina do atendimento continua como antes."
-            : $"Ativo desde {politica.AtivadaEm?.ToString("dd/MM/yyyy HH:mm", PtBr)}. {lista.Count} atendimento(s) no período; "
-              + $"{lista.Count(a => a.Situacao == "Baixa pendente")} baixa(s) pendente(s).";
+            : $"Ativo desde {politica.AtivadaEm?.ToString("dd/MM/yyyy HH:mm", PtBr)}. {Plural.Contar(lista.Count, "atendimento", "atendimentos")} no período; "
+              + $"{Plural.Contar(lista.Count(a => a.Situacao == "Baixa pendente"), "baixa pendente", "baixas pendentes")}.";
 
     /// <summary>
     /// As linhas do registro de materiais de UMA sessão: os itens ativos de uso clínico
@@ -338,4 +582,26 @@ public sealed class LinhaMaterialDaSessao
     public string Saldo { get; init; } = string.Empty;
     public string? Quantidade { get; set; }
     public string? Lote { get; set; }
+}
+
+/// <summary>A contagem digitada no inventário: a diferença para o saldo (nula sem número legível) e a frase da tela.</summary>
+public sealed record ContagemNaTela(decimal? Diferenca, string? Frase)
+{
+    /// <summary>Há diferença: o acerto pede motivo (e, achando a mais, o lote e a validade quando o item exige).</summary>
+    public bool TemDiferenca => Diferenca is { } d && d != 0m;
+}
+
+/// <summary>Os chips da aba Estoque: todos os itens, os que pedem reposição e os que têm lote vencendo.</summary>
+public enum RecorteDoEstoque { Todos, AbaixoDoMinimo, Vencendo }
+
+/// <summary>Os chips da aba Movimentos: tudo, ou um tipo (Inventário é o acerto pela contagem).</summary>
+public enum RecorteDosMovimentos { Todos, Entradas, Saidas, Perdas, Inventario }
+
+/// <summary>Uma linha do registro de movimentos de todos os itens, já formatada.</summary>
+public sealed record LinhaDoMovimento(
+    int MovimentoId, int ItemId, DateOnly Data, string Item, string Tipo, string Movimento, bool Acrescimo,
+    string Detalhe, string Quem, bool EhPerda)
+{
+    /// <summary>Por que o botão Estornar está desligado; nulo quando dá para estornar.</summary>
+    public string? RecusaDoEstorno { get; init; }
 }

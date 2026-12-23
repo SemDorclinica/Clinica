@@ -1,0 +1,199 @@
+@*
+  FALTAS E PENDÊNCIAS (21/12/2026, Gestão › Agenda): o que cobrar na agenda, numa página só: quem não confirmou o próximo dia
+  de agenda, as faltas e cancelamentos do mês e quem foi atendido e continua sem evolução. As leituras são as que já existiam
+  (a rodada de confirmação, a agenda do período e a dívida de evolução); o cruzamento é PendenciasDaAgenda (Application, com
+  teste). Aqui não se marca nem se desmarca: cada linha leva à agenda ou às confirmações.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+@inject IServiceProvider Servicos
+
+<div class="pagina pendencias @(Carregando && _faltas is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Gestão · Agenda" Titulo="Faltas e pendências"
+                     Subtitulo="Quem ainda não confirmou, quem faltou no mês e quem foi atendido e está sem evolução.">
+        @if (VeAgenda) { <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" /> }
+        <button type="button" class="botao fantasma" title="Atualizar (F5)" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+    </CabecalhoPagina>
+
+    <section class="kpis tres" aria-label="Resumo das pendências">
+        @if (VeAgenda)
+        {
+            <Kpi Rotulo="Sem confirmação" Valor="@Numero(_faltas is null ? null : _semConfirmar.Count)" Icone="relogio"
+                 Tom="@(_semConfirmar.Count > 0 ? "aviso" : "neutro")" Nota="@PendenciasDaAgenda.NomeDoDia(_dia, Hoje)" />
+            <Kpi Rotulo="Faltas e cancelamentos" Valor="@Numero(_faltas?.Linhas.Count)" Icone="cancelar" Tom="neutro" Nota="@(_faltas?.Nota ?? "no mês")" />
+        }
+        @if (VeEvolucao)
+        {
+            <Kpi Rotulo="Sem evolução" Valor="@Numero(_semEvolucao)" Icone="historico" Tom="@(_semEvolucao > 0 ? "aviso" : "neutro")" Nota="sessões atendidas até ontem" />
+        }
+    </section>
+
+    @if (VeAgenda)
+    {
+        @if (_naoVerificado)
+        {
+            <section class="cartao"><FalhaDeLeitura Titulo="Não foi possível ler a agenda" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" /></section>
+        }
+        else if (_faltas is null)
+        {
+            <div class="cartao cartao-corpo"><Esqueleto Altura="220" /></div>
+        }
+        else
+        {
+            <div class="pendencias-duas">
+                <section class="cartao lista-cartao" aria-label="Sem confirmação">
+                    <div class="cartao-titulo">
+                        <div><h2>Sem confirmação</h2><p>Horários de @PendenciasDaAgenda.NomeDoDia(_dia, Hoje). Quem pediu para remarcar ou cancelar vem primeiro.</p></div>
+                        @if (Host.TemTela("agenda-confirmacoes"))
+                        {
+                            <button type="button" class="botao mini" @onclick='() => IrAsync("agenda-confirmacoes")'>Avisar pacientes</button>
+                        }
+                    </div>
+                    @if (_semConfirmar.Count == 0)
+                    {
+                        <EstadoVazio Icone="ok" Titulo="Ninguém pendente" Descricao="Não há horário sem confirmação neste dia." />
+                    }
+                    else
+                    {
+                        <div class="tabela-rolagem"><table class="lista">
+                            <thead><tr><th>Hora</th><th>Paciente</th><th>Situação</th><th class="direita">Abrir</th></tr></thead>
+                            <tbody>
+                                @foreach (var l in _todosSemConfirmar ? _semConfirmar : _semConfirmar.Take(Curta))
+                                {
+                                    <tr @key="l.AgendamentoId">
+                                        <td class="numero">@l.Hora</td>
+                                        <td><span class="principal">@l.Paciente</span><span class="secundario">@l.Profissional · @l.Atendimento</span></td>
+                                        <td><Selo Tom="@(l.PedeLigacao ? "perigo" : "aviso")">@l.Situacao</Selo></td>
+                                        <td class="direita"><button type="button" class="botao mini icone" title="Abrir o dia na agenda" aria-label="@($"Abrir o dia na agenda — {l.Paciente}")" @onclick="() => AbrirDiaAsync(_dia)"><Icone Nome="calendario" /></button></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table></div>
+                        @if (_semConfirmar.Count > Curta)
+                        {
+                            <div class="rodape-lista"><button type="button" class="link" @onclick="() => _todosSemConfirmar = !_todosSemConfirmar">@(_todosSemConfirmar ? "Mostrar menos" : $"Mostrar os {_semConfirmar.Count}")</button></div>
+                        }
+                    }
+                </section>
+
+                <section class="cartao lista-cartao" aria-label="Faltas e cancelamentos">
+                    <div class="cartao-titulo">
+                        <div><h2>Faltas e cancelamentos</h2><p>@Formato.Mes(_mes) · @_faltas.Faltas @(_faltas.Faltas == 1 ? "falta" : "faltas") e @_faltas.Cancelamentos @(_faltas.Cancelamentos == 1 ? "cancelamento" : "cancelamentos")</p></div>
+                    </div>
+                    @if (_faltas.Linhas.Count == 0)
+                    {
+                        <EstadoVazio Icone="ok" Titulo="Nenhuma falta no mês" Descricao="Quando um horário for marcado como falta ou cancelado, ele aparece aqui." />
+                    }
+                    else
+                    {
+                        <div class="tabela-rolagem"><table class="lista">
+                            <thead><tr><th>Quando</th><th>Paciente</th><th>O quê</th><th class="direita">Abrir</th></tr></thead>
+                            <tbody>
+                                @foreach (var l in _todasFaltas ? _faltas.Linhas : _faltas.Linhas.Take(Curta))
+                                {
+                                    <tr @key="l.AgendamentoId">
+                                        <td class="numero nao-quebra">@l.Quando</td>
+                                        <td><span class="principal">@l.Paciente</span><span class="secundario">@l.Profissional · @l.Atendimento</span></td>
+                                        <td><Selo Tom="@(l.Falta ? "perigo" : "neutro")">@(l.Falta ? "Falta" : "Cancelado")</Selo></td>
+                                        <td class="direita"><button type="button" class="botao mini icone" title="Abrir o dia na agenda" aria-label="@($"Abrir o dia na agenda — {l.Paciente}, {l.Quando}")" @onclick="() => AbrirDiaAsync(DateOnly.FromDateTime(l.DataHora))"><Icone Nome="calendario" /></button></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table></div>
+                        @if (_faltas.Linhas.Count > Curta)
+                        {
+                            <div class="rodape-lista"><button type="button" class="link" @onclick="() => _todasFaltas = !_todasFaltas">@(_todasFaltas ? "Mostrar menos" : $"Mostrar os {_faltas.Linhas.Count}")</button></div>
+                        }
+                    }
+                </section>
+            </div>
+        }
+    }
+
+    @if (VeEvolucao)
+    {
+        <SessoesSemEvolucao EntradaDaEquipe="true" Embutida="true" AoContar="n => _semEvolucao = n" />
+    }
+</div>
+
+@code {
+    /// <summary>Quantas linhas cada lista mostra antes do "Mostrar todos".</summary>
+    private const int Curta = 8;
+
+    private DateOnly _mes = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateOnly _dia = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
+    private IReadOnlyList<SemConfirmacao> _semConfirmar = [];
+    private FaltasDoMes? _faltas;
+    private int? _semEvolucao;
+    private bool _todosSemConfirmar, _todasFaltas;
+    private bool Carregando, _naoVerificado;
+    private string? _erro;
+    private int _geracao;
+
+    private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
+    private static bool VeAgenda => Pode(Permissao.VerAgenda);
+    private static bool VeEvolucao => Pode(Permissao.VerProntuario);
+
+    private static string Numero(int? n) => n?.ToString(Formato.PtBr) ?? "—";
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private Task TrocarMesAsync(DateOnly mes)
+    {
+        _mes = mes;
+        _todasFaltas = false;
+        return CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        if (!VeAgenda) return;
+        var geracao = ++_geracao;
+        var mes = _mes;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var agenda = escopo.ServiceProvider.GetRequiredService<AgendaService>();
+            // Em FILA, no mesmo escopo: as leituras dividem o DbContext.
+            var aFrente = await agenda.NoPeriodoAsync(Hoje.AddDays(1), Hoje.AddDays(PendenciasDaAgenda.DiasAFrente));
+            var dia = PendenciasDaAgenda.ProximoDia(aFrente, Hoje);
+            var contatos = await escopo.ServiceProvider.GetRequiredService<CampanhaService>()
+                .ContatosAsync(TipoContato.ConfirmacaoSessao, null, dia, dia);
+            var doMes = await agenda.NoPeriodoAsync(mes, mes.AddMonths(1).AddDays(-1));
+            if (geracao != _geracao || Descartada) return;
+
+            _dia = dia;
+            _semConfirmar = PendenciasDaAgenda.SemConfirmar(aFrente, contatos, dia);
+            _faltas = PendenciasDaAgenda.Faltas(doMes, DateTime.Now);
+            _naoVerificado = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — faltas e pendências da agenda falharam", ex);
+            _naoVerificado = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    /// <summary>A agenda da Recepção no dia da linha (o mesmo pedido que as Confirmações usam).</summary>
+    private Task AbrirDiaAsync(DateOnly dia)
+    {
+        Servicos.GetService<PedidoDaAgendaDoDia>()?.Definir(dia, null);
+        return IrAsync("fila");
+    }
+
+    private async Task IrAsync(string chave)
+    {
+        if (!await Host.NavegarAsync(chave)) Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
+}

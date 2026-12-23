@@ -10,8 +10,8 @@
 
 <section class="cartao lista-cartao">
     <div class="cartao-corpo acp-topo">
-        <div class="filtros">
-            <Campo Rotulo="Buscar no prontuário" Classe="busca">
+        <div class="acp-historico-busca">
+            <Campo Rotulo="Buscar no prontuário">
                 <input class="campo" placeholder="Uma palavra da queixa, da conduta, da evolução…" @bind:get="_termo" @bind:set="TrocarTermo" @bind:event="oninput"
                        maxlength="80" />
             </Campo>

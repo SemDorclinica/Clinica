@@ -4,8 +4,8 @@
   CONCLUIR ATENDIMENTO — o fechamento da sessão (parcela 6; out/2026, migrado da
   FechamentoSessaoWindow / FechamentoSessaoViewModel do WPF da Recepção).
 
-  Concluir são QUATRO fatos do mesmo ato: a guia nasce, o pacote debita, o insumo sai e o
-  dinheiro entra no caixa. Quando este formulário abre, a GUIA já existe (parcela 65) — o que
+  Concluir são QUATRO fatos do mesmo ato: o atendimento é registrado, o pacote debita, o insumo sai e o
+  dinheiro entra no caixa. Quando este formulário abre, o ATENDIMENTO já está registrado (parcela 65) — o que
   sobra para decidir é o resto, e tudo é PROPOSTA confirmada, nunca automática: o pacote que
   vence primeiro, o insumo da última sessão, o valor da última entrada COM a procedência.
 
@@ -15,11 +15,11 @@
     AVISO — e o formulário FICA ABERTO dizendo o quê (sai por "Fechar", que é AoFechar). Só o
     fechamento que saiu inteiro chama AoConcluir (era o DialogResult=true da janela);
   - os RECADOS do lançamento (NC reaberta, 2º código) ficam SEPARADOS dos avisos;
-  - depois de concluir não há segundo "Concluir": repetir criaria outra guia para a sessão;
+  - depois de concluir não há segundo "Concluir": repetir registraria a sessão em dobro;
   - barreiras: EditarAgenda para concluir; LancarAtendimento OU EditarFinanceiro para o caixa.
 *@
 
-<Modal Titulo="@FechamentoSessaoNaTela.Titulo" Subtitulo="@(_proposta is { } s ? FechamentoSessaoNaTela.Subtitulo(s) : null)"
+<Modal Titulo="@FechamentoSessaoNaTela.TituloDaJanela(_proposta, JaConcluida)" Subtitulo="@(_proposta is { } s ? FechamentoSessaoNaTela.Subtitulo(s) : null)"
        Largura="medio" AoFechar="FecharAsync">
     <ChildContent>
         @if (_proposta is null)
@@ -53,7 +53,7 @@
                         <label class="marcar"><input type="checkbox" @bind="_debitarPacote" disabled="@bloqueado" />Debitar 1 sessão do pacote</label>
                     }
                     <p class="rec-fech-detalhe">@FechamentoSessaoNaTela.RotuloDoPacote(p)</p>
-                    <p class="rec-fech-legenda">@FechamentoSessaoNaTela.LegendaDoPacote(p.PacoteADebitar)</p>
+                    <p class="rec-fech-legenda">@FechamentoSessaoNaTela.LegendaDoPacote(p.PacoteADebitar, p.PacoteJaDebitadoAMao)</p>
                 </div>
             }
 
@@ -155,7 +155,7 @@
 
             @if (!_concluida)
             {
-                <p class="rec-fech-resumo">@FechamentoSessaoNaTela.Resumo(p.TemPacote, _debitarPacote, _gerarLancamento, _ficaAReceber, p.EhParticular, jaNoCaixa)</p>
+                <p class="rec-fech-resumo">@FechamentoSessaoNaTela.Resumo(p.TemPacote, _debitarPacote, _gerarLancamento, _ficaAReceber, p.EhParticular, jaNoCaixa, p.PacoteJaDebitadoAMao)</p>
             }
 
             @if (_resultado is { TudoCerto: false } r)
@@ -191,7 +191,7 @@
             <button type="button" class="botao primario" @onclick="ConfirmarAsync"
                     disabled="@(_proposta is null || _ocupado || !PodeConcluir)"
                     title="@(PodeConcluir ? null : "Seu acesso não permite concluir o atendimento.")">
-                <Icone Nome="check" />@(_ocupado ? "Concluindo…" : "Concluir sessão")
+                <Icone Nome="check" />@FechamentoSessaoNaTela.BotaoPrincipal(_proposta, JaConcluida, _gerarLancamento, _ficaAReceber, _ocupado)
             </button>
         }
     </Rodape>
@@ -200,6 +200,12 @@
 @code {
     /// <summary>O horário cuja sessão está sendo fechada.</summary>
     [Parameter, EditorRequired] public int AgendamentoId { get; set; }
+
+    /// <summary>
+    /// A sessão JÁ estava concluída quando a pessoa abriu (o "Receber" e o "Fechar sessão…" da Agenda do dia): o título e o
+    /// botão dizem o que falta. Falso logo depois de concluir: "Concluir atendimento", como sempre.
+    /// </summary>
+    [Parameter] public bool JaConcluida { get; set; }
 
     /// <summary>Saiu sem concluir — ou concluiu COM aviso e saiu por "Fechar" (a janela devolvia false).</summary>
     [Parameter] public EventCallback AoFechar { get; set; }
@@ -241,7 +247,7 @@
 
     private string? _mensagem;
     private bool _ocupado;
-    /// <summary>O atendimento já foi concluído aqui: não há segundo "Concluir" (seria outra guia).</summary>
+    /// <summary>O atendimento já foi concluído aqui: não há segundo "Concluir" (registraria a sessão em dobro).</summary>
     private bool _concluida;
     private ResultadoFechamento? _resultado;
 
@@ -291,7 +297,7 @@
             _maquininhas = maquininhas;
             _categorias = categorias;
             _categoriasFalharam = categoriasFalharam;
-            _categoriaId = null;
+            _categoriaId = FechamentoSessaoNaTela.CategoriaInicial(proposta, categorias);
             _insumos.Clear();
             foreach (var i in proposta.Insumos)
                 _insumos.Add(new LinhaInsumo(i.ItemId, i.Nome, FechamentoSessaoNaTela.SaldoDoInsumo(i), FechamentoSessaoNaTela.QuantidadeInicial(i)));
@@ -353,7 +359,7 @@
         }
 
         // O atendimento existe a partir daqui, tenha o resto dado certo ou não: concluir de
-        // novo criaria uma segunda guia para a mesma sessão.
+        // novo registraria a mesma sessão em dobro.
         _concluida = true;
         _resultado = resultado;
         if (resultado.TudoCerto)

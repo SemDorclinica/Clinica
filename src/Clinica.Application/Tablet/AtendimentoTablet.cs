@@ -65,5 +65,10 @@ public sealed record EmitirDocumentoTablet(Guid Idempotencia, string Tipo, strin
     bool? DiluicaoUnica=null,string? DiluenteGlobal=null,string? VolumeTotal=null,
     // Atestado (dez/2026, R2-A3/R6-D1): os mesmos campos da gestão — CID, a trava de autorização e o início.
     string? Cid=null,bool CidAutorizado=false,DateOnly? InicioAfastamento=null);
+/// <summary>Uma sessão de dia anterior sem evolução, para o aviso do posto (dez/2026; regra em PoliticaRegistroPendente).</summary>
+public sealed record EvolucaoPendenteTablet(int Id, int PacienteId, string Paciente, DateTime DataHora, string Modalidade,
+    bool SemConclusao, bool ConcluidaPeloSistema);
+/// <summary>A evolução pendente do posto: o total e as primeiras sessões, a mais antiga primeiro.</summary>
+public sealed record EvolucoesPendentesTablet(int Total, EvolucaoPendenteTablet[] Sessoes);
 public sealed record ResultadoGravacaoTablet(int EvolucaoId, string Versao, bool Finalizado, int? AtendimentoId, int Guias, string[] Avisos);
 public sealed record ResultadoDocumentoTablet(int Id, string Tipo, string Numero);

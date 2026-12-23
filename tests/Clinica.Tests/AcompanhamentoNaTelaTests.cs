@@ -7,8 +7,8 @@ using Xunit;
 namespace Clinica.Tests;
 
 /// <summary>
-/// O desenho A do Relacionamento (out/2026): o que a fila afirma — o botão de cada linha, a
-/// faixa do funil, o degrau do progresso e o que cada "Como foi?" grava.
+/// O que se afirma de um caso do acompanhamento na conversa do WhatsApp: o selo e o que cada
+/// "Como foi?" grava.
 /// </summary>
 public sealed class AcompanhamentoNaTelaTests
 {
@@ -23,21 +23,6 @@ public sealed class AcompanhamentoNaTelaTests
             responsavel, responsavel is null ? "A assumir" : "Ana", new DateTime(2026, 8, 2), 75, situacao, pendente, atrasado,
             proximo ?? Hoje, etapa, tentativas, ultimoContato, null, consentimento, false, agendado, cancelou, false, Guid.NewGuid(),
             motivoEncerramento, null, 0, voltou);
-
-    [Fact]
-    public void O_botao_da_linha_pergunta_o_dono_depois_o_canal_e_so_entao_a_etapa()
-    {
-        Assert.Equal(PassoAcompanhamento.Assumir, AcompanhamentoNaTela.Passo(L(responsavel: null, telefone: null)));
-        Assert.Equal(PassoAcompanhamento.AtualizarFicha, AcompanhamentoNaTela.Passo(L(telefone: " ")));
-        Assert.Equal(PassoAcompanhamento.ColherAutorizacao, AcompanhamentoNaTela.Passo(L(consentimento: false)));
-        Assert.Equal(PassoAcompanhamento.Contatar, AcompanhamentoNaTela.Passo(L()));
-        Assert.Equal(PassoAcompanhamento.TentarDeNovo, AcompanhamentoNaTela.Passo(L(tentativas: 2, etapa: EtapaAcompanhamento.SemResposta)));
-        Assert.Equal(PassoAcompanhamento.TentarDeNovo, AcompanhamentoNaTela.Passo(L(cancelou: true)));
-        Assert.Equal(PassoAcompanhamento.MarcarHorario, AcompanhamentoNaTela.Passo(L(etapa: EtapaAcompanhamento.ProntoParaAgendar)));
-        Assert.Equal(PassoAcompanhamento.AcompanharPlano, AcompanhamentoNaTela.Passo(L(etapa: EtapaAcompanhamento.AguardandoPlano)));
-        Assert.Equal(PassoAcompanhamento.ConferirAgenda, AcompanhamentoNaTela.Passo(L(situacao: "Conferir comparecimento")));
-        Assert.Equal(PassoAcompanhamento.Ver, AcompanhamentoNaTela.Passo(L(pendente: false)));
-    }
 
     [Fact]
     public void Nao_respondeu_numa_sexta_volta_na_terca_e_nao_no_domingo()
@@ -71,69 +56,8 @@ public sealed class AcompanhamentoNaTelaTests
     }
 
     [Fact]
-    public void O_funil_separa_as_faixas_e_a_taxa_so_conta_quem_foi_contatado()
+    public void O_selo_conta_o_caminho_do_caso()
     {
-        var linhas = new[]
-        {
-            L(1, responsavel: null),                                              // a assumir
-            L(2, atrasado: true, proximo: Hoje.AddDays(-2)),                       // contatar hoje (atrasado)
-            L(3, proximo: Hoje.AddDays(3), tentativas: 1, ultimoContato: new DateTime(2026, 10, 14)), // em conversa
-            L(4, pendente: false, agendado: new DateTime(2026, 10, 23, 14, 0, 0), ultimoContato: new DateTime(2026, 10, 10)),
-            L(5, pendente: false, voltou: new DateOnly(2026, 10, 12), ultimoContato: new DateTime(2026, 10, 5)),  // voltou com contato
-            L(6, pendente: false, voltou: new DateOnly(2026, 10, 8)),             // voltou sozinho
-            L(7, pendente: false, motivoEncerramento: "desistiu", ultimoContato: new DateTime(2026, 10, 1)),
-            L(8, tipo: TipoAcompanhamento.NovoBsv)                                 // outra fila
-        };
-        var f = AcompanhamentoNaTela.Funil(linhas, TipoAcompanhamento.Recall, soMinhaFila: false, usuarioId: 7, Hoje);
-        Assert.Equal(1, f.AAssumir);
-        Assert.Equal(1, f.ContatarHoje);
-        Assert.Equal(1, f.Atrasados);
-        Assert.Equal(1, f.EmConversa);
-        Assert.Equal(1, f.Agendados);
-        Assert.Equal(2, f.Voltaram);
-        Assert.Equal(4, f.ContatadosNoPeriodo);
-        Assert.Equal(25, f.TaxaDeRetorno); // 1 dos 4 contatados — quem voltou sozinho não conta
-    }
-
-    [Fact]
-    public void Taxa_sem_contato_no_periodo_e_nula_e_nao_zero()
-        => Assert.Null(AcompanhamentoNaTela.Funil([L()], TipoAcompanhamento.Recall, false, 7, Hoje).TaxaDeRetorno);
-
-    [Fact]
-    public void Minha_fila_traz_o_meu_e_o_que_ninguem_assumiu_e_esconde_o_dos_colegas()
-    {
-        var linhas = new[] { L(1, responsavel: 7), L(2, responsavel: null), L(3, responsavel: 9) };
-        var minha = AcompanhamentoNaTela.Filtrar(linhas, new(TipoAcompanhamento.Recall, SoMinhaFila: true), 7, Hoje);
-        Assert.Equal(new[] { 2, 1 }, minha.Select(x => x.Id)); // sem dono vem antes no mesmo dia
-        Assert.Equal(3, AcompanhamentoNaTela.Filtrar(linhas, new(TipoAcompanhamento.Recall, false), 7, Hoje).Count);
-    }
-
-    [Fact]
-    public void Sem_faixa_a_fila_mostra_so_o_que_pede_acao_e_o_atrasado_vem_primeiro()
-    {
-        var linhas = new[] { L(1, proximo: Hoje), L(2, atrasado: true, proximo: Hoje.AddDays(-3)), L(3, pendente: false, voltou: Hoje) };
-        var fila = AcompanhamentoNaTela.Filtrar(linhas, new(TipoAcompanhamento.Recall, false), 7, Hoje);
-        Assert.Equal(new[] { 2, 1 }, fila.Select(x => x.Id));
-        var voltaram = AcompanhamentoNaTela.Filtrar(linhas, new(TipoAcompanhamento.Recall, false, FaixaAcompanhamento.Voltou), 7, Hoje);
-        Assert.Equal(3, Assert.Single(voltaram).Id);
-    }
-
-    [Fact]
-    public void A_busca_acha_pelo_telefone_sem_mascara()
-    {
-        var linhas = new[] { L(1, telefone: "(21) 99876-5432"), L(2, telefone: "21911112222", paciente: "João") };
-        var achou = AcompanhamentoNaTela.Filtrar(linhas, new(TipoAcompanhamento.Recall, false, Busca: "98765"), 7, Hoje);
-        Assert.Equal(1, Assert.Single(achou).Id);
-    }
-
-    [Fact]
-    public void Degrau_e_selo_contam_o_caminho_do_caso()
-    {
-        Assert.Equal(0, AcompanhamentoNaTela.Degrau(L(responsavel: null)));
-        Assert.Equal(1, AcompanhamentoNaTela.Degrau(L()));
-        Assert.Equal(2, AcompanhamentoNaTela.Degrau(L(tentativas: 1)));
-        Assert.Equal(3, AcompanhamentoNaTela.Degrau(L(pendente: false, agendado: new DateTime(2026, 10, 20, 9, 0, 0))));
-        Assert.Equal(4, AcompanhamentoNaTela.Degrau(L(pendente: false, voltou: Hoje)));
         Assert.Equal(("Atrasado 2 dias", "perigo"), AcompanhamentoNaTela.Selo(L(atrasado: true, proximo: Hoje.AddDays(-2)), Hoje));
         Assert.Equal("Sem resposta · 2ª tentativa", AcompanhamentoNaTela.Selo(L(etapa: EtapaAcompanhamento.SemResposta, tentativas: 2), Hoje).Texto);
         Assert.Equal("Agendado 20/10 às 09:00", AcompanhamentoNaTela.Selo(L(pendente: false, agendado: new DateTime(2026, 10, 20, 9, 0, 0)), Hoje).Texto);
@@ -141,40 +65,13 @@ public sealed class AcompanhamentoNaTelaTests
     }
 
     [Fact]
-    public void Pediu_outra_data_num_caso_com_sessao_cancelada_mostra_o_passo_novo_e_o_cancelamento_fica_no_risco()
+    public void Pediu_outra_data_num_caso_com_sessao_cancelada_mostra_o_passo_novo()
     {
         // D93: "Pediu outra data" para 29/12 depois de uma sessão cancelada.
         var caso = L(etapa: EtapaAcompanhamento.RetornarNaData, tentativas: 1, proximo: new DateOnly(2026, 12, 29),
             situacao: "Cancelou", cancelou: true);
         Assert.Equal(("Retornar em 29/12", "info"), AcompanhamentoNaTela.Selo(caso, Hoje));
-        Assert.Contains(Fila360NaTela.Risco(caso).Motivos, m => m.Texto == "Cancelou a sessão");
         // Sem passo combinado, a sessão cancelada continua sendo o que a Situação diz.
         Assert.Equal(("Cancelou a sessão", "aviso"), AcompanhamentoNaTela.Selo(L(situacao: "Cancelou", cancelou: true), Hoje));
     }
-
-    [Fact]
-    public void O_segundo_clique_do_Assumir_nao_abre_o_WhatsApp_que_nasce_no_mesmo_lugar()
-    {
-        // D91: dois cliques rápidos em Assumir. O segundo cai no "Falar no WhatsApp" da mesma linha.
-        var agora = new DateTime(2026, 12, 19, 3, 32, 0, DateTimeKind.Utc);
-        var assumiu = (LinhaId: 37, Em: agora);
-        Assert.True(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Contatar, 1, 37, assumiu, agora.AddMilliseconds(300)));
-        Assert.True(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Contatar, 2, 37, null, agora));
-        // Depois da janela, ou em outra linha, o clique vale; o próprio Assumir sempre passa (o serviço grava uma vez).
-        Assert.False(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Contatar, 1, 37, assumiu, agora.AddSeconds(2)));
-        Assert.False(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Contatar, 1, 38, assumiu, agora.AddMilliseconds(300)));
-        Assert.False(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Assumir, 2, 37, assumiu, agora));
-        // O teclado (Enter, Espaço) chega com detail 0 e funciona como clique simples.
-        Assert.False(AcompanhamentoNaTela.SegundoCliqueDoAssumir(PassoAcompanhamento.Contatar, 0, 37, null, agora));
-        var d = new DirectoryInfo(AppContext.BaseDirectory);
-        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
-        var razor = File.ReadAllText(Path.Combine(d!.FullName, "src", "Clinica.Ui.Blazor", "Telas", "Relacionamento", "Fila360.razor"));
-        Assert.Contains("@onclick=\"e => ExecutarPassoAsync(l, passo, e.Detail)\"", razor);
-        Assert.Contains("if (AcompanhamentoNaTela.SegundoCliqueDoAssumir(passo, detalhe, l.Id, _assumiu, DateTime.UtcNow)) return;", razor);
-    }
-
-    [Fact]
-    public void Mais_filtros_conta_quantos_estao_ligados()
-        => Assert.Equal(3, new FiltroAcompanhamento(TipoAcompanhamento.Recall, false, Convenio: "Unimed",
-            SoPacoteComSaldo: true, ResponsavelId: 4).Extras);
 }

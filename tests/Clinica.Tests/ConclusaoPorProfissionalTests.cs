@@ -253,14 +253,17 @@ public sealed class ConclusaoPorProfissionalTests : IDisposable
         Assert.Equal(StatusAgendamento.Agendado, (await RelerAsync(h.Id)).Status);
     }
 
+    // Dez/2026 (pedido do dono, evolução pendente): a regra MUDOU. A sessão concluída pelo sistema conta o valor,
+    // mas o prontuário continua faltando: ela passa a pedir a evolução como qualquer outra realizada sem registro.
     [Fact]
-    public void Sessao_concluida_pelo_sistema_nao_e_pendencia_de_evolucao_da_medica()
+    public void Sessao_concluida_pelo_sistema_sem_evolucao_continua_pedindo_a_evolucao()
     {
         var dia = PoliticaRegistroPendente.DataInicio.AddDays(30).ToDateTime(new TimeOnly(9, 0));
         var sessao = new SessaoDoDia(1, dia, 1, "Paciente Exemplo", "Consulta", null, StatusAgendamento.Realizado,
             EtapaFila.Finalizado, false, 10, null);
         Assert.True(sessao.RegistroPendente);
-        Assert.False((sessao with { ConcluidoAutomaticamenteEm = dia.AddHours(10) }).RegistroPendente);
+        Assert.True((sessao with { ConcluidoAutomaticamenteEm = dia.AddHours(10) }).RegistroPendente);
+        Assert.False((sessao with { ConcluidoAutomaticamenteEm = dia.AddHours(10), EvolucaoId = 7 }).RegistroPendente);
     }
 
     [Fact]

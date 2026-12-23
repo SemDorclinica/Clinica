@@ -34,7 +34,7 @@ public class OrigensNaTelaTests
 
         var p = OrigensNaTela.Montar(resumo);
 
-        p.Resumo.Should().Be("8 paciente(s) na base · 4 sem a pergunta respondida · estreias de 01/01/2026 a 18/10/2026");
+        p.Resumo.Should().Be("8 pacientes na base · 4 sem a pergunta respondida · estreias de 01/01/2026 a 18/10/2026");
         p.Linhas.Select(l => l.Fracao).Should().Equal("50%", "38%", "12%");
         p.Linhas[0].EhSemResposta.Should().BeTrue();
         p.Linhas.Skip(1).Should().OnlyContain(l => !l.EhSemResposta);

@@ -20,7 +20,7 @@ public class ExamesDoPacienteNaTelaTests
     [Fact]
     public void O_resumo_so_fala_do_que_existe()
     {
-        ExamesDoPacienteNaTela.Resumo(1, 0, 2, 0).Should().Be("1 pedido(s) aguardando resultado · 2 arquivo(s) da ficha");
+        ExamesDoPacienteNaTela.Resumo(1, 0, 2, 0).Should().Be("1 pedido aguardando resultado · 2 arquivos da ficha");
         ExamesDoPacienteNaTela.Resumo(0, 0, 0, 0).Should().Be("Nenhum exame nem arquivo deste paciente ainda.");
     }
 

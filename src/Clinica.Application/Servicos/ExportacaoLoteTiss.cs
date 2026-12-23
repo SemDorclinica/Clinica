@@ -1,6 +1,7 @@
 using System.Text;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -58,14 +59,14 @@ public static class ExportacaoLoteTiss
         => (grupos.Any(g => g.Modelo is not null)
                ? $"As guias do período saem em {grupos.Count} lotes — um por operadora e por modelo de guia (consulta ou SP/SADT), cada um com o seu XML:\n\n• "
                : "As guias do período são de " + grupos.Count + " operadoras — sai um lote (e um XML) para cada uma:\n\n• ") +
-           string.Join("\n• ", grupos.Select(g => $"{g.Nome}: {g.Guias.Count} guia(s)")) +
+           string.Join("\n• ", grupos.Select(g => $"{g.Nome}: {Plural.Contar(g.Guias.Count, "guia", "guias")}")) +
            "\n\nGerar os lotes?";
 
     /// <summary>A pergunta do radar de glosas, com no máximo <see cref="AlertasNaPergunta"/> alertas.</summary>
     public static string ConfirmacaoDoRadar(IReadOnlyList<string> alertas)
         => "Risco de glosa detectado neste lote:\n\n• " +
            string.Join("\n\n• ", alertas.Take(AlertasNaPergunta)) +
-           (alertas.Count > AlertasNaPergunta ? $"\n\n… e mais {alertas.Count - AlertasNaPergunta} alerta(s)." : string.Empty) +
+           (alertas.Count > AlertasNaPergunta ? $"\n\n… e mais {Plural.Contar(alertas.Count - AlertasNaPergunta, "alerta", "alertas")}." : string.Empty) +
            "\n\nExportar mesmo assim?";
 
     /// <summary>A pergunta dos dados do prestador incompletos para o TISS.</summary>
@@ -173,9 +174,9 @@ public static class ExportacaoLoteTiss
         var sem = guias.Count(c => c.Baixado && c.GuiaAns is null);
         return sem == 0
             ? null
-            : $"{sem} guia(s) foram baixadas sem a guia ANS conferida. O arquivo dessas guias NÃO passa no padrão TISS 4.01 " +
+            : $"{Plural.Contar(sem, "guia foi baixada", "guias foram baixadas")} sem a guia ANS conferida. O arquivo {Plural.Palavra(sem, "dessa guia", "dessas guias")} NÃO passa no padrão TISS 4.01 " +
               "(faltam profissional executante, CNES e valores) e a operadora recusa o lote se ele for enviado por arquivo. " +
-              "Use este XML só para conferência, ou fature essas guias pelo portal da operadora.";
+              $"Use este XML só para conferência, ou fature {Plural.Palavra(sem, "essa guia", "essas guias")} pelo portal da operadora.";
     }
 
     public static string? ArquivarCopia(string xml, int numeroLote, string pasta, DateTime agora)
@@ -264,5 +265,5 @@ public static class ExportacaoLoteTiss
     public static string MensagemDoRetorno(int numeroLote, int glosadas)
         => glosadas == 0
             ? $"Retorno do lote nº {numeroLote} registrado — todas as guias aceitas."
-            : $"Retorno do lote nº {numeroLote} registrado — {glosadas} guia(s) glosada(s) foram para o Controle de glosas, com prazo de recurso correndo.";
+            : $"Retorno do lote nº {numeroLote} registrado — {Plural.Contar(glosadas, "guia glosada foi", "guias glosadas foram")} para o Controle de glosas, com prazo de recurso correndo.";
 }

@@ -1,0 +1,27 @@
+@*
+  O QUE FAZER COM A DIFERENÇA (21/12/2026): o convênio pagou menos do que a tabela previa. O padrão é não decidir nada, e a
+  diferença continua no a receber. A mesma escolha na linha aberta e na janela do pagamento.
+*@
+
+<div class="receber-destino" role="radiogroup" aria-label="O que fazer com a diferença">
+    <label class="marcar"><input type="radio" name="@_nome" checked="@(!Glosa)" disabled="@Travado" @onchange="() => GlosaChanged.InvokeAsync(false)" /><span>Fica em aberto <small>o convênio ainda vai pagar</small></span></label>
+    <label class="marcar"><input type="radio" name="@_nome" checked="@Glosa" disabled="@Travado" @onchange="() => GlosaChanged.InvokeAsync(true)" /><span>Glosa <small>sai do a receber; dá para desfazer se o recurso for aceito</small></span></label>
+    @if (Glosa)
+    {
+        <Campo Rotulo="Motivo" Obrigatorio="true">
+            <input class="campo" aria-label="Motivo da diferença" @bind:get="Motivo" @bind:set="@(v => MotivoChanged.InvokeAsync(v))" @bind:event="oninput"
+                   disabled="@Travado" maxlength="@ConveniosAReceberService.TamanhoDoMotivo" placeholder="Ex.: sessão negada por falta de autorização" />
+        </Campo>
+    }
+</div>
+
+@code {
+    [Parameter] public bool Glosa { get; set; }
+    [Parameter] public EventCallback<bool> GlosaChanged { get; set; }
+    [Parameter] public string? Motivo { get; set; }
+    [Parameter] public EventCallback<string?> MotivoChanged { get; set; }
+    [Parameter] public bool Travado { get; set; }
+
+    // Cada grupo com o seu nome: dois na mesma página não se desmarcam.
+    private readonly string _nome = $"destino-{Guid.NewGuid():N}";
+}

@@ -50,7 +50,7 @@ public sealed record AtendimentoDoProfissional(
     public string? GuiaInterna { get; init; }
 }
 
-/// <summary>Uma linha do resumo "por tipo de atendimento" ou "por guia interna".</summary>
+/// <summary>Uma linha do resumo "por tipo de atendimento" ou "por classificação" da infertilidade.</summary>
 public sealed record ContagemDoRelatorio(string Nome, int Quantidade, int Particulares, decimal Recebido);
 
 /// <summary>Os atendimentos de UM profissional no período, com os totais.</summary>
@@ -284,9 +284,12 @@ public sealed class AtendimentosPorProfissionalService
     public static string ResumoDasContagens(IReadOnlyList<ContagemDoRelatorio> contagens)
         => string.Join(" · ", contagens.Select(c => $"{c.Nome} {c.Quantidade.ToString(PtBr)}"));
 
-    /// <summary>O procedimento com a guia interna ao lado, quando há — a linha do PDF e do detalhe.</summary>
+    /// <summary>
+    /// O procedimento com a classificação ao lado, quando há — a linha do PDF e do detalhe. Dez/2026 (dono:
+    /// "Qualquer menção a guia não precisa"): diz "classificado como", como o selo da agenda.
+    /// </summary>
     public static string ProcedimentoComGuiaInterna(AtendimentoDoProfissional a)
-        => a.GuiaInterna is null ? a.Procedimento : $"{a.Procedimento} (guia interna: {a.GuiaInterna})";
+        => a.GuiaInterna is null ? a.Procedimento : $"{a.Procedimento} (classificado como {a.GuiaInterna})";
 
     // ==================== o que a tela, o CSV e o papel escrevem ====================
 
@@ -295,7 +298,7 @@ public sealed class AtendimentosPorProfissionalService
     {
         { Particular: true } => "particular",
         { ForaDaProducao: true } => "fora da produção (sem presença confirmada)",
-        { Guias.Count: 0 } => "sem guia",
+        { Guias.Count: 0 } => "sem item a cobrar",
         { ValorTabela: { } v, GuiasSemPreco: > 0 } => $"{v.ToString("C", PtBr)} + parte sem preço",
         { ValorTabela: { } v } => v.ToString("C", PtBr),
         _ => "sem preço"
@@ -313,12 +316,23 @@ public sealed class AtendimentosPorProfissionalService
     /// </summary>
     public static string? RessalvaSemPreco(int semPreco)
         => semPreco == 0 ? null
-            : $"{semPreco} atendimento(s) de convênio com parte sem preço cadastrado — o que falta não entra no total (o que tem preço, sim, como na Produção pela tabela). Cadastre o preço em {PrecoConvenioService.OndeSeCadastraOPreco}.";
+            : $"{RecebiveisNaTela.Contar(semPreco, "atendimento de convênio com parte sem preço cadastrado", "atendimentos de convênio com parte sem preço cadastrado")} — o que falta não entra no total (o que tem preço, sim, como na Produção pela tabela). Cadastre o preço em {PrecoConvenioService.OndeSeCadastraOPreco}.";
+
+    /// <summary>
+    /// As contagens de um profissional no relatório, com o plural de verdade (homologação 21/12/2026: "1 atendimento(s)
+    /// · 1 particular(es)" lia como sistema, não como gente): "3 atendimentos · 1 particular · 2 pacientes". A tela e
+    /// o PDF usam a mesma frase, cada um com o seu separador.
+    /// </summary>
+    public static string Contagens(ProfissionalNoRelatorio p, string separador = " · ")
+        => string.Join(separador,
+            RecebiveisNaTela.Contar(p.Quantidade, "atendimento", "atendimentos"),
+            RecebiveisNaTela.Contar(p.Particulares, "particular", "particulares"),
+            RecebiveisNaTela.Contar(p.PacientesDistintos, "paciente", "pacientes"));
 
     public static readonly IReadOnlyList<string> CabecalhoCsv =
-        ["Profissional", "Data", "Hora", "Paciente", "Convênio", "Procedimento", "Guias", "Valor de tabela", "Recebido no caixa", "Nº atendimento",
+        ["Profissional", "Data", "Hora", "Paciente", "Convênio", "Procedimento", "Itens", "Valor de tabela", "Recebido no caixa", "Nº atendimento",
          // No FIM (nov/2026): quem já tem planilha montada sobre as dez primeiras não a perde.
-         "Tipo de atendimento", "Guia interna (infertilidade)"];
+         "Tipo de atendimento", "Classificação (infertilidade)"];
 
     public static IReadOnlyList<IReadOnlyList<string>> LinhasCsv(RelatorioAtendimentosPorProfissional r)
         => r.Profissionais.SelectMany(p => p.Atendimentos.Select(a => (IReadOnlyList<string>)
@@ -342,14 +356,14 @@ public sealed class AtendimentosPorProfissionalService
         => $"Atendimentos-por-profissional-{inicio:yyyy-MM-dd}-a-{fim:yyyy-MM-dd}{extensao}";
 
     private static readonly IReadOnlyList<string> ColunasPdf =
-        ["Data", "Paciente", "Convênio", "Procedimento", "Guias", "Valor de tabela", "Recebido"];
+        ["Data", "Paciente", "Convênio", "Procedimento", "Itens", "Valor de tabela", "Recebido"];
     private static readonly IReadOnlyList<float> PesosPdf = [1.4f, 3.2f, 2f, 2.6f, 2.6f, 1.6f, 1.4f];
 
     /// <summary>O relatório impresso: um bloco por profissional, com o total ao pé de cada um.</summary>
     public static byte[] Pdf(RelatorioAtendimentosPorProfissional r, string? profissional, string? nomeClinica)
     {
         var secoes = r.Profissionais.Select(p => new SecaoRelatorioPdf(
-            $"{p.Profissional} — {p.Quantidade} atendimento(s), {p.Particulares} particular(es), {p.PacientesDistintos} paciente(s)",
+            $"{p.Profissional} — {Contagens(p, ", ")}",
             ColunasPdf, PesosPdf,
             p.Atendimentos.Select(a => (IReadOnlyList<string>)
             [
@@ -365,7 +379,7 @@ public sealed class AtendimentosPorProfissionalService
 
         var recorte = Recorte(r, profissional);
         if (r.PorTipo.Count > 0) recorte += $"  ·  Consultas por tipo: {ResumoDasContagens(r.PorTipo)}";
-        if (r.PorGuiaInterna.Count > 0) recorte += $"  ·  Infertilidade por guia interna: {ResumoDasContagens(r.PorGuiaInterna)}";
+        if (r.PorGuiaInterna.Count > 0) recorte += $"  ·  Infertilidade por classificação: {ResumoDasContagens(r.PorGuiaInterna)}";
         if (RessalvaSemPreco(r.SemPreco) is { } ressalva) recorte += $"  ·  * {ressalva}";
 
         return RelatorioListaPdf.Gerar(

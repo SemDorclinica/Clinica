@@ -179,3 +179,37 @@ public static class PrevisaoDeRecebimentoDoMes
             linhas);
     }
 }
+
+/// <summary>
+/// O que é dinheiro de convênio e até onde ler os atendimentos: as peças que a previsão usa. A conta de quanto entra no
+/// mês é de <see cref="RegraDaPrevisao"/>, a única (dez/2026: a Visão geral tinha uma conta própria, só com particular e
+/// convênio, e o cartão contava pelo dia em que passou).
+/// </summary>
+public static class EntradaDoMes
+{
+    /// <summary>
+    /// Quantos dias para trás os atendimentos podem estar e ainda cair neste mês pelo prazo: o maior prazo
+    /// informado mais um mês (o prazo "do fim do mês" conta do último dia do mês do atendimento), no máximo 400.
+    /// </summary>
+    public static int JanelaDosAtendimentos(IEnumerable<PrazoDePagamento> prazos)
+        => Math.Min(400, prazos.Select(p => p.Dias).DefaultIfEmpty(0).Max() + 31);
+
+    /// <summary>
+    /// O lançamento é de convênio (o pagador é um convênio, nem particular nem a definir)? A forma Convênio também
+    /// conta, com ou sem código: a conta a receber de convênio lançada à mão em Contas não pode virar particular a
+    /// receber, senão somaria com os atendimentos do mesmo convênio.
+    /// </summary>
+    public static bool EhDeConvenio(Clinica.Domain.Entities.LancamentoFinanceiro l)
+        => CodigoDoConvenio(l) is not null || l.FormaPagamento == Clinica.Domain.Entities.FormaPagamento.Convenio;
+
+    /// <summary>O código do convênio que pagou, ou nulo quando o lançamento não diz (particular, a definir, sem código).</summary>
+    public static string? CodigoDoConvenio(Clinica.Domain.Entities.LancamentoFinanceiro l)
+    {
+        var codigo = l.ConvenioCodigo ?? l.Convenio?.ToString();
+        return string.IsNullOrWhiteSpace(codigo)
+               || string.Equals(codigo, Clinica.Domain.Entities.ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(codigo, Clinica.Domain.Entities.ConvenioCadastro.CodigoADefinir, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : codigo;
+    }
+}

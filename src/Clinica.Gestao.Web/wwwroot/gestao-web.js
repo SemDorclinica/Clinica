@@ -180,6 +180,7 @@ window.gestaoWeb = {
 // descartados pelo servidor. Quem chama é a raiz (RaizDaGestao.AoEncerrar).
 (() => {
   let formularioAlterado = null;
+  let ultimaDigitacao = 0;
   let sessaoEncerrada = false;
   window.gestaoWeb.sessaoEncerrada = destino => {
     sessaoEncerrada = true;
@@ -188,15 +189,19 @@ window.gestaoWeb = {
   };
   document.addEventListener('input', e => {
     const modal = e.target && e.target.closest ? e.target.closest('.modal') : null;
-    if (modal) formularioAlterado = modal;
+    if (modal) { formularioAlterado = modal; ultimaDigitacao = Date.now(); }
   }, true);
   // Trabalho que se perde ao sair: formulário (Modal) alterado e ainda aberto, ou uma tela que se
   // marcou com data-nao-salvo (a prévia pronta da importação, G17-D1).
   window.gestaoWeb.trabalhoPendente = () => {
     if (sessaoEncerrada) return false;
     if (formularioAlterado && !formularioAlterado.isConnected) formularioAlterado = null;
+    // Homologação de 21/12/2026: o formulário que grava sem fechar (Termos, Campos do prontuário, Cobertura) diz
+    // o que falta gravar em data-alterado. "nao" depois do Salvar desliga a pergunta; o segundo e meio de folga
+    // cobre o F5 dado antes de o servidor redesenhar o que acabou de ser digitado.
+    if (formularioAlterado && formularioAlterado.dataset.alterado === 'nao' && Date.now() - ultimaDigitacao > 1500) formularioAlterado = null;
     // Clínico R1-D17: a evolução da sessão (fora de Modal) marca a página com data-nao-gravado="sim".
-    return !!formularioAlterado || !!document.querySelector('[data-nao-salvo], [data-nao-gravado="sim"]');
+    return !!formularioAlterado || !!document.querySelector('[data-nao-salvo], [data-nao-gravado="sim"], .modal[data-alterado="sim"]');
   };
   window.addEventListener('beforeunload', e => {
     if (sessaoEncerrada) return;
@@ -352,7 +357,7 @@ window.gestaoWeb = {
   let caido = false, rastreando = false, despachou = false, sequencia = 0;
   let perdeuClique = false, mudouNaQueda = false, ultimaMudanca = 0;
   const pendentes = new Map(); // campo → { input: n, change: n }: o último envio de cada tipo ainda sem resposta
-  const cliques = new Set(); // { alvo, mudou }: clique que saiu e o servidor ainda não respondeu
+  const cliques = new Set(); // { alvo, lugar, mudou }: clique que saiu e o servidor ainda não respondeu
   const marcar = (el, tipo) => {
     const p = pendentes.get(el) || {};
     p[tipo] = ++sequencia;
@@ -360,12 +365,50 @@ window.gestaoWeb = {
     return p[tipo];
   };
 
-  // Mudou algo na tela depois do clique (fora dos avisos)? Então o servidor respondeu a ele, mesmo que a
+  // Mudou algo no lugar do clique depois dele (fora dos avisos)? Então o servidor respondeu a ele, mesmo que a
   // resposta da chamada tenha se perdido na queda: o redesenho que não chegou é reenviado na volta.
+  // D192 (homologação do PR 112): o lugar é a janela em que o botão está ou, fora de janela, a tela dele. O
+  // resto da moldura muda sozinho (o chat da equipe redesenha a cada 4 s, o sino conta) e não responde ao
+  // clique: contado, ele apagava o aviso do Salvar perdido. Também respondem um aviso novo da pilha
+  // ("Paciente cadastrado.") e o lugar que saiu da tela (a janela fechou).
+  const lugarDo = alvo => alvo.closest('.modal, [role="dialog"]') || alvo.closest('.palco-tela') || document.body;
+  const avisoNovo = n => n.nodeType === 1 && n.matches('.notificacao') && !n.matches('.aviso-da-queda');
   const observador = new MutationObserver(registros => {
     const daTela = r => r.type === 'childList' ? [...r.addedNodes, ...r.removedNodes].some(n => !doAviso(n)) : !doAviso(r.target);
-    if (registros.some(daTela)) cliques.forEach(c => { c.mudou = true; });
+    const naTela = registros.filter(daTela);
+    if (!naTela.length) return;
+    const aviso = naTela.some(r => r.type === 'childList' && [...r.addedNodes].some(avisoNovo));
+    cliques.forEach(c => {
+      if (!c.mudou) c.mudou = aviso || !c.lugar.isConnected || naTela.some(r => c.lugar.contains(r.target));
+    });
   });
+
+  // Letra perdida ao digitar depressa (homologação da nova Gestão, 21/12/2026: "Teste da nova Gestão" gravou
+  // "Teste da nova Gestã"). O desenho de cada letra troca o endereço do evento no servidor; a letra que sai logo
+  // antes de o desenho anterior chegar vai ao endereço velho, e o servidor a recusa sem dizer nada na tela. Se foi
+  // a última, o campo mostra o texto inteiro e o servidor guarda o de antes. Recusou e ninguém mudou o campo
+  // depois: o evento sai de novo, já no endereço novo, e o Blazor relê o valor da tela. Três vezes no máximo.
+  // A ORDEM das teclas é garantida no servidor (FilaDaConexao, SessaoDaConexao.cs); isto cobre a que foi recusada.
+  const ultimos = new WeakMap(); // campo → { input: evento, change: evento }: o último de cada tipo que saiu
+  let repetindo = null;
+  const lembrar = (alvo, e) => {
+    const u = ultimos.get(alvo) || {};
+    if (u[e.type] === e) return;
+    u[e.type] = e;
+    e.repeticao = repetindo || 0;
+    ultimos.set(alvo, u);
+  };
+  const repetirRecusado = (alvo, e) => {
+    if (e.recusado) return; // o mesmo evento pode ir ao campo e à moldura do formulário: repete uma vez só
+    e.recusado = true;
+    if (e.repeticao >= 3) return;
+    setTimeout(() => {
+      if (caido || !alvo.isConnected || ultimos.get(alvo)[e.type] !== e) return;
+      repetindo = e.repeticao + 1;
+      try { alvo.dispatchEvent(new Event(e.type, { bubbles: true })); } finally { repetindo = null; }
+    }, 40);
+  };
+
   const soltarClique = clique => { cliques.delete(clique); if (!cliques.size) observador.disconnect(); };
 
   // Cada evento que o Blazor manda ao servidor passa pelo DispatchEventAsync de um DotNetObject do
@@ -377,10 +420,12 @@ window.gestaoWeb = {
     prototipo.invokeMethodAsync = function (metodo, ...argumentos) {
       const e = metodo === 'DispatchEventAsync' ? window.event : null;
       const alvo = e && e.target;
-      let respondeu = null;
+      let respondeu = null, recusou = null;
       if (alvo && (e.type === 'input' || e.type === 'change') && campo(alvo)) {
         despachou = true;
         const tipo = e.type, n = marcar(alvo, tipo);
+        lembrar(alvo, e);
+        recusou = () => repetirRecusado(alvo, e);
         respondeu = () => {
           const p = pendentes.get(alvo);
           if (!p || p[tipo] !== n) return;
@@ -388,13 +433,19 @@ window.gestaoWeb = {
           if (!p.input && !p.change) pendentes.delete(alvo);
         };
       } else if (alvo && (e.type === 'click' || e.type === 'submit') && !campo(alvo) && !doAviso(alvo)) {
-        const clique = { alvo, mudou: false };
+        const clique = { alvo, lugar: lugarDo(alvo), mudou: false };
         cliques.add(clique);
         observador.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
         respondeu = () => soltarClique(clique);
+        // O clique não se repete sozinho: só o aviso, e só se nada mudou na tela.
+        recusou = () => {
+          if (caido || !cliques.has(clique)) return;
+          soltarClique(clique);
+          if (!clique.mudou && alvo.isConnected) avisar('O clique não chegou. Clique de novo.');
+        };
       }
       const resposta = original.call(this, metodo, ...argumentos);
-      if (respondeu) Promise.resolve(resposta).then(respondeu, () => { /* sem resposta: a volta decide */ });
+      if (respondeu) Promise.resolve(resposta).then(respondeu, () => { if (!caido) recusou(); /* sem resposta na queda: a volta decide */ });
       return resposta;
     };
     rastreando = true;

@@ -1,0 +1,97 @@
+@*
+  REGISTRAR O PAGAMENTO de uma linha de Convênios › A receber (21/12/2026): o convênio e o mês já vêm da linha, e o valor
+  nasce com o que falta receber. Se entrou menos, a janela mostra quanto falta e pergunta o que fazer; sem resposta, a
+  diferença fica em aberto. O pagamento é o de sempre (DemonstrativosService.RegistrarPagamentoAsync).
+*@
+@using Clinica.Application.Modelos
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="@($"Registrar pagamento · {Linha.Convenio}")" Largura="medio" AoFechar="FecharAsync"
+       Subtitulo="@($"Atendimentos de {Formato.MesNaFrase(Linha.Mes)}{(Linha.VenceEm is { } v ? $" · vence em {Formato.Data(v)}" : null)} ({Linha.Prazo})")">
+    <ChildContent>
+        <div class="receber-previsto">
+            <span>Produzido pela tabela</span>
+            <b>@Formato.Dinheiro(Linha.Produzido)</b>
+            <span class="suave">@ConveniosAReceberNaTela.Atendimentos(Linha.Atendimentos.Count) · @(Linha.Recebido > 0m ? $"já entrou {Formato.Dinheiro(Linha.Recebido)}" : "nada recebido ainda")@(Linha.SemPreco > 0 ? $" · {Linha.SemPreco.ToString(Formato.PtBr)} sem preço, fora da soma" : null)</span>
+        </div>
+        <div class="campos">
+            <Campo Rotulo="Valor que entrou" Obrigatorio="true" Erro="@_erroValor">
+                <input class="campo valor" aria-label="Valor que entrou" @bind="_valor" @bind:event="oninput" maxlength="14" inputmode="decimal" placeholder="0,00" disabled="@_pago" />
+            </Campo>
+            <Campo Rotulo="Crédito em" Obrigatorio="true">
+                <input type="date" class="campo" aria-label="Crédito em" @bind="_data" disabled="@_pago" />
+            </Campo>
+            <Campo Rotulo="Referência" Dica="Opcional: o número do demonstrativo ou do depósito.">
+                <input class="campo" aria-label="Referência" @bind="_referencia" maxlength="80" disabled="@_pago" />
+            </Campo>
+        </div>
+        @if (Falta is { } falta)
+        {
+            <section class="receber-diferenca" aria-label="Diferença">
+                <h3>Faltam @Formato.Dinheiro(falta). O que fazer com a diferença?</h3>
+                <DestinoDaDiferencaCampo @bind-Glosa="_glosa" @bind-Motivo="_motivo" Travado="@_pago" />
+            </section>
+        }
+        <Aviso Tom="@(_pago ? "atencao" : "erro")" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="FecharAsync">@(_pago ? "Fechar" : "Cancelar")</button>
+        <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || _pago || !PodeEditar)" title="@(PodeEditar ? null : "Seu acesso não permite lançar no caixa.")">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Registrar pagamento")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public LinhaDoAReceber Linha { get; set; } = default!;
+    [Parameter] public EventCallback AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private string? _valor, _referencia, _motivo, _mensagem, _erroValor;
+    private DateOnly? _data = Hoje;
+    /// <summary>O pagamento já entrou e só a glosa falhou: gravar de novo lançaria o dinheiro duas vezes.</summary>
+    private bool _ocupado, _pago;
+    private bool _glosa;
+
+    private static DateOnly Hoje => DateOnly.FromDateTime(HoraDaClinica.Agora());
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+    private decimal? Falta => ConveniosAReceberNaTela.FaltaDepoisDe(Linha, LeituraDeValores.TentarLerDecimal(_valor ?? "", out var v) ? v : null);
+
+    protected override void OnInitialized() => _valor = Linha.Aberto > 0m ? Formato.ParaCampo(Linha.Aberto) : null;
+
+    private Task FecharAsync() => _pago ? AoConcluir.InvokeAsync() : AoFechar.InvokeAsync();
+
+    private async Task SalvarAsync()
+    {
+        if (_ocupado || _pago) return;
+        _mensagem = _erroValor = null;
+        if (!LeituraDeValores.TentarLerDecimal(_valor ?? "", out var valor) || valor <= 0m) { _erroValor = "Informe o valor que entrou (ex.: 1.250,00)."; return; }
+        if (_data is not { } data) { _mensagem = "Informe o dia do crédito."; return; }
+        var glosa = Falta is not null && _glosa;
+        if (glosa && string.IsNullOrWhiteSpace(_motivo)) { _mensagem = "Escreva o motivo da glosa, ou deixe em aberto."; return; }
+        try
+        {
+            _ocupado = true;
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "registrar pagamento do convênio");
+            using (var escopo = Escopos.CreateScope())
+                await escopo.ServiceProvider.GetRequiredService<DemonstrativosService>().RegistrarPagamentoAsync(
+                    Linha.ConvenioCodigo, Linha.Mes, data, valor, _referencia, SessaoUsuario.Atual.Operador, Hoje);
+            _pago = true;
+            if (glosa)
+            {
+                using var escopo = Escopos.CreateScope();
+                await escopo.ServiceProvider.GetRequiredService<ConveniosAReceberService>()
+                    .MarcarGlosaAsync(Linha.ConvenioCodigo, Linha.Mes, _motivo!, Hoje, SessaoUsuario.Atual.Operador);
+            }
+            await AoConcluir.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — pagamento do convênio não pôde ser registrado", ex);
+            _mensagem = _pago
+                ? $"O pagamento foi registrado, mas a diferença continua em aberto: {FalhaNaTela.Frase(ex)} Marque a glosa na linha do convênio."
+                : FalhaNaTela.Frase(ex);
+        }
+        finally { _ocupado = false; }
+    }
+}

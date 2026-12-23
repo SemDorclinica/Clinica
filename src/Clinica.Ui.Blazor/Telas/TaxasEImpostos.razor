@@ -37,9 +37,9 @@
                  Tom="@(_aliquotaUnicaValendo ? "aviso" : "")"
                  Nota="@(_cargaHoje == "—" ? "Nenhum imposto é retido hoje" : _aliquotaUnicaValendo ? "Pela alíquota única (modo antigo)" : "Soma dos tributos gerais vigentes hoje")" />
             <Kpi Rotulo="Taxas da maquininha valendo" Valor="@_taxasValendo.ToString(Formato.PtBr)" Icone="cartao" Tom="neutro"
-                 Nota="@($"{_taxas.Count} cadastrada(s) no total")" />
+                 Nota="@($"{Plural.Contar(_taxas.Count, "cadastrada", "cadastradas")} no total")" />
             <Kpi Rotulo="Tributos vigentes hoje" Valor="@_tributosValendo.ToString(Formato.PtBr)" Icone="documento" Tom="neutro"
-                 Nota="@($"{_tributos.Count} cadastrado(s), retenções de convênio incluídas")" />
+                 Nota="@($"{Plural.Contar(_tributos.Count, "cadastrado", "cadastrados")}, retenções de convênio incluídas")" />
         </section>
 
         <section class="cartao lista-cartao">

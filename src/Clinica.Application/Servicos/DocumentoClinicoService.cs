@@ -3,6 +3,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Prontuario;
 using Clinica.Application.Modelos;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -456,8 +457,8 @@ public sealed class DocumentoClinicoService
         // de enfermagem" é verdade e se lê como falta — e este é o papel que o paciente
         // leva embora, onde a primeira linha é a que todo mundo lê.
         var contagens = new List<string>();
-        if (evolucoes.Count > 0) contagens.Add($"{evolucoes.Count} sessão(ões) registrada(s)");
-        if (enfermagem.Count > 0) contagens.Add($"{enfermagem.Count} registro(s) de enfermagem");
+        if (evolucoes.Count > 0) contagens.Add($"{Plural.Contar(evolucoes.Count, "sessão registrada", "sessões registradas")}");
+        if (enfermagem.Count > 0) contagens.Add($"{Plural.Contar(enfermagem.Count, "registro", "registros")} de enfermagem");
 
         var corpo = $"Relatório da evolução clínica de {primeira:dd/MM/yyyy} a "
                     + $"{ultima:dd/MM/yyyy}, com {string.Join(" e ", contagens)}. ";
@@ -469,9 +470,9 @@ public sealed class DocumentoClinicoService
             corpo += comPar.Count == 0
                 ? "Nenhuma sessão do período tem a escala de dor (EVA) medida antes E depois, "
                   + "então não é possível afirmar a variação da dor pelo registro."
-                : $"{comPar.Count} sessão(ões) têm a EVA medida antes e depois: a dor foi de "
+                : $"{Plural.Contar(comPar.Count, "sessão tem", "sessões têm")} a EVA medida antes e depois: a dor foi de "
                   + $"{comPar[0].EvaAntes}/10 na primeira medida para {comPar[^1].EvaDepois}/10 na última, "
-                  + $"com alívio médio de {comPar.Average(e => e.VariacaoEva!.Value):0.#} ponto(s) por sessão.";
+                  + $"com alívio médio de {comPar.Average(e => e.VariacaoEva!.Value):0.#} {Plural.Palavra(comPar.Average(e => e.VariacaoEva!.Value), "ponto", "pontos")} por sessão.";
 
         // ⚠️ A lista carrega a DATA de cada item para ser ordenada no fim. O comentário
         // das escalas promete, desde a parcela 36, que elas entram "na MESMA linha do
@@ -547,7 +548,7 @@ public sealed class DocumentoClinicoService
                     // fora seria dado gravado sem leitor no único papel que sai da clínica.
                     en.Historico,
                     en.ExameFisico,
-                    Lista("diagnóstico(s) de enfermagem", en.Diagnosticos
+                    Lista(Plural.Palavra(en.Diagnosticos.Count, "diagnóstico de enfermagem", "diagnósticos de enfermagem"), en.Diagnosticos
                         .OrderBy(d => d.Ordem).ThenBy(d => d.Id).Select(d => d.Redacao)),
                     Lista("cuidados prescritos", en.Cuidados
                         .OrderBy(c => c.Ordem).ThenBy(c => c.Id).Select(c => c.Redacao)),

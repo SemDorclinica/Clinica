@@ -313,7 +313,7 @@ public sealed class AcessoProntuarioService
         // justamente a distinção que o valor novo existe para dar.
         OrigemAcessoProntuario.SalaInfusao => "Sala de infusão aberta",
         OrigemAcessoProntuario.WebDeLeitura => "Prontuário aberto pela web de leitura (fora da clínica)",
-        OrigemAcessoProntuario.EscutaPosSessao => "Escuta pós-sessão lida (Fila 360)",
+        OrigemAcessoProntuario.EscutaPosSessao => "Escuta pós-sessão lida",
         _ => "Prontuário acessado"
     };
 }

@@ -134,7 +134,7 @@ public class TraducaoNoNpgsqlTests
             new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), Modalidade: "BsvApenas", Especialidade: "Psiquiatria",
             Convenio: "Amil", ProfissionalId: 3, Paciente: "ana")).ToQueryString();
         sql.Should().Contain("ModalidadeCodigo").And.Contain("EspecialidadeConsultaCodigo").And.Contain("ConvenioCodigo")
-            .And.Contain("ProfissionalId").And.Contain("lower(").And.Contain("Codigos");
+            .And.Contain("ProfissionalId").And.Contain("lower(").And.NotContain("Codigos");
         new ClinicaRepositorio(db).ConsultaRelatorioDeAtendimentos(new FiltroRelatorioAtendimentos(
             new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), Modalidade: "MODALIDADE-PERSONALIZADA", Convenio: "CVsulamerica"))
             .ToQueryString().Should().Contain("ModalidadeCodigo");
@@ -266,7 +266,7 @@ public class TraducaoNoNpgsqlTests
     [Fact]
     public void Contas_vencidas_contadas_e_saidas_pagas_traduzem()
     {
-        // Dez/2026 (Gerente v2): o contador de Entradas/Saídas conta no banco; Fornecedores lê só as saídas pagas.
+        // Dez/2026 (Gerente v2): o contador de Contas a pagar/receber (antes Entradas/Saídas) conta no banco; Fornecedores lê só as saídas pagas.
         using var db = Postgres();
         var repo = new ClinicaRepositorio(db);
         repo.ConsultaContasVencidasPorTipo(new(2026, 12, 18)).ToQueryString().Should().Contain("count(*)").And.Contain("GROUP BY");
@@ -711,10 +711,6 @@ public class TraducaoNoNpgsqlTests
         var escutadas = db.EscutasPosSessao.AsNoTracking().Where(e => e.CanceladaEm == null && ids.Contains(e.AtendimentoId))
             .Select(e => e.AtendimentoId).ToQueryString();
         escutadas.Should().Contain("AtendimentoId");
-
-        var contatos = db.ContatosAcompanhamento.AsNoTracking().Where(c => c.Canal != null && c.Em >= new DateTime(2026, 6, 1))
-            .Select(c => new Clinica.Application.Abstracoes.ContatoNoTempo(c.AcompanhamentoPacienteId, c.Em)).ToQueryString();
-        contatos.Should().Contain("ContatosAcompanhamento");
     }
 
     [Fact]

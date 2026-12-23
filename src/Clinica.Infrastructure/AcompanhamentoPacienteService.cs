@@ -202,10 +202,8 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
             .Select(a => new { a.PacienteId, a.Modalidade, a.Data, a.RealizadoEm }).ToListAsync(ct));
         var lerHorarios = Antecipar((d, _) => d.Agendamentos.AsNoTracking().Where(a => ids.Contains(a.PacienteId) && a.DataHora >= menorData)
             .Select(a => new { a.Id, a.PacienteId, a.ModalidadePrevista, a.DataHora, a.Status, a.ProfissionalId }).ToListAsync(ct));
-        // D89: o desfecho gravado no contato é o rótulo da etapa; "Sem resposta" é a tentativa que o paciente não respondeu.
-        var semRespostaTexto = RegrasAcompanhamento.Rotulo(EtapaAcompanhamento.SemResposta);
         var lerContatos = Antecipar((d, _) => d.ContatosAcompanhamento.AsNoTracking().Where(c => c.Canal != null && c.Em >= c.AcompanhamentoPaciente!.ReferenciaEm)
-            .GroupBy(c => c.AcompanhamentoPacienteId).Select(g => new { Id = g.Key, Total = g.Count(), SemResposta = g.Count(c => c.Resultado == semRespostaTexto), Ultimo = g.Max(c => c.Em) }).ToDictionaryAsync(c => c.Id, ct));
+            .GroupBy(c => c.AcompanhamentoPacienteId).Select(g => new { Id = g.Key, Total = g.Count(), Ultimo = g.Max(c => c.Em) }).ToDictionaryAsync(c => c.Id, ct));
         // Só quem RECUSOU fica sem mensagem; sem registro conta como autorizado (termo do BSV, out/2026).
         var lerConsentidos = Antecipar((_, r) => r.PacientesComMensagensLiberadasAsync(ids, ct));
         var lerPacotes = Antecipar((_, r) => r.PacotesDosPacientesAsync(ids, ct));
@@ -253,7 +251,7 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
                 Hoje.DayNumber - DateOnly.FromDateTime(c.ReferenciaEm).DayNumber, situacao, pendente, pendente && c.ProximoContato < Hoje,
                 c.ProximoContato, c.Etapa, contato?.Total ?? 0, contato?.Ultimo, null, consentidos.Contains(c.PacienteId), comPacote.Contains(c.PacienteId),
                 agendado?.DataHora, cancelou, faltou, c.Versao, c.MotivoEncerramento, c.Motivo?.Nome,
-                totalSessoes.GetValueOrDefault(c.PacienteId), voltou, contato?.SemResposta ?? 0));
+                totalSessoes.GetValueOrDefault(c.PacienteId), voltou));
         }
         return resultado.OrderByDescending(x => x.Atrasado).ThenBy(x => x.ProximoContato).ThenBy(x => x.Paciente).ToList();
     }
@@ -286,14 +284,6 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
                 sessoes[c.PacienteId].Select(a => (a.Modalidade, a.Data, a.RealizadoEm))) is { } v && v >= inicio && v <= fim);
     }
 
-    public async Task<IReadOnlyList<ContatoNoTempo>> ContatosDesdeAsync(int usuarioId, DateOnly desde, CancellationToken ct = default)
-    {
-        await Usuario(usuarioId, Permissao.GerenciarCampanhas, ct);
-        var inicio = desde.ToDateTime(TimeOnly.MinValue);
-        return await db.ContatosAcompanhamento.AsNoTracking().Where(c => c.Canal != null && c.Em >= inicio)
-            .Select(c => new ContatoNoTempo(c.AcompanhamentoPacienteId, c.Em)).ToListAsync(ct);
-    }
-
     public async Task<IReadOnlyList<ContatoAcompanhamento>> HistoricoAsync(int usuarioId, int id, CancellationToken ct = default)
     {
         await Usuario(usuarioId, Permissao.GerenciarCampanhas, ct);
@@ -303,16 +293,6 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
         foreach (var c in contatos)
             c.Resultado = (c.AcompanhamentoPaciente!.Tipo == TipoAcompanhamento.NovoBsv ? "Novos BSV" : "Recall " + RotulosEnum.De(c.AcompanhamentoPaciente.Modalidade)) + " · " + c.Resultado;
         return contatos;
-    }
-
-    public async Task<IReadOnlyList<SessaoDaJornada>> JornadaAsync(int usuarioId, int id, DateOnly desde, CancellationToken ct = default)
-    {
-        await Usuario(usuarioId, Permissao.GerenciarCampanhas, ct);
-        var paciente = await db.Acompanhamentos.Where(c => c.Id == id).Select(c => c.PacienteId).SingleAsync(ct);
-        var inicio = desde.ToDateTime(TimeOnly.MinValue);
-        // Projeção curta, filtrada no banco: um tratamento longo tem dezenas de horários, e a ficha só desenha meses recentes.
-        return await db.Agendamentos.AsNoTracking().Where(a => a.PacienteId == paciente && a.DataHora >= inicio)
-            .OrderBy(a => a.DataHora).Select(a => new SessaoDaJornada(a.DataHora, a.Status)).ToListAsync(ct);
     }
 
     public async Task ValidarContatoAsync(int usuarioId, int id, CancellationToken ct = default)
@@ -331,13 +311,12 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
         if (await db.ContatosAcompanhamento.AnyAsync(c => c.AcompanhamentoPacienteId == id && c.Idempotencia == pedido.Idempotencia, ct)) return;
         var caso = await db.Acompanhamentos.SingleAsync(c => c.Id == id, ct);
         if (caso.Versao != pedido.Versao) throw new InvalidOperationException("Outra pessoa atualizou este acompanhamento. Atualize a lista antes de salvar.");
-        if (pedido.Encerrar && pedido.Reabrir) throw new InvalidOperationException("Escolha encerrar ou reabrir.");
-        if (caso.EncerradoEm != null && !pedido.Reabrir) throw new InvalidOperationException("Reabra o acompanhamento antes de registrar novas ações.");
+        if (caso.EncerradoEm != null) throw new InvalidOperationException("Este acompanhamento está encerrado e não recebe novos registros.");
         var observacao = pedido.Observacao?.Trim() ?? "";
-        // A justificativa só é obrigatória para ENCERRAR e para REABRIR (out/2026, desenho A):
+        // A justificativa só é obrigatória para ENCERRAR (out/2026, desenho A):
         // exigir 5 letras para dizer "não atendeu" fazia a equipe escrever "....." — rastro com
         // aparência de controle e nenhum conteúdo. O desfecho de rotina já diz o que houve.
-        if ((pedido.Encerrar || pedido.Reabrir) && observacao.Length < 5)
+        if (pedido.Encerrar && observacao.Length < 5)
             throw new InvalidOperationException("Escreva a justificativa (pelo menos 5 caracteres).");
         if (observacao.Length > 2000) throw new InvalidOperationException("A observação passa de 2000 caracteres.");
         // A autoria vem da sessão validada, inclusive para clientes antigos que enviem outro responsável.
@@ -355,37 +334,9 @@ public sealed class AcompanhamentoPacienteService(ClinicaDbContext db, IClinicaR
         caso.MotivoEncerramento = pedido.Encerrar ? observacao : null;
         caso.Versao = Guid.NewGuid();
         caso.Contatos.Add(new() { Idempotencia = pedido.Idempotencia, Em = Agora, Operador = u.Login, Canal = pedido.Canal,
-            Resultado = pedido.Encerrar ? "Não conformidade — encerrado" : pedido.Reabrir ? "Reaberto" : RegrasAcompanhamento.Rotulo(pedido.Etapa),
+            Resultado = pedido.Encerrar ? "Não conformidade — encerrado" : RegrasAcompanhamento.Rotulo(pedido.Etapa),
             Observacao = observacao, ResponsavelId = u.Id, ProximoContato = pedido.Encerrar ? null : pedido.ProximoContato });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { throw new InvalidOperationException("Outra pessoa atualizou este acompanhamento. Atualize a lista antes de salvar."); }
-    }
-
-    public async Task AssumirAsync(int usuarioId, int id, Guid versao, CancellationToken ct = default)
-    {
-        var u = await Usuario(usuarioId, Permissao.GerenciarCampanhas, ct);
-        var caso = await db.Acompanhamentos.SingleAsync(c => c.Id == id, ct);
-        // Homologação da 108 (D91): o segundo clique do mesmo usuário chega com a versão antiga; o caso já é dele,
-        // então não há "outra pessoa" — nada a fazer.
-        if (caso.ResponsavelId == u.Id && caso.EncerradoEm == null) return;
-        if (caso.Versao != versao) throw new InvalidOperationException("Outra pessoa atualizou este acompanhamento. Atualize a lista antes de assumir.");
-        if (caso.EncerradoEm != null) throw new InvalidOperationException("Este acompanhamento está encerrado — reabra-o antes de assumir.");
-        var anterior = caso.ResponsavelId;
-        caso.ResponsavelId = u.Id;
-        if (caso.ProximoContato < Hoje) caso.ProximoContato = Hoje;
-        caso.Versao = Guid.NewGuid();
-        caso.Contatos.Add(new() { Idempotencia = Guid.NewGuid(), Em = Agora, Operador = u.Login,
-            Resultado = anterior == null ? "Assumiu o acompanhamento" : "Assumiu o acompanhamento de outra pessoa",
-            ResponsavelId = u.Id, ProximoContato = caso.ProximoContato });
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException)
-        {
-            // D91 na tela (20/12): o clique duplo manda dois pedidos juntos; os dois leem o caso sem dono e o segundo
-            // perde a corrida. Se quem ganhou foi o mesmo usuário, o caso já é dele — não há "outra pessoa".
-            var atual = await db.Acompanhamentos.AsNoTracking().Where(c => c.Id == id)
-                .Select(c => new { c.ResponsavelId, c.EncerradoEm }).SingleAsync(ct);
-            if (atual.ResponsavelId == u.Id && atual.EncerradoEm == null) return;
-            throw new InvalidOperationException("Outra pessoa atualizou este acompanhamento. Atualize a lista antes de assumir.");
-        }
     }
 }

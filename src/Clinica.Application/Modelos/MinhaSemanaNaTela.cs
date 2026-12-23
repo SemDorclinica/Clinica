@@ -22,6 +22,9 @@ public static class MinhaSemanaNaTela
         "Abrir o paciente mostra o prontuário, e o seu acesso não tem essa permissão. A direção libera em Acessos.";
 
     public const string TituloDaEquipe = "Semana da equipe";
+    /// <summary>A aba da Gestão que abre esta mesma tela: ali o título é o nome da aba.</summary>
+    public const string TituloDaEquipeNaGestao = "Equipe na semana";
+    public static string TituloDaEquipeNa(string? aba) => aba == TituloDaEquipeNaGestao ? TituloDaEquipeNaGestao : TituloDaEquipe;
     public const string SobretituloDaEquipe = "Recepção · Agenda";
 
     /// <summary>
@@ -102,13 +105,15 @@ public static class MinhaSemanaNaTela
     public static string Periodo(SemanaDoProfissional semana)
         => $"{semana.Inicio.ToString(semana.Inicio.Year == semana.Fim.Year ? "dd/MM" : "dd/MM/yyyy", PtBr)} a {semana.Fim.ToString("dd/MM/yyyy", PtBr)}";
 
+    private static string Sessoes(int n) => n == 1 ? "1 sessão" : $"{n} sessões";
+
     /// <summary>Os sete cabeçalhos — o dia vazio continua tendo coluna (com "—").</summary>
     public static IReadOnlyList<CabecalhoDiaDaSemana> Cabecalhos(SemanaDoProfissional semana, DateOnly hoje)
         => semana.Dias.Select(d => new CabecalhoDiaDaSemana(
             NomeDoDia(d.Dia.DayOfWeek),
             d.Dia.ToString("dd/MM", PtBr),
             d.Dia == hoje,
-            d.Sessoes.Count == 0 ? "—" : $"{d.Sessoes.Count} sessão(ões)")).ToList();
+            d.Sessoes.Count == 0 ? "—" : Sessoes(d.Sessoes.Count))).ToList();
 
     /// <summary>
     /// O resumo diz o que as colunas não dizem: quantas PESSOAS são e qual o dia mais cheio. A
@@ -121,8 +126,8 @@ public static class MinhaSemanaNaTela
 
         var partes = new List<string>
         {
-            $"{semana.Sessoes} sessão(ões)",
-            $"{semana.PacientesDistintos} paciente(s)"
+            Sessoes(semana.Sessoes),
+            semana.PacientesDistintos == 1 ? "1 paciente" : $"{semana.PacientesDistintos} pacientes"
         };
 
         if (semana.DiaMaisCheio is { } cheio && cheio.Sessoes.Count > 0)

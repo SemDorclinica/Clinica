@@ -70,10 +70,10 @@ public sealed class PainelPendenciasFaturamentoTests
         Assert.Equal("4 pendências", PainelPendenciasFaturamento.ResumoDoRecorte(4, 4, FiltroPendencias.Nenhum));
         Assert.Equal("1 pendência", PainelPendenciasFaturamento.ResumoDoRecorte(1, 1, FiltroPendencias.Nenhum));
         var f = FiltroPendencias.Nenhum.AlternarSegundos();
-        Assert.Equal("2 de 4 pendência(s) — 2º código", PainelPendenciasFaturamento.ResumoDoRecorte(4, 2, f));
+        Assert.Equal("2 de 4 pendências — 2º código", PainelPendenciasFaturamento.ResumoDoRecorte(4, 2, f));
 
         Assert.Equal("Nenhuma pendência bate com o filtro", PainelPendenciasFaturamento.Vazio(4, f).Titulo);
-        Assert.Contains("4 pendência(s) fora", PainelPendenciasFaturamento.Vazio(4, f).Descricao);
+        Assert.Contains("4 pendências fora", PainelPendenciasFaturamento.Vazio(4, f).Descricao);
         // Filtro ligado sobre um painel VAZIO não é "o filtro escondeu": não há nada mesmo.
         Assert.Equal("Nenhuma pendência", PainelPendenciasFaturamento.Vazio(0, f).Titulo);
         Assert.Equal("Nenhuma pendência", PainelPendenciasFaturamento.Vazio(4, FiltroPendencias.Nenhum).Titulo);
@@ -83,7 +83,7 @@ public sealed class PainelPendenciasFaturamentoTests
     public void O_banner_so_existe_quando_a_rodada_exige_decisao()
     {
         var vencida = new RodadaPendenciasStatus(10, 3, 8, false, 0, false, 0);
-        Assert.Equal("3 guia(s) estão pendentes há mais de 10 dias sem resolução. Rode agora: cada uma exige baixa ou não conformidade.",
+        Assert.Equal("3 guias estão pendentes há mais de 10 dias sem resolução. Rode agora: cada uma exige baixa ou não conformidade.",
             PainelPendenciasFaturamento.BannerDaRodada(vencida));
         Assert.Null(PainelPendenciasFaturamento.BannerDaRodada(vencida with { GuiasParaDecisao = 0 }));
     }
@@ -132,7 +132,7 @@ public sealed class PainelPendenciasFaturamentoTests
         linha.NumeroGuia = "12O45"; // o "O" no lugar do zero
         var impedimento = PainelPendenciasFaturamento.ImpedimentoDoLote(linhas);
         Assert.NotNull(impedimento);
-        Assert.Contains("1 guia(s) com o número fora do formato", impedimento);
+        Assert.Contains("1 guia com o número fora do formato", impedimento);
         Assert.Contains("nenhuma baixa foi feita", impedimento);
         Assert.Contains("• Ana — Acupuntura (1º código):", impedimento);
 
@@ -145,7 +145,7 @@ public sealed class PainelPendenciasFaturamentoTests
     {
         Assert.Null(PainelPendenciasFaturamento.AvisoDoLote(3, []));
         Assert.Equal("Nenhuma linha tinha número de guia — nada foi baixado.", PainelPendenciasFaturamento.AvisoDoLote(0, []));
-        Assert.StartsWith("2 guia(s) baixada(s); 1 NÃO:", PainelPendenciasFaturamento.AvisoDoLote(2, ["X: recusada"]));
+        Assert.StartsWith("2 guias baixadas; 1 NÃO:", PainelPendenciasFaturamento.AvisoDoLote(2, ["X: recusada"]));
     }
 
     [Fact]

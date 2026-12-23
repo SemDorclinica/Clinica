@@ -22,7 +22,7 @@ namespace Clinica.Financeiro.Modulo;
 public sealed class ModuloFinanceiro : IModuloApp
 {
     public const string ChaveCaixa = ChavesSuite.Caixa;
-    // A aba "Caixa do dia" do Gerente v2 (D47): o mesmo Caixa, aberto em Hoje.
+    // O "Caixa do dia" do Gerente v2 (D47): o mesmo Caixa, aberto em Hoje. Saiu das abas em 21/12/2026; na v2 a chave abre Contas (NavegacaoGerenteV2.Substituidas).
     public const string ChaveCaixaDoDia = "caixa-do-dia";
     public const string ChaveContas = ChavesSuite.Contas;
     public const string ChaveInadimplencia = ChavesSuite.Inadimplencia;
@@ -52,10 +52,15 @@ public sealed class ModuloFinanceiro : IModuloApp
     public const string ChaveEstoqueCompras = "estoque-compras";
     public const string ChaveContasAReceber = "contas-receber";
     public const string ChaveContasAPagar = "contas-pagar";
+    // Contas a pagar/receber da Gestão (dez/2026): Hoje, Contas (a ChaveContas, a mesma tela do Financeiro) e Conferir.
+    public const string ChaveContasHoje = "contas-hoje";
+    public const string ChaveContasConferir = "contas-conferir";
     /// <summary>O repasse do mês pelo atendimento — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
     public const string ChaveRepasseDoMes = ChavesSuite.RepasseDoMes;
     /// <summary>A tabela de repasse (nov/2026) — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
     public const string ChaveRepasseMedico = ChavesSuite.RepasseMedico;
+    /// <summary>A grade de valores do repasse (21/12/2026) — a MESMA chave que o Gerente publica (ChavesSuite).</summary>
+    public const string ChaveValoresDoRepasse = ChavesSuite.ValoresDoRepasse;
     public const string ChaveTaxas = "taxas";
     public const string ChavePlanoContas = "plano-contas";
 
@@ -191,18 +196,35 @@ public sealed class ModuloFinanceiro : IModuloApp
         },
         new ItemMenuModulo
         {
-            // 18/12/2026: o Repasse do mês (sessões × regra, pelo ATENDIMENTO) substitui a tela "Repasses"
-            // por guia recebida, que saiu inteira — "nada se baseia por guia" (direção).
-            Chave = ChaveRepasseDoMes, Rotulo = "Repasse do m\u00EAs", Glifo = "\uE72D", Icone = "repasse",
-            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
+            Chave = ChaveContasHoje, Rotulo = "Dinheiro de hoje", Glifo = "\uE7B8", Icone = "calendario",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
-        // Repasse médico (nov/2026): sem linha própria no menu do Financeiro — chega-se a ela pelo
-        // botão "Regras de repasse" do Repasse do mês (uma porta por pergunta: o financeiro
-        // pergunta "quanto pagar", e a tabela é o porquê do número). `Oculto` não bloqueia a
-        // rota: o NavegarAsync da tela continua abrindo. No Gerente ela é aba da Tabela de preços.
         new ItemMenuModulo
         {
-            Chave = ChaveRepasseMedico, Rotulo = "Regras de repasse", Glifo = "\uE8EF", Icone = "etiqueta",
+            Chave = ChaveContasConferir, Rotulo = "Conferir cartão e fechar o mês", Glifo = "\uE7B8", Icone = "cadeado",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        new ItemMenuModulo
+        {
+            // 18/12/2026: o Repasse do mês (sessões × regra, pelo ATENDIMENTO) substitui a tela "Repasses"
+            // por guia recebida, que saiu inteira — "nada se baseia por guia" (direção). Desde 21/12/2026 a mesma
+            // tela tem os valores por profissional e o mês: o item diz "Repasse", como o título dela.
+            Chave = ChaveRepasseDoMes, Rotulo = "Repasse", Glifo = "\uE72D", Icone = "repasse",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro
+        },
+        // Regras de repasse (nov/2026): sem linha própria no menu. Desde 21/12/2026 as regras moram no
+        // Repasse do mês (uma tela, uma porta) e a chave antiga abre a MESMA tela, com o nome dela (D217). `Oculto` não bloqueia a
+        // rota: o NavegarAsync de quem ainda a chama continua abrindo.
+        new ItemMenuModulo
+        {
+            Chave = ChaveRepasseMedico, Rotulo = "Repasse", Glifo = "\uE8EF", Icone = "etiqueta",
+            Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
+        },
+        // Valores do repasse (21/12/2026): a grade saiu da tela Repasse e virou tela própria. Aqui ela não ocupa
+        // linha no menu: abre pelo botão "Mais" do Repasse.
+        new ItemMenuModulo
+        {
+            Chave = ChaveValoresDoRepasse, Rotulo = "Valores do repasse", Glifo = "\uE8EF", Icone = "repasse",
             Grupo = GrupoSidebar.Financeiro, Requer = Permissao.VerFinanceiro, Oculto = true
         },
 
@@ -330,8 +352,12 @@ public sealed class ModuloFinanceiro : IModuloApp
         ChaveEstoqueCusto => Blazor(typeof(Clinica.Ui.Blazor.Telas.EstoqueCustoPorSessao), servicos),
         ChaveContasAReceber => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAReceber), servicos),
         ChaveContasAPagar => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasAPagar), servicos),
+        ChaveContasHoje => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasHoje), servicos),
+        ChaveContasConferir => Blazor(typeof(Clinica.Ui.Blazor.Telas.ContasConferir), servicos),
         ChaveRepasseDoMes => Blazor(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
-        ChaveRepasseMedico => Blazor(typeof(Clinica.Ui.Blazor.Telas.TabelaDeRepasse), servicos),
+        ChaveValoresDoRepasse => Blazor(typeof(Clinica.Ui.Blazor.Telas.ValoresDoRepasse), servicos),
+        // As regras de repasse moram no Repasse do mês (21/12/2026): a chave antiga abre a MESMA tela.
+        ChaveRepasseMedico => Blazor(typeof(Clinica.Ui.Blazor.Telas.RepasseDoMes), servicos),
         ChaveTaxas => Blazor(typeof(Clinica.Ui.Blazor.Telas.TaxasEImpostos), servicos),
         ChavePlanoContas => Blazor(typeof(Clinica.Ui.Blazor.Telas.PlanoDeContas), servicos),
         // Tela do shell, ESTÁTICA: conteúdo literal, sem ViewModel — não há o que resolver.

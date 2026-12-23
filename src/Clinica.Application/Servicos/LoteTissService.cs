@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -84,7 +85,7 @@ public sealed class LoteTissService
 
         await _repo.AdicionarLoteAsync(lote, ct);
         await Auditar(operador, "LoteCriado",
-            $"Lote nº {numero} com {codigos.Count} guia(s), período {inicio:dd/MM} a {fim:dd/MM/yyyy}"
+            $"Lote nº {numero} com {Plural.Contar(codigos.Count, "guia", "guias")}, período {inicio:dd/MM} a {fim:dd/MM/yyyy}"
             + (convenioCodigo is null ? "" : $", convênio {CatalogoConvenios.Nome(convenioCodigo)}"), ct);
         await _repo.SalvarAsync(ct);
         await _parametros.ConfirmarNumeroLoteTissAsync(numero, ct);
@@ -147,6 +148,17 @@ public sealed class LoteTissService
     /// <summary>
     /// Registra o demonstrativo de análise do lote: guias marcadas como glosadas recebem a
     /// glosa (com motivo da tabela ANS e prazo de recurso); as demais são consideradas aceitas.
+    ///
+    /// D210 (homologação do PR 112, 21/12/2026): a guia que já tem glosa em aberto (o formulário a traz
+    /// pré-marcada) MANTÉM a data, o prazo de recurso e a situação de antes (a reapresentada continua
+    /// reapresentada). Registrar o retorno de novo recomeçava o prazo, e quem controla o recurso pelo
+    /// sistema achava que tinha mais dias do que a operadora dá. Só o motivo é corrigido, quando a pessoa
+    /// o trocou; a glosa NOVA de uma guia que já tinha glosa vai pelo Registrar glosa (GlosaForm), que pede a
+    /// troca e então recomeça o prazo (D75).
+    /// A glosa com data inválida (<see cref="CodigoFaturamento.DataGlosaInvalida"/>) é registrada de
+    /// novo, que é como ela se corrige. E o retorno refeito com uma data MAIS ANTIGA que a da glosa (a
+    /// primeira vez foi com a data de hoje, que o formulário traz) antecipa a data e o prazo: a glosa fica
+    /// sempre com a data mais antiga, que é a do demonstrativo.
     /// </summary>
     public async Task RegistrarRetornoAsync(int loteId, DateOnly dataRetorno,
         IReadOnlyList<RetornoGuiaDecisao> decisoes, string? observacao,
@@ -169,19 +181,55 @@ public sealed class LoteTissService
         var prazo = await _parametros.ObterPrazoRecursoGlosaAsync(ct);
 
         var glosadas = 0;
+        var mantidas = new List<string>();
         foreach (var d in decisoes.Where(d => d.Glosada))
         {
             var codigo = lote.Codigos.FirstOrDefault(c => c.Id == d.CodigoId)
                 ?? throw new InvalidOperationException($"A guia {d.CodigoId} não pertence ao lote {lote.Numero}.");
-            codigo.RegistrarGlosa(dataRetorno, d.MotivoTexto, d.MotivoCodigo, prazo);
             glosadas++;
+            if (codigo.GlosaEmAberto && !codigo.DataGlosaInvalida)
+            {
+                var motivoCodigo = Limpo(d.MotivoCodigo);
+                var motivoTexto = Limpo(d.MotivoTexto);
+                var trocouMotivo = motivoCodigo != Limpo(codigo.MotivoGlosaCodigo) || motivoTexto != Limpo(codigo.MotivoGlosa);
+                if (trocouMotivo)
+                {
+                    codigo.MotivoGlosaCodigo = motivoCodigo;
+                    codigo.MotivoGlosa = motivoTexto;
+                }
+                // O retorno refeito com a data certa do demonstrativo (o formulário abre com a data de hoje)
+                // ANTECIPA a glosa: o prazo corre do demonstrativo, e a data mais antiga é a que a operadora deu.
+                // O prazo anda o mesmo tanto, sem recalcular pelo parâmetro de hoje.
+                var dataAntes = codigo.DataGlosa;
+                if (dataAntes is { } atual && dataRetorno < atual)
+                {
+                    codigo.DataLimiteRecurso = codigo.DataLimiteRecurso?.AddDays(dataRetorno.DayNumber - atual.DayNumber)
+                                               ?? dataRetorno.AddDays(prazo);
+                    codigo.DataGlosa = dataRetorno;
+                }
+                var antecipou = codigo.DataGlosa != dataAntes;
+                mantidas.Add($"guia {(string.IsNullOrWhiteSpace(codigo.NumeroGuiaReal) ? codigo.Id.ToString() : codigo.NumeroGuiaReal)} " +
+                             (antecipou ? $"(glosa de {dataAntes:dd/MM/yyyy} antecipada para {codigo.DataGlosa:dd/MM/yyyy}"
+                                        : $"(glosa de {codigo.DataGlosa:dd/MM/yyyy}") +
+                             (trocouMotivo ? $", motivo corrigido para {motivoCodigo ?? motivoTexto}" : "") + ")");
+                continue;
+            }
+            codigo.RegistrarGlosa(dataRetorno, d.MotivoTexto, d.MotivoCodigo, prazo);
         }
 
         lote.RegistrarRetorno(dataRetorno, observacao);
         await Auditar(operador, "LoteRetorno",
-            $"Retorno do lote nº {lote.Numero} em {dataRetorno:dd/MM/yyyy}: {glosadas} glosada(s) de {lote.Codigos.Count}", ct, lote.Id);
+            $"Retorno do lote nº {lote.Numero} em {dataRetorno:dd/MM/yyyy}: {Plural.Contar(glosadas, "glosada", "glosadas")} de {lote.Codigos.Count}" +
+            (mantidas.Count switch
+            {
+                0 => "",
+                1 => $"; já estava em aberto e manteve a data e o prazo: {mantidas[0]}",
+                _ => $"; já estavam em aberto e mantiveram a data e o prazo: {string.Join(", ", mantidas)}"
+            }), ct, lote.Id);
         await _repo.SalvarAsync(ct);
     }
+
+    private static string? Limpo(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     private Task Auditar(string? operador, string acao, string detalhe, CancellationToken ct, int? loteId = null)
         => _repo.RegistrarAuditoriaAsync(new EventoAuditoria

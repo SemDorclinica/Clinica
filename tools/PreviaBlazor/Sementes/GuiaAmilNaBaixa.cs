@@ -31,10 +31,14 @@ public sealed class SementeGuiaAmilNaBaixa : ISemente
         db.AddRange(profissional, paciente);
         db.SaveChanges();
 
-        var atendimento = new Atendimento { PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.Consulta };
+        var marcado = dia.ToDateTime(new TimeOnly(10, 0));
+        // RealizadoEm como o balcão grava: sem ele o relatório lista a sessão e o repasse não (D207).
+        var atendimento = new Atendimento
+        {
+            PacienteId = paciente.Id, Data = dia, Modalidade = ModalidadeAtendimento.Consulta, RealizadoEm = marcado.AddMinutes(34)
+        };
         db.Add(atendimento);
         db.SaveChanges();
-        var marcado = dia.ToDateTime(new TimeOnly(10, 0));
         db.Add(new Agendamento
         {
             PacienteId = paciente.Id, ProfissionalId = profissional.Id, AtendimentoId = atendimento.Id, DataHora = marcado,

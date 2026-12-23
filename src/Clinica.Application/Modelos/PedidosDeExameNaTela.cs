@@ -1,4 +1,5 @@
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -17,7 +18,7 @@ public static class PedidosDeExameNaTela
     {
         if (pedidos.Count == 0) return $"Nenhum pedido nos últimos {JanelaDias} dias";
         var aguardando = pedidos.Count(p => p.Situacao == SituacaoPedidoExame.AguardandoResultado);
-        return $"{pedidos.Count} pedido(s) nos últimos {JanelaDias} dias · {aguardando} aguardando resultado";
+        return $"{Plural.Contar(pedidos.Count, "pedido", "pedidos")} nos últimos {JanelaDias} dias · {aguardando} aguardando resultado";
     }
 
     /// <summary>

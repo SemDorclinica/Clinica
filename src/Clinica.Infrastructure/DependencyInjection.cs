@@ -25,7 +25,6 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ILeituraParalela, LeituraParalela>();
         services.AddScoped<IAcompanhamentoPacienteService, AcompanhamentoPacienteService>();
-        services.AddScoped<IEscutaPosSessaoService>(sp => new EscutaPosSessaoService(sp.GetRequiredService<ClinicaDbContext>(), sp.GetRequiredService<IClinicaRepositorio>()));
         services.AddScoped<IEntradaNoCrmService, EntradaNoCrmService>();
         // A API do CRM para a tela nativa do WhatsApp (out/2026): SINGLETON — as sessões (uma por
         // usuário do app) sobrevivem aos escopos por operação da tela; o banco, ele lê por escopo próprio.
@@ -140,9 +139,15 @@ public static class DependencyInjection
         services.AddScoped<EvolucaoDoAtendimentoService>();
         services.AddScoped<RentabilidadeConvenioService>();
         services.AddScoped<PrevisaoDeRecebimentoService>();
+        services.AddScoped<LeituraDaPrevisaoService>();
+        services.AddScoped<PautaDaDirecaoService>();
         services.AddScoped<ContadoresDosSetoresService>();
         services.AddScoped<FornecedoresService>();
         services.AddScoped<DemonstrativosService>();
+        services.AddScoped<ResumoDoDinheiro>(); // o leitor único do dinheiro da Gestão (dez/2026)
+        services.AddScoped<FechamentoDoMesService>();
+        services.AddScoped<ConveniosAReceberService>();
+        services.AddScoped<EquipeDaClinicaService>();
         services.AddScoped<PrecoConvenioService>();
         services.AddScoped<AtendimentosPorProfissionalService>();
         services.AddScoped<RelatorioDeAtendimentosService>();
@@ -179,6 +184,7 @@ public static class DependencyInjection
         services.AddScoped<RepasseService>();
         services.AddScoped<EstoqueService>();
         services.AddScoped<MargemService>();
+        services.AddScoped<IndicadoresPorRecorteService>();
         services.AddScoped<ValorDoAtendimentoService>();
         services.AddScoped<SaudeDosPacientesService>();
         services.AddScoped<DreGerencialService>();
@@ -197,7 +203,7 @@ public static class DependencyInjection
         // A conversa resolve (25/10): guardar na ficha o arquivo recebido e perguntar a quem trata pelo chat da equipe.
         services.AddScoped<GuardarNaFichaService>();
         services.AddScoped<PerguntaAoProfissionalService>();
-        // A renovação diária da fila do recall (aba WhatsApp e Acompanhamento dividem o dia).
+        // A renovação diária da fila do recall (a aba WhatsApp a dispara).
         services.AddSingleton<RecallDoDia>();
         // Documento ao paciente por WhatsApp (fila que o CRM executa) — out/2026; sem e-mail.
         // A fila tem duas portas: o desktop PÕE o pedido, a ponte do CRM o entrega.

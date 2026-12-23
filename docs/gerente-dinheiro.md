@@ -41,7 +41,7 @@ só entra o que tem lançamento no financeiro.
 |---|---|
 | A conta da competência | `ResultadoMensalService.CompetenciaDoMesAsync` / `ApurarCompetencia` (pura) |
 | A projeção | `ProjecaoDeCaixaService`, que reaproveita `ContasService.EmAbertoAsync`, `RecebiveisService.EsperadosAsync` e o molde da conta fixa (`VencimentosAte` + `OrigemDe`) |
-| Montagem e frases | `DinheiroNaTela` (Application, pura) e `MesaDaDirecaoNaTela.NotaDaCompetencia` |
+| Montagem e frases | `DinheiroNaTela` (Application, pura) (as notas da Visão geral moram em `MesaDaDirecaoNaTela`) |
 | Leitura nova | `IClinicaRepositorio.PrevistosSemVencimentoAsync`, e `ValorTaxa`/`ValorImposto` na `LancamentoDatado` |
 | Testes | `DinheiroNaTelaTests` (puros e contra o SQLite, executando as leituras) |
 

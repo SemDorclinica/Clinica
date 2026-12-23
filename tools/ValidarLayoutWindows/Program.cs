@@ -195,8 +195,7 @@ static class Program
         await db.SaveChangesAsync();
         await Servico(s => s.GerarRecallAsync(usuario.Id, 60));
         var depois = await Servico(s => s.ListarAsync(usuario.Id));
-        var filtro = new Clinica.Application.Servicos.FiltroAcompanhamento(TipoAcompanhamento.Recall, false);
-        if (!Clinica.Application.Servicos.AcompanhamentoNaTela.Filtrar(depois, filtro, usuario.Id, hoje).Any(p => p.PacienteId == antigo.Id))
+        if (!depois.Any(p => p.PacienteId == antigo.Id && p.Pendente))
             throw new Exception("Gerar o recall deixou o caso novo fora da fila.");
         db.Atendimentos.Add(new() { PacienteId = antigo.Id, Modalidade = ModalidadeAtendimento.BsvComAcupuntura,
             Data = DateOnly.FromDateTime(DateTime.Today.AddDays(-80)), RealizadoEm = DateTime.Today.AddDays(-80) });

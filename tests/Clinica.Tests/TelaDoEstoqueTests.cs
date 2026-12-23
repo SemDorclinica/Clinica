@@ -21,7 +21,7 @@ public class TelaDoEstoqueTests
     {
         var (texto, sem) = TelaDoEstoque.Resumo(12, 0, 0);
         sem.Should().BeTrue();
-        texto.Should().Be("12 item(ns) no estoque — nada abaixo do mínimo nem vencendo.");
+        texto.Should().Be("12 itens no estoque — nada abaixo do mínimo nem vencendo.");
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class TelaDoEstoqueTests
     {
         var (texto, sem) = TelaDoEstoque.Resumo(12, 2, 3);
         sem.Should().BeFalse();
-        texto.Should().Be("2 item(ns) para repor · 3 lote(s) vencendo ou vencidos.");
+        texto.Should().Be("2 itens para repor · 3 lotes vencendo ou vencidos.");
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class TelaDoEstoqueTests
     {
         var hoje = new DateOnly(2026, 10, 15);
         TelaDoEstoque.SituacaoDoLote(new ValidadeProxima(1, "Álcool", hoje.AddDays(-1), 3, "L1"), hoje).Should().Be("VENCIDO");
-        TelaDoEstoque.SituacaoDoLote(new ValidadeProxima(1, "Álcool", hoje.AddDays(9), 3, "L1"), hoje).Should().Be("vence em 9 dia(s)");
+        TelaDoEstoque.SituacaoDoLote(new ValidadeProxima(1, "Álcool", hoje.AddDays(9), 3, "L1"), hoje).Should().Be("vence em 9 dias");
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public class TelaDoEstoqueTests
         extrato.Linhas[3].Detalhe.Should().Contain("lote A1").And.Contain("validade 01/04/2027");
         extrato.Linhas[3].Quem.Should().Be("ana");
         extrato.Linhas[2].Quem.Should().Be("—");
-        extrato.Resumo.Should().Be("4 movimento(s) · saldo atual 83");
+        extrato.Resumo.Should().Be("4 movimentos · saldo atual 83");
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public class TelaDoEstoqueTests
         var r = TelaDoEstoque.ResumoDeCusto(new ResumoCustoSessoes(3, 12.5m, null, null) { SessoesComCustoIncompleto = 1 });
         r.Total.Should().EndWith("(parcial)");
         r.Medio.Should().Be("—");
-        r.Frase.Should().StartWith("1 sessão(ões) com custo incompleto");
+        r.Frase.Should().StartWith("1 sessão com custo incompleto");
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class TelaDoEstoqueTests
     public void Lista_de_compras_sai_em_pt_BR()
     {
         var linhas = PrevisaoDoEstoque.LinhasCsv([new PrevisaoDeConsumo(Saldo(1.5m, 10), 0m, null)]);
-        linhas.Single().Should().Equal("Agulha 0,25 × 30", "un", "1,5", "10", "—", "—", "18,5", "—", "R$ 0,35");
+        linhas.Single().Should().Equal("Agulha 0,25 × 30", "un", "1,5", "10", "abaixo do mínimo", "—", "—", "18,5", "—", "R$ 0,35");
     }
 
     [Fact]

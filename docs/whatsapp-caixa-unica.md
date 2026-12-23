@@ -26,8 +26,7 @@ A metade do CRM (a escolha do paciente vira etiqueta, sem responsável) está em
   linhas: "Conversa resolvida" e o nome embaixo, com o Desfazer ao lado; no celular é o nome que cede.
   Desfazer a devolve aberta. Na conversa resolvida que a busca trouxe, o botão vira **Reabrir**.
 - **Janela de 24 h:** a mesma lista. O aviso aparece só ao enviar, como antes.
-- **A coluna da direita** (Contato e Agenda) não mudou na aba. Na conversa ao lado (a gaveta das outras telas
-  e a Fila 360) ela agora abre **por cima da conversa**, com a seta "Voltar à conversa" (não um segundo X ao
+- **A coluna da direita** (Contato e Agenda) não mudou na aba. Na conversa ao lado (a gaveta das outras telas) ela agora abre **por cima da conversa**, com a seta "Voltar à conversa" (não um segundo X ao
   lado do X que fecha a gaveta): antes ficava escondida ali, e o Agendar, o nome e o Remarcar da gaveta eram
   botões que não abriam nada.
 
@@ -199,7 +198,7 @@ paciente, chega a Flávia e responde também, atravessando a Patrycia. Isso não
   preparar convite/mensagem, o 📎 e o colar arquivo. A terceira barreira é o 409 do CRM.
 - **A corrida** (a trava chega no meio do envio): o balão local sai, o texto volta ao campo, a faixa aparece
   com a frase do CRM e o rascunho fica guardado; não há balão de "Não enviada".
-- Vale na aba WhatsApp da Recepção e do Gerente, na gaveta da Agenda do dia e na Fila 360 (o mesmo
+- Vale na aba WhatsApp da Recepção e do Gerente e na gaveta da Agenda do dia (o mesmo
   componente).
 
 ### Quem é quem

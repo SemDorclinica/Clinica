@@ -233,7 +233,7 @@ public sealed class AcabamentoDoWhatsAppNaTelaTests : IClassFixture<BancoDasTela
         var tela = Abrir();
         tela.Find(".pagina.wa").ClassList.Should().Contain("sem-conversa");
         tela.Find(".wa-vazia").TextContent.Should().Contain("Escolha uma conversa").And.NotContain("segundos");
-        // O modo Retenção saiu (nov/2026): a retenção é a Fila 360. Nenhum botão leva a ele.
+        // O modo Retenção saiu (nov/2026): a retenção era a Fila 360, que saiu em dez/2026. Nenhum botão leva a ele.
         tela.FindAll(".wa-lista button").Should().NotContain(b => b.TextContent.Contains("Retenção"));
         tela.Find(".wa-lista-titulo").TextContent.Should().Contain("Conversas");
 

@@ -188,10 +188,10 @@ public static class VisaoGeralDaAgendaNaTela
     public static string ResumoDaLista(IReadOnlyCollection<LinhaHorarioOcupacao> mostradas, int total, ProcedimentoDaAgenda filtro)
     {
         var inativos = mostradas.Count(l => l.Inativo);
-        var extra = inativos == 0 ? string.Empty : $" (com {inativos} cancelado(s) ou falta(s))";
+        var extra = inativos == 0 ? string.Empty : $" (com {Plural.Contar(inativos, "cancelado ou falta", "cancelados ou faltas")})";
         return filtro == ProcedimentoDaAgenda.Todos
-            ? $"{mostradas.Count} horário(s) na lista{extra}"
-            : $"{mostradas.Count} de {total} horário(s) — {Rotulo(filtro)}{extra}";
+            ? $"{Plural.Contar(mostradas.Count, "horário", "horários")} na lista{extra}"
+            : $"{mostradas.Count} de {Plural.Contar(total, "horário", "horários")} — {Rotulo(filtro)}{extra}";
     }
 
     /// <summary>A lista do período com a DATA no horário — num período de vários dias a hora sozinha não diz nada.</summary>
@@ -292,7 +292,7 @@ public static class VisaoGeralDaAgendaNaTela
     }
 
     public static string? TextoForaDaJornada(MedidaOcupacao? r) => r is not { ForaDaJornada: > 0 } ? null
-        : $"{r.ForaDaJornada} atendimento(s) fora do horário de atendimento ou sobre um bloqueio. Confira a grade antes de agendar.";
+        : $"{Plural.Contar(r.ForaDaJornada, "atendimento", "atendimentos")} fora do horário de atendimento ou sobre um bloqueio. Confira a grade antes de agendar.";
 
     /// <summary>A dica da semana: sem profissional não há vaga a mostrar; sem jornada, também não.</summary>
     public static string DicaDaSemana(bool filtrando, OcupacaoAgenda? d) => !filtrando

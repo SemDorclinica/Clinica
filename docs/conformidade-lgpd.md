@@ -30,6 +30,10 @@ A direção mandou retirar "os avisos e o termo" de LGPD dos módulos:
 
 ## Nov/2026 — a Escuta pós-sessão (Fila 360) é dado de saúde
 
+> **22/12/2026:** a Fila 360 saiu do sistema e com ela o registro e a leitura em tela da escuta. As linhas gravadas
+> ficam: continuam raiz clínica, na guarda, na exportação e no documento do titular. Não há mais serviço que as
+> escreva ou cancele.
+
 A Fila 360 passou a registrar **como o paciente disse que está** depois da 1ª sessão do tratamento e da sessão
 de volta (`EscutaPosSessao`). É dado de saúde (art. 5º, II) e registro clínico (Lei 13.787/2018), e entrou
 pelas mesmas portas das outras naturezas:

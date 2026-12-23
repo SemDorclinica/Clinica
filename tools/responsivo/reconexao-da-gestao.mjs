@@ -7,7 +7,9 @@
 //   - a caixa promete só o que cumpre (o texto do Design SemDor);
 //   - Sexo, Nascimento e Convênio escolhidos no buraco, e Modalidade e Observações mudadas com a caixa na
 //     tela, chegam ao servidor na volta: o Salvar não recusa o sexo nem o convênio, e a ficha tem tudo;
-//   - o Salvar clicado no buraco não vale sozinho: a tela diz que o clique não chegou e o segundo cadastra.
+//   - o Salvar clicado no buraco não vale sozinho: a tela diz que o clique não chegou e o segundo cadastra,
+//     também com a moldura mudando durante a queda (D192: o contador do chat da equipe, que o servidor
+//     redesenha sozinho, apagava o aviso).
 // Uso: node tools/responsivo/reconexao-da-gestao.mjs http://127.0.0.1:5199 [pasta da foto da falha]
 //      (MOTOR=webkit|chromium, padrão chromium)
 // GESTAO_WWWROOT troca a pasta dos dois scripts (a prova negativa roda o teste contra os da main).
@@ -113,6 +115,15 @@ try {
   await caixaNaTela.waitFor();
   const tentando = (await pagina.locator('#components-reconnect-modal .reconexao-tentando').innerText()).trim();
   conferir(tentando === 'Tentando reconectar… O que você preencheu é enviado quando a conexão voltar.', `a caixa promete só o reenvio que faz ("${tentando}")`);
+  // D192: a moldura muda fora da janela durante a queda, como o contador do chat que o servidor redesenha.
+  const naMoldura = await pagina.evaluate(() => {
+    const el = document.querySelector('.chat-flutuante .chat-contador') || document.querySelector('.chat-flutuante');
+    if (!el) return null;
+    if (el.matches('.chat-contador')) el.textContent = String((+el.textContent || 0) + 1);
+    else el.append(Object.assign(document.createElement('span'), { className: 'chat-contador', textContent: '1' }));
+    return el.className;
+  });
+  conferir(!!naMoldura, `a moldura mudou durante a queda (${naMoldura || 'sem o chat da equipe na página'})`);
   await form.getByLabel('Modalidade habitual').selectOption({ label: 'Consulta' });
   await form.getByLabel('Observações do cadastro').fill('Digitado com a conexão caída');
   await pagina.keyboard.press('Tab'); // o 'change' da observação sai ao deixar o campo

@@ -7,7 +7,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="Registrar pagamento do convênio" Largura="pequeno" AoFechar="AoFechar"
-       Subtitulo="@($"Atendimentos de {Formato.Mes(Mes)}")">
+       Subtitulo="@($"Atendimentos de {Formato.MesNaFrase(Mes)}")">
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Convênio" Obrigatorio="true">

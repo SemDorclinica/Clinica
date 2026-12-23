@@ -24,15 +24,41 @@ public sealed class DemonstrativosService(IClinicaRepositorio repo, PrecoConveni
     }
 
     /// <summary>
+    /// O mesmo que <see cref="MesAsync"/> para vários meses seguidos, com UMA leitura do período: a lista de contas olha
+    /// doze meses, e mês a mês seriam dezenas de idas ao banco.
+    /// </summary>
+    public async Task<IReadOnlyList<(DateOnly Mes, IReadOnlyList<LinhaDoDemonstrativo> Linhas)>> MesesAsync(
+        DateOnly primeiro, DateOnly ultimo, CancellationToken ct = default)
+    {
+        static DateOnly MesDe(DateOnly d) => new(d.Year, d.Month, 1);
+        var inicio = MesDe(primeiro);
+        var fim = MesDe(ultimo).AddMonths(1).AddDays(-1);
+        var atendimentos = (await AtendimentosDoPeriodoAsync(inicio, fim, ct)).ToLookup(a => MesDe(a.Data));
+        var pagamentos = (await previsao.PagamentosDoConvenioNoPeriodoAsync(inicio, fim, ct)).ToLookup(p => MesDe(p.Competencia));
+        var meses = new List<(DateOnly, IReadOnlyList<LinhaDoDemonstrativo>)>();
+        for (var m = inicio; m <= fim; m = m.AddMonths(1))
+            meses.Add((m, DemonstrativosDoMes.Montar(atendimentos[m], pagamentos[m])));
+        return meses;
+    }
+
+    /// <summary>
     /// Os atendimentos de convênio REALIZADOS no mês, UM POR LINHA (decisão da direção, 18/12/2026), com
     /// os itens dentro. O valor é o de <see cref="ProducaoPorAtendimentoService.DeConvenioAsync"/> — a
     /// mesma leitura da Produção pela tabela, da Previsão e da Mesa —, então o total do mês bate com o
     /// convênio de lá. O recebido vinculado é o que entrou ligado a qualquer item do atendimento.
     /// </summary>
-    public async Task<IReadOnlyList<AtendimentoNoDemonstrativo>> AtendimentosDoMesAsync(DateOnly mes, CancellationToken ct = default)
+    public Task<IReadOnlyList<AtendimentoNoDemonstrativo>> AtendimentosDoMesAsync(DateOnly mes, CancellationToken ct = default)
     {
         var inicio = new DateOnly(mes.Year, mes.Month, 1);
-        var fim = inicio.AddMonths(1).AddDays(-1);
+        return AtendimentosDoPeriodoAsync(inicio, inicio.AddMonths(1).AddDays(-1), ct);
+    }
+
+    /// <summary>
+    /// A MESMA leitura de <see cref="AtendimentosDoMesAsync"/> para um período qualquer: o a receber dos convênios lê doze
+    /// meses de uma vez, em vez de repetir as idas ao banco mês a mês.
+    /// </summary>
+    public async Task<IReadOnlyList<AtendimentoNoDemonstrativo>> AtendimentosDoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+    {
         var lidos = (await repo.AtendimentosNoPeriodoAsync(inicio, fim, ct))
             .Where(ProducaoPorAtendimentoService.ContaComoConvenio)
             .ToList();

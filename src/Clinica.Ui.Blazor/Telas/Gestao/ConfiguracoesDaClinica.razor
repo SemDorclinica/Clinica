@@ -3,10 +3,13 @@
   ConfiguracoesViewModel, com os componentes do shell DadosClinicaView e RegrasFaturamentoView
   e as janelas CamposPersonalizadosWindow e ModelosTermoWindow, que viraram formulários).
 
-  O que vale para a clínica inteira, em seis abas — as MESMAS do WPF, na mesma ordem. Cada bloco
-  grava pelo PRÓPRIO botão (são assuntos diferentes: um botão único gravaria o que ninguém olhou),
-  e salvar um bloco relê SÓ aquele bloco — o WPF relia tudo e apagava, em silêncio, o que a pessoa
-  tinha digitado nas outras abas sem salvar.
+  Desde 21/12/2026 é UMA página: as seções em sequência, o índice que rola até cada uma e a busca. Eram
+  seis abas aqui e outras seis nas Regras TISS (aba dentro de aba); o catálogo TISS e os códigos TUSS
+  agora são uma seção daqui, pela mesma tela do Faturamento, embutida. As seções, os blocos e a busca
+  moram em IndiceDasConfiguracoes, na Application, com teste.
+
+  Cada bloco grava pelo PRÓPRIO botão (são assuntos diferentes: um botão único gravaria o que ninguém
+  olhou), e salvar um bloco relê SÓ aquele bloco. Ctrl+S grava os blocos que têm mudança.
 
   Segredos (a chave secreta do armazenamento) NUNCA voltam para a tela: o campo
   nasce vazio, e vazio no Salvar quer dizer MANTER o gravado — a regra do token do SMS. Nada disso
@@ -24,9 +27,10 @@
 @inherits TelaBase
 @using Clinica.Application.Assinatura.SafeID
 @using Clinica.Application.Abstracoes
+@using Microsoft.JSInterop
 
 <div class="pagina configuracoes @(_carregando && _carregou ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Direção · Administração" Titulo="Configurações da clínica"
+    <CabecalhoPagina Sobretitulo="Direção · Administração" Titulo="Configurações"
                      Subtitulo="O que vale para a clínica inteira; cada bloco tem o próprio Salvar.">
         @if (Pendente)
         {
@@ -37,49 +41,82 @@
         </button>
     </CabecalhoPagina>
 
-    @if (!PodeEditar)
+    @if (!PodeEditar && !SoUmaParte)
     {
         <Aviso Tom="info" Texto="Seu acesso permite ver estas configurações, mas não alterá-las — elas valem para a clínica inteira. Fale com a direção da clínica." />
     }
 
-    <section class="cartao lista-cartao">
-        <div class="abas cfg-abas" role="tablist" aria-label="Configurações da clínica">
-            @foreach (var (aba, rotulo) in Abas)
-            {
-                <button type="button" role="tab" aria-selected="@(_aba == aba ? "true" : "false")" @onclick="() => TrocarAba(aba)">
-                    @rotulo
-                    @if (AbaPendente(aba))
-                    {
-                        <span class="cfg-aba-pendente" title="Há mudanças não salvas nesta aba" aria-label="(não salvo)"></span>
-                    }
-                </button>
-            }
+    <div class="cfg-pagina">
+        <div class="cfg-indice" @ref="_indice">
+            <div class="busca">
+                <Icone Nome="busca" />
+                <input class="campo" type="search" maxlength="60" placeholder="Procure uma configuração" aria-label="Procurar uma configuração"
+                       @bind:get="_busca" @bind:set="v => _busca = v" @bind:event="oninput" />
+            </div>
+            <nav aria-label="Índice das configurações">
+                @foreach (var secao in SecoesAVista)
+                {
+                    <button type="button" @key="secao.Chave" data-secao="@IdDaSecao(secao.Chave)" @onclick="() => IrParaAsync(secao.Chave)">
+                        @secao.Titulo
+                        @if (SecaoPendente(secao.Chave))
+                        {
+                            <span class="cfg-aba-pendente" title="Há mudanças não salvas nesta seção" role="img" aria-label="(não salvo)"></span>
+                        }
+                    </button>
+                }
+            </nav>
         </div>
 
-        @if (_naoVerificado)
-        {
-            <FalhaDeLeitura Titulo="Não foi possível ler as configurações"
-                            Detalhe="@($"Nada está zerado — as configurações não puderam ser lidas. {_erroLeitura}")" AoTentarDeNovo="CarregarAsync" />
-        }
-        else if (!_carregou)
-        {
-            <div class="cartao-corpo"><Esqueleto Altura="280" /></div>
-        }
-        else
-        {
-            <fieldset class="cfg-fieldset" disabled="@(!PodeEditar)">
-                @switch (_aba)
+        <div class="cfg-secoes">
+            @if (_naoVerificado)
+            {
+                <section class="cartao">
+                    <FalhaDeLeitura Titulo="Não foi possível ler as configurações"
+                                    Detalhe="@($"Nada está zerado — as configurações não puderam ser lidas. {_erroLeitura}")" AoTentarDeNovo="CarregarAsync" />
+                </section>
+            }
+            else if (!_carregou)
+            {
+                <section class="cartao cartao-corpo"><Esqueleto Altura="280" /></section>
+            }
+            else
+            {
+                @if (Achados.Count == 0)
                 {
-                    case Aba.Clinica: @AbaClinica break;
-                    case Aba.Atendimento: @AbaAtendimento break;
-                    case Aba.Operacao: @AbaOperacao break;
-                    case Aba.Faturamento: @AbaFaturamento break;
-                    case Aba.Integracoes: @AbaIntegracoes break;
-                    default: @AbaBackup break;
+                    <section class="cartao"><EstadoVazio Titulo="Nenhuma configuração com esse nome" Descricao="Tente outra palavra, ou apague a busca para ver tudo." Icone="busca" /></section>
                 }
-            </fieldset>
-        }
-    </section>
+                @* A busca ESCONDE as seções, não as tira da página: o que foi digitado e ainda não foi salvo continua lá. *@
+                @foreach (var secao in IndiceDasConfiguracoes.Secoes)
+                {
+                    var aVista = SecaoAVista(secao);
+                    <section class="cartao lista-cartao cfg-secao" id="@IdDaSecao(secao.Chave)" @key="secao.Chave" hidden="@(!aVista)" aria-label="@secao.Titulo">
+                        <h2 class="cfg-secao-titulo" tabindex="-1">@secao.Titulo</h2>
+                        <fieldset class="cfg-fieldset" disabled="@(!PodeEditarSecao(secao.Chave))">
+                            @switch (secao.Chave)
+                            {
+                                case "clinica": @SecaoClinica break;
+                                case "agenda": @SecaoAgenda break;
+                                case "atendimentos": @SecaoAtendimentos break;
+                                case IndiceDasConfiguracoes.Convenios: @SecaoFaturamento break;
+                                case IndiceDasConfiguracoes.Maquininhas: break; @* fora do fieldset: quem edita é o financeiro *@
+                                case "integracoes": @SecaoIntegracoes break;
+                                default: @SecaoCopia break;
+                            }
+                        </fieldset>
+                        @if (secao.Chave == IndiceDasConfiguracoes.Convenios && Pode(Permissao.ConfigurarFaturamento))
+                        {
+                            <ConfiguracoesFaturamento @ref="_catalogoTiss" Embutida="true" Mostra="AVista" AoMudar="StateHasChanged" />
+                            <TussDaEletroBloco Visivel="@AVista("tuss")" />
+                        }
+                        @if (secao.Chave == IndiceDasConfiguracoes.Maquininhas && Pode(Permissao.VerFinanceiro))
+                        {
+                            <MaquininhasBloco @ref="_maquininhas" Visivel="@AVista("taxas-maquininha")" IdDaSecao="@IdDaSecao(secao.Chave)" AoSerPedida="() => _busca = null" />
+                        }
+                    </section>
+                }
+            }
+        </div>
+    </div>
 </div>
 
 @if (_termos)
@@ -97,18 +134,18 @@
 }
 
 @code {
-    // ============================ Abas ============================
-    // Leiaute (out/2026): cada aba é uma pilha de BLOCOS. Bloco = o assunto e para que ele
+    // ============================ Seções ============================
+    // Leiaute (out/2026): cada seção é uma pilha de BLOCOS. Bloco = o assunto e para que ele
     // serve à esquerda (título, frase curta, situação), os campos à direita em grupos com
     // título, e o rodapé do bloco com a mensagem inline e o Salvar DELE. Quem precisa do
     // detalhe longo lê a dica do campo, não um parágrafo solto entre dois botões.
 
-    private RenderFragment AbaClinica => @<text>
-        <section class="cfg-bloco">
-            @Cabeca("Dados da clínica e do prestador", "Saem na capa de lote, na guia TISS e nos documentos clínicos.", _pendClinica)
+    private RenderFragment SecaoClinica => @<text>
+        <section class="cfg-bloco" hidden="@(!AVista("clinica-dados"))">
+            @Cabeca("Dados da clínica e do prestador", "Saem na capa de lote, no arquivo TISS do convênio e nos documentos clínicos.", _pendClinica)
             <div class="cfg-bloco-campos">
                 <div class="cfg-grupo">
-                    <h3>Identificação</h3>
+                    <h4>Identificação</h4>
                     <div class="campos">
                         <Campo Rotulo="Razão social" Classe="largo"><input class="campo" maxlength="200" @bind="_razaoSocial" @bind:after="MudouClinica" /></Campo>
                         <Campo Rotulo="Nome fantasia" Classe="largo"><input class="campo" maxlength="200" @bind="_nomeFantasia" @bind:after="MudouClinica" /></Campo>
@@ -117,7 +154,7 @@
                     </div>
                 </div>
                 <div class="cfg-grupo">
-                    <h3>Contato</h3>
+                    <h4>Contato</h4>
                     <div class="campos">
                         <Campo Rotulo="Endereço" Classe="largo"><input class="campo" maxlength="300" @bind="_endereco" @bind:after="MudouClinica" /></Campo>
                         <Campo Rotulo="Cidade"><input class="campo" maxlength="80" @bind="_cidade" @bind:after="MudouClinica" /></Campo>
@@ -126,7 +163,7 @@
                     </div>
                 </div>
                 <div class="cfg-grupo">
-                    <h3>Pix</h3>
+                    <h4>Pix</h4>
                     <div class="campos">
                         <Campo Rotulo="Chave Pix" Classe="largo" Dica="@(ConfiguracoesDaClinicaNaTela.TipoDaChavePix(_chavePix) + " A cidade (em Contato) também entra no código Pix.")">
                             <input class="campo" maxlength="120" @bind="_chavePix" @bind:event="oninput" @bind:after="MudouClinica" />
@@ -134,7 +171,7 @@
                     </div>
                 </div>
                 <div class="cfg-grupo">
-                    <h3>Operadora (TISS)</h3>
+                    <h4>Operadora (TISS)</h4>
                     <div class="campos">
                         <Campo Rotulo="Código do prestador na operadora"><input class="campo" maxlength="40" @bind="_codigoNaOperadora" @bind:after="MudouClinica" /></Campo>
                         <Campo Rotulo="Registro ANS da operadora"><input class="campo" maxlength="20" @bind="_registroAns" @bind:after="MudouClinica" /></Campo>
@@ -142,25 +179,27 @@
                 </div>
             </div>
             <footer class="cfg-bloco-rodape">
-                @Mensagem(Aba.Clinica)
+                @Mensagem(Area.Clinica)
                 <div class="cfg-acoes">
                     <button type="button" class="botao primario" @onclick="SalvarClinicaAsync" disabled="@(!PodeEditar || _salvando)" title="Ctrl+S">
                         <Icone Nome="check" />@(_salvando ? "Salvando…" : "Salvar dados da clínica")
                     </button>
+                    <button type="button" class="botao" @onclick="ImportarPacientesAsync" disabled="@(!Pode(Permissao.EditarPaciente))"
+                            title="@(Pode(Permissao.EditarPaciente) ? "Trazer pacientes de uma planilha" : "Seu acesso não permite cadastrar pacientes.")"><Icone Nome="enviar" />Importar pacientes…</button>
                 </div>
             </footer>
         </section>
     </text>;
 
-    private RenderFragment AbaAtendimento => @<text>
-        <section class="cfg-bloco">
-            @Cabeca("Conclusão automática das sessões", "O médico só salva a sessão; o sistema a conclui depois do prazo e gera as guias uma vez.", _pendConclusao)
+    private RenderFragment SecaoAtendimentos => @<text>
+        <section class="cfg-bloco" hidden="@(!AVista("conclusao"))">
+            @Cabeca("Conclusão automática das sessões", "O médico só salva a sessão; o sistema a conclui depois do prazo, uma vez só.", _pendConclusao)
             <div class="cfg-bloco-campos">
                 <p class="cfg-situacao @(_conclusaoAutomatica ? null : "pendente")">@ConfiguracoesDaClinicaNaTela.SituacaoConclusao(_conclusaoAutomatica)</p>
                 <label class="marcar"><input type="checkbox" checked="@_ligarConclusao"
                        @onchange="@(e => { _ligarConclusao = e.Value is true; _pendConclusao = true; })" /> Ligar a conclusão automática</label>
                 <div class="cfg-grupo">
-                    <h3>Prazo</h3>
+                    <h4>Prazo</h4>
                     <div class="cfg-linha-curta">
                         <Campo Rotulo="Horas após a última gravação" Dica="De 1 a 720 horas. Ex.: 24.">
                             <input class="campo" inputmode="numeric" maxlength="7" aria-label="Prazo para conclusão automática em horas"
@@ -170,7 +209,7 @@
                     </div>
                 </div>
                 <div class="cfg-grupo">
-                    <h3>Exigir evolução de enfermagem antes de concluir</h3>
+                    <h4>Exigir evolução de enfermagem antes de concluir</h4>
                     @if (_modalidadesEnfermagem.Count == 0)
                     {
                         <p class="cfg-nota">Nenhuma modalidade BSV cadastrada no catálogo — a evolução de enfermagem é exclusiva de BSV.</p>
@@ -193,7 +232,7 @@
                 </ul>
             </div>
             <footer class="cfg-bloco-rodape">
-                @Mensagem(Aba.Atendimento)
+                @Mensagem(Area.Atendimento)
                 <div class="cfg-acoes">
                     <button type="button" class="botao primario" @onclick="SalvarConclusaoAsync" disabled="@(!PodeEditar || _salvando)" title="Ctrl+S">
                         <Icone Nome="check" />@(_salvando ? "Salvando…" : "Salvar regras de conclusão")
@@ -202,7 +241,7 @@
             </footer>
         </section>
 
-        <section class="cfg-bloco">
+        <section class="cfg-bloco" hidden="@(!AVista("sessoes-pendentes"))">
             @Cabeca("Sessões que precisam de atenção", "Sessões com o prazo vencido e o motivo de não terem sido concluídas.", false)
             <div class="cfg-bloco-campos">
                 <p class="cfg-situacao @(_pendencias.Count > 0 ? "pendente" : null)">@_resumoPendencias</p>
@@ -237,59 +276,8 @@
                 </div>
             </footer>
         </section>
-    </text>;
 
-    private RenderFragment AbaOperacao => @<text>
-        <section class="cfg-bloco">
-            @Cabeca("Operação", "Jornada dos indicadores, recall, guia na marcação e carimbo do tempo.", _pendOperacao)
-            <div class="cfg-bloco-campos">
-                <div class="cfg-grupo">
-                    <h3>Indicadores e recall</h3>
-                    <div class="campos">
-                        <Campo Rotulo="Jornada diária (minutos)" Dica="É o denominador da taxa de ocupação. Clínica de meio período veria 50% com a agenda cheia se ficasse nos 480 padrão.">
-                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_jornada" @bind:event="oninput" @bind:after="MudouOperacao" />
-                        </Campo>
-                        <Campo Rotulo="Recall: dias sem vir" Dica="A partir de quantos dias parado o paciente entra na fila de recall do Acompanhamento de pacientes.">
-                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_recall" @bind:event="oninput" @bind:after="MudouOperacao" />
-                        </Campo>
-                    </div>
-                </div>
-                <div class="cfg-grupo">
-                    <h3>Faturamento na marcação</h3>
-                    <label class="alternar"><input type="checkbox" @bind="_guiaNoAgendamento" @bind:after="MudouOperacao" /> A guia nasce quando o atendimento entra no sistema (marcação ou avulso)</label>
-                    <span class="campo-dica">Ligada, marcar um horário já gera o atendimento e as guias — a faturista pode efetivar no portal com antecedência, e cancelamento/falta suspende as guias sozinho (reabrir devolve). Guia de sessão futura não entra no painel de pendências até a data chegar.</span>
-                    <Aviso Tom="atencao" Texto="LIGUE SÓ DEPOIS DE ATUALIZAR TODAS AS MÁQUINAS da clínica: um programa antigo confirmando presença de um horário marcado pelo novo geraria guia em dobro. A chave só é regravada quando muda — ligar dispara a recontagem das sessões realizadas." />
-                </div>
-                <div class="cfg-grupo">
-                    <h3>Trava de consulta dos convênios</h3>
-                    <label class="alternar"><input type="checkbox" @bind="_travaDeConsulta" @bind:after="MudouOperacao" /> Impedir nova consulta da mesma especialidade com o mesmo médico, pelo convênio, antes do prazo dele</label>
-                    <span class="campo-dica">O prazo é a validade da consulta já cadastrada em cada convênio (Unimed 22 dias, Amil e Petrobras 30, os demais no cadastro deles). Ligada, a recepção não consegue marcar outra consulta do mesmo paciente pelo convênio dentro do prazo — qualquer especialidade, qualquer médico. As saídas ficam na própria tela de marcar: outra data, consulta particular, ou o pedido de liberação à gerência. Só consulta: acupuntura, eletro e BSV não entram.</span>
-                    <Aviso Tom="atencao" Texto="ANTES DE LIGAR: marque em Acessos quais gerentes aprovam a liberação (e o celular do WhatsApp do sistema de cada um) — sem ninguém marcado, o pedido de liberação não tem a quem chegar. A trava vale em todas as portas de marcação, inclusive o CRM e o app do faturamento, que mostram a recusa mas não têm o botão de pedir liberação." />
-                </div>
-                <div class="cfg-grupo">
-                    <h3>O que a clínica atende por convênio</h3>
-                    <span class="campo-dica">Para o plano pelo qual a clínica só atende parte dos serviços (ex.: só consulta de algumas especialidades, uma por semana de cada). A marcação fora disso é recusada, sem pedido de liberação — a saída é marcar como particular. Quem já está na agenda fica como está.</span>
-                    <button type="button" class="botao" disabled="@(!Pode(Permissao.GerenciarUsuarios))" @onclick="() => _coberturaAberta = true">Configurar por convênio…</button>
-                </div>
-                <div class="cfg-grupo">
-                    <h3>Assinatura digital das prescrições</h3>
-                    <Campo Rotulo="Carimbadora de tempo (ACT) — opcional" Dica="Endereço RFC 3161 de uma autoridade de carimbo do tempo, para as assinaturas ICP-Brasil. Em branco a assinatura continua válida — só que a data é a do relógio de quem assinou, e o PDF diz isso.">
-                        <input class="campo" maxlength="300" placeholder="https://act.exemplo.com.br/tsa" @bind="_carimbadora" @bind:event="oninput" @bind:after="MudouOperacao" />
-                    </Campo>
-                    <span class="campo-dica">Assinatura com arquivo A1 individual (.pfx ou .p12): cada profissional carrega o seu certificado ao assinar.</span>
-                </div>
-            </div>
-            <footer class="cfg-bloco-rodape">
-                @Mensagem(Aba.Operacao)
-                <div class="cfg-acoes">
-                    <button type="button" class="botao primario" @onclick="SalvarOperacaoAsync" disabled="@(!PodeEditar || _salvando)" title="Ctrl+S">
-                        <Icone Nome="check" />@(_salvando ? "Salvando…" : "Salvar operação")
-                    </button>
-                </div>
-            </footer>
-        </section>
-
-        <section class="cfg-bloco">
+        <section class="cfg-bloco" hidden="@(!AVista("termos"))">
             @Cabeca("Termos assinados pelo paciente", "Qual termo cada procedimento exige; o balcão passa a cobrá-lo a cada sessão.", false)
             <div class="cfg-bloco-campos cfg-atalho">
                 <span class="campo-dica">Os termos são escritos e amarrados aos procedimentos num formulário próprio; cada um grava ali mesmo.</span>
@@ -297,7 +285,7 @@
             </div>
         </section>
 
-        <section class="cfg-bloco">
+        <section class="cfg-bloco" hidden="@(!AVista("campos"))">
             @Cabeca("Campos personalizados do prontuário", "O que esta clínica anota em cada sessão além dos campos do sistema.", false)
             <div class="cfg-bloco-campos cfg-atalho">
                 <span class="campo-dica">Dado dentro do texto livre não se compara entre sessões nem vira coluna de relatório; aqui ele vira campo.</span>
@@ -306,12 +294,63 @@
         </section>
     </text>;
 
-    private RenderFragment AbaFaturamento => @<text>
-        <section class="cfg-bloco">
-            @Cabeca("Regras de faturamento", "Prazos das pendências e da rodada, os mesmos no Gerente e no Faturamento.", _pendFaturamento)
+    private RenderFragment SecaoAgenda => @<text>
+        <section class="cfg-bloco" hidden="@(!AVista("operacao"))">
+            @Cabeca("Regras da agenda e da marcação", "Jornada dos indicadores, recall, registro na marcação e carimbo do tempo.", _pendOperacao)
             <div class="cfg-bloco-campos">
                 <div class="cfg-grupo">
-                    <h3>Prazos (em dias)</h3>
+                    <h4>Indicadores e recall</h4>
+                    <div class="campos">
+                        <Campo Rotulo="Jornada diária (minutos)" Dica="É o denominador da taxa de ocupação. Clínica de meio período veria 50% com a agenda cheia se ficasse nos 480 padrão.">
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_jornada" @bind:event="oninput" @bind:after="MudouOperacao" />
+                        </Campo>
+                        <Campo Rotulo="Recall: dias sem vir" Dica="A partir de quantos dias parado o paciente entra no recall, que aparece na conversa dele na aba WhatsApp.">
+                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_recall" @bind:event="oninput" @bind:after="MudouOperacao" />
+                        </Campo>
+                    </div>
+                </div>
+                <div class="cfg-grupo">
+                    <h4>Faturamento na marcação</h4>
+                    <label class="alternar"><input type="checkbox" @bind="_guiaNoAgendamento" @bind:after="MudouOperacao" /> O procedimento é registrado quando o atendimento entra no sistema (marcação ou avulso)</label>
+                    <span class="campo-dica">Ligada, marcar um horário já registra o atendimento e os procedimentos dele; cancelamento ou falta suspende o registro sozinho (reabrir devolve). Sessão futura não entra nas pendências até a data chegar.</span>
+                    <Aviso Tom="atencao" Texto="LIGUE SÓ DEPOIS DE ATUALIZAR TODAS AS MÁQUINAS da clínica: um programa antigo confirmando presença de um horário marcado pelo novo registraria o procedimento em dobro. A chave só é regravada quando muda, e ligar dispara a recontagem das sessões realizadas." />
+                </div>
+                <div class="cfg-grupo">
+                    <h4>Trava de consulta dos convênios</h4>
+                    <label class="alternar"><input type="checkbox" @bind="_travaDeConsulta" @bind:after="MudouOperacao" /> Impedir nova consulta da mesma especialidade com o mesmo médico, pelo convênio, antes do prazo dele</label>
+                    <span class="campo-dica">O prazo é a validade da consulta já cadastrada em cada convênio (Unimed 22 dias, Amil e Petrobras 30, os demais no cadastro deles). Ligada, a recepção não consegue marcar outra consulta do mesmo paciente pelo convênio dentro do prazo — qualquer especialidade, qualquer médico. As saídas ficam na própria tela de marcar: outra data, consulta particular, ou o pedido de liberação à gerência. Só consulta: acupuntura, eletro e BSV não entram.</span>
+                    <Aviso Tom="atencao" Texto="ANTES DE LIGAR: marque em Acessos quais gerentes aprovam a liberação (e o celular do WhatsApp do sistema de cada um) — sem ninguém marcado, o pedido de liberação não tem a quem chegar. A trava vale em todas as portas de marcação, inclusive o CRM e o app do faturamento, que mostram a recusa mas não têm o botão de pedir liberação." />
+                </div>
+                <div class="cfg-grupo">
+                    <h4>O que a clínica atende por convênio</h4>
+                    <span class="campo-dica">Para o plano pelo qual a clínica só atende parte dos serviços (ex.: só consulta de algumas especialidades, uma por semana de cada). A marcação fora disso é recusada, sem pedido de liberação — a saída é marcar como particular. Quem já está na agenda fica como está.</span>
+                    <button type="button" class="botao" disabled="@(!Pode(Permissao.GerenciarUsuarios))" @onclick="() => _coberturaAberta = true">Configurar por convênio…</button>
+                </div>
+                <div class="cfg-grupo">
+                    <h4>Assinatura digital das prescrições</h4>
+                    <Campo Rotulo="Carimbadora de tempo (ACT) — opcional" Dica="Endereço RFC 3161 de uma autoridade de carimbo do tempo, para as assinaturas ICP-Brasil. Em branco a assinatura continua válida — só que a data é a do relógio de quem assinou, e o PDF diz isso.">
+                        <input class="campo" maxlength="300" placeholder="https://act.exemplo.com.br/tsa" @bind="_carimbadora" @bind:event="oninput" @bind:after="MudouOperacao" />
+                    </Campo>
+                    <span class="campo-dica">Assinatura com arquivo A1 individual (.pfx ou .p12): cada profissional carrega o seu certificado ao assinar.</span>
+                </div>
+            </div>
+            <footer class="cfg-bloco-rodape">
+                @Mensagem(Area.Operacao)
+                <div class="cfg-acoes">
+                    <button type="button" class="botao primario" @onclick="SalvarOperacaoAsync" disabled="@(!PodeEditar || _salvando)" title="Ctrl+S">
+                        <Icone Nome="check" />@(_salvando ? "Salvando…" : "Salvar regras da agenda")
+                    </button>
+                </div>
+            </footer>
+        </section>
+    </text>;
+
+    private RenderFragment SecaoFaturamento => @<text>
+        <section class="cfg-bloco" hidden="@(!AVista("regras-faturamento"))">
+            @Cabeca("Prazos do faturamento", "Prazos das pendências e da rodada, os mesmos no Gerente e no Faturamento.", _pendFaturamento)
+            <div class="cfg-bloco-campos">
+                <div class="cfg-grupo">
+                    <h4>Prazos (em dias)</h4>
                     <div class="campos tres">
                         <Campo Rotulo="Alerta de consulta" Dica="De 0 a 365 dias antes do vencimento.">
                             <input class="campo" inputmode="numeric" maxlength="7" @bind="_janela" @bind:event="oninput" @bind:after="MudouFaturamento" />
@@ -323,36 +362,31 @@
                             <input class="campo" inputmode="numeric" maxlength="7" @bind="_rodada" @bind:event="oninput" @bind:after="MudouFaturamento" />
                         </Campo>
                     </div>
-                    <span class="campo-dica">O prazo de decisão conta a partir de a guia VIRAR pendente (a data prevista de faturamento), não do atendimento: o 2º código só existe 24 h depois, e contar do atendimento cobraria decisão sobre uma guia que ninguém tinha como tirar.</span>
-                    <div class="campos tres">
-                        <Campo Rotulo="Guia vencida na agenda (dias)" Dica="De 1 a 365. A guia pendente de baixa há MAIS que isto vira o aviso em azul neon da Recepção (Agenda do dia, Grade e Visão geral). Padrão 10.">
-                            <input class="campo" inputmode="numeric" maxlength="7" @bind="_diasGuiaVencida" @bind:event="oninput" @bind:after="MudouFaturamento" />
-                        </Campo>
-                    </div>
+                    <span class="campo-dica">O prazo de decisão conta da data prevista de faturamento, não do atendimento: o 2º código só existe 24 h depois, e contar do atendimento cobraria uma decisão que ninguém tinha como tomar ainda.</span>
                 </div>
                 <div class="cfg-grupo">
-                    <h3>Rodada de pendências</h3>
+                    <h4>Rodada de pendências</h4>
                     <label class="alternar"><input type="checkbox" @bind="_aplicaConsultas" @bind:after="MudouFaturamento" /> Também cobra consultas a renovar</label>
                     <label class="alternar"><input type="checkbox" @bind="_aplicaCarteirinhas" @bind:after="MudouFaturamento" /> Também cobra carteirinhas vencidas</label>
                 </div>
             </div>
             <footer class="cfg-bloco-rodape">
-                @Mensagem(Aba.Faturamento)
+                @Mensagem(Area.Faturamento)
                 <div class="cfg-acoes">
-                    <button type="button" class="botao primario" @onclick="SalvarFaturamentoAsync" disabled="@(!PodeEditar || _salvando)" title="Ctrl+S">
-                        <Icone Nome="check" />@(_salvando ? "Salvando…" : "Salvar faturamento")
+                    <button type="button" class="botao primario" @onclick="SalvarFaturamentoAsync" disabled="@(!PodeEditarSecao(IndiceDasConfiguracoes.Convenios) || _salvando)" title="Ctrl+S">
+                        <Icone Nome="check" />@(_salvando ? "Salvando…" : "Salvar prazos")
                     </button>
                 </div>
             </footer>
         </section>
     </text>;
 
-    private RenderFragment AbaIntegracoes => @<text>
-        <section class="cfg-bloco">
+    private RenderFragment SecaoIntegracoes => @<text>
+        <section class="cfg-bloco" hidden="@(!AVista("crm"))">
             @Cabeca("WhatsApp da clínica (CRM)", "Com o endereço do CRM, a Recepção ganha a aba WhatsApp.", _pendCrm)
             <div class="cfg-bloco-campos">
                 <div class="cfg-grupo">
-                    <h3>Endereço do CRM</h3>
+                    <h4>Endereço do CRM</h4>
                     <div class="campos">
                         <Campo Rotulo="Endereço" Classe="largo"
                                Dica="O mesmo que se abre no navegador, só o começo (https e o domínio, sem caminho). Em branco, a aba WhatsApp mostra como ligar.">
@@ -362,19 +396,19 @@
                 </div>
             </div>
             <footer class="cfg-bloco-rodape">
-                @Mensagem(Aba.Integracoes, Bloco.Crm)
+                @Mensagem(Area.Integracoes, Bloco.Crm)
                 <div class="cfg-acoes">
                     <button type="button" class="botao primario" @onclick="SalvarCrmAsync" disabled="@(!PodeEditar || _salvando)"><Icone Nome="check" />Salvar endereço</button>
                 </div>
             </footer>
         </section>
 
-        <section class="cfg-bloco">
+        <section class="cfg-bloco" hidden="@(!AVista("safeid"))">
             @Cabeca("Assinatura pelo SafeID", "O certificado em nuvem da Safeweb, ao lado do A1, para assinar receitas e documentos (a infusão segue só com o A1). O médico escolhe na hora de assinar.", _pendSafeId)
             <div class="cfg-bloco-campos">
                 <p class="cfg-situacao @(_safeIdConfigurado ? null : "pendente")">@SituacaoSafeId</p>
                 <div class="cfg-grupo">
-                    <h3>Credenciais da aplicação</h3>
+                    <h4>Credenciais da aplicação</h4>
                     @if (_safeIdVemDoAmbiente)
                     {
                         <Aviso Tom="atencao" Texto="As credenciais vêm de VARIÁVEIS DE AMBIENTE desta máquina (SafeID__ClientId e afins), que têm prioridade sobre o que é salvo aqui." />
@@ -399,7 +433,7 @@
                 </div>
             </div>
             <footer class="cfg-bloco-rodape">
-                @Mensagem(Aba.Integracoes, Bloco.SafeId)
+                @Mensagem(Area.Integracoes, Bloco.SafeId)
                 <div class="cfg-acoes">
                     <button type="button" class="botao primario" @onclick="SalvarSafeIdAsync" disabled="@(!PodeEditar || _salvando)"><Icone Nome="check" />Salvar SafeID</button>
                 </div>
@@ -407,12 +441,12 @@
         </section>
 
 
-        <section class="cfg-bloco">
+        <section class="cfg-bloco" hidden="@(!AVista("publicacao"))">
             @Cabeca("Publicação de documentos assinados", "Documento assinado ganha QR Code para conferência. Prontuário nunca é publicado.", _pendPublicacao)
             <div class="cfg-bloco-campos">
                 <p class="cfg-situacao">@_situacaoPublicacao</p>
                 <div class="cfg-grupo">
-                    <h3>Endereço público</h3>
+                    <h4>Endereço público</h4>
                     <div class="campos">
                         <Campo Rotulo="Domínio da clínica" Classe="largo"
                                Dica="O endereço que o farmacêutico vê ao escanear — precisa ser o domínio da clínica (um CNAME apontando para o armazenamento). Escolha com calma: ele fica gravado dentro de cada PDF assinado, e trocá-lo depois faz os QR Codes já impressos pararem de funcionar. Em branco, a publicação fica DESLIGADA.">
@@ -425,7 +459,7 @@
                     </div>
                 </div>
                 <div class="cfg-grupo">
-                    <h3>Armazenamento (onde os arquivos ficam)</h3>
+                    <h4>Armazenamento (onde os arquivos ficam)</h4>
                     <span class="campo-dica">Qualquer provedor compatível com S3 (Magalu Cloud, Cloudflare R2, AWS); vale para todas as máquinas. IMPORTANTE: o balde não pode permitir LISTAGEM — o endereço secreto de cada documento é a única barreira.</span>
                     @if (_armVemDoAmbiente)
                     {
@@ -468,7 +502,7 @@
                 }
             </div>
             <footer class="cfg-bloco-rodape">
-                @Mensagem(Aba.Integracoes, Bloco.Publicacao)
+                @Mensagem(Area.Integracoes, Bloco.Publicacao)
                 <div class="cfg-acoes">
                     <button type="button" class="botao primario" @onclick="SalvarPublicacaoAsync" disabled="@(!PodeEditar || _salvando)"><Icone Nome="check" />Salvar publicação</button>
                     <span class="cfg-acoes-sep" aria-hidden="true"></span>
@@ -487,14 +521,14 @@
 
     </text>;
 
-    private RenderFragment AbaBackup => @<text>
-        @if (_backupDesligado)
+    private RenderFragment SecaoCopia => @<text>
+        @if (_backupDesligado && AVista("copia-automatica"))
         {
             <div class="cfg-faixa">
                 <Aviso Tom="atencao" Texto="A cópia automática está DESLIGADA: nenhuma pasta de destino foi escolhida. Enquanto isso, a clínica só tem backup nos dias em que alguém clicar em Copiar agora." />
             </div>
         }
-        <section class="cfg-bloco">
+        <section class="cfg-bloco" hidden="@(!AVista("copia-automatica"))">
             @Cabeca("Cópia automática", "Cópia de tudo, gravada na abertura do Gerente quando o prazo vence. Guarde fora desta máquina.", _pendBackup)
             <div class="cfg-bloco-campos">
                 @* Desligada, quem fala é a faixa do topo — a mesma frase duas vezes seriam duas respostas. *@
@@ -503,7 +537,7 @@
                     <p class="cfg-situacao">@_situacaoBackup</p>
                 }
                 <div class="cfg-grupo">
-                    <h3>Pasta de destino</h3>
+                    <h4>Pasta de destino</h4>
                     <div class="cfg-pasta">
                         <input class="campo" readonly value="@_pastaBackup" placeholder="Nenhuma pasta escolhida" aria-label="Pasta da cópia automática" />
                         <button type="button" class="botao" @onclick="EscolherPastaAsync" disabled="@(!PodeEditar || _copiando)"><Icone Nome="abrir" />Escolher pasta…</button>
@@ -511,7 +545,7 @@
                     <span class="campo-dica">Escolha uma pasta de REDE ou de nuvem sincronizada — o sistema não tem como saber onde a pasta fica fisicamente, e cópia no mesmo computador não protege contra incêndio, furto nem ransomware. A pasta é gravada assim que escolhida.</span>
                 </div>
                 <div class="cfg-grupo">
-                    <h3>Política</h3>
+                    <h4>Política</h4>
                     <div class="campos">
                         <Campo Rotulo="Copiar a cada (dias)">
                             <input class="campo" inputmode="numeric" maxlength="7" @bind="_intervaloBackup" @bind:event="oninput" @bind:after="() => _pendBackup = true" />
@@ -534,7 +568,7 @@
             </footer>
         </section>
 
-        <section class="cfg-bloco">
+        <section class="cfg-bloco" hidden="@(!AVista("copia-agora"))">
             @Cabeca("Copiar e conferir agora", "Cópia fora do prazo, arquivo para o pendrive ou conferência de um backup.", false)
             <div class="cfg-bloco-campos">
                 <div class="cfg-acoes">
@@ -559,7 +593,7 @@
     private static RenderFragment Cabeca(string titulo, string descricao, bool pendente) => __builder =>
     {
         <header class="cfg-bloco-info">
-            <h2>@titulo</h2>
+            <h3>@titulo</h3>
             <p>@descricao</p>
             @if (pendente)
             {
@@ -568,40 +602,102 @@
         </header>
     };
 
-    /// <summary>Tem mudança não salva em algum bloco desta aba? (o ponto na aba)</summary>
-    private bool AbaPendente(Aba aba) => aba switch
+    /// <summary>Tem mudança não salva em algum bloco desta seção? (o ponto no índice)</summary>
+    private bool SecaoPendente(string secao) => secao switch
     {
-        Aba.Clinica => _pendClinica,
-        Aba.Atendimento => _pendConclusao,
-        Aba.Operacao => _pendOperacao,
-        Aba.Faturamento => _pendFaturamento,
-        Aba.Integracoes => _pendPublicacao || _pendCrm || _pendSafeId,
+        "clinica" => _pendClinica,
+        "agenda" => _pendOperacao,
+        "atendimentos" => _pendConclusao,
+        IndiceDasConfiguracoes.Convenios => _pendFaturamento || _catalogoTiss is { Pendente: true },
+        "integracoes" => _pendPublicacao || _pendCrm || _pendSafeId,
         _ => _pendBackup
     };
 
-    /// <summary>A mensagem inline do bloco, perto do botão que a escreveu.</summary>
-    private RenderFragment Mensagem(Aba aba, Bloco bloco = Bloco.Unico) => __builder =>
+    /// <summary>
+    /// A mensagem inline do bloco, perto do botão que a escreveu. Uma por bloco: na página única, salvar um não
+    /// apaga o que o outro disse. O "salvo" some quando a pessoa volta a mexer no bloco.
+    /// </summary>
+    private RenderFragment Mensagem(Area area, Bloco bloco = Bloco.Unico) => __builder =>
     {
-        if (_mensagemAba == aba && _mensagemBloco == bloco)
+        if (_mensagens.TryGetValue((area, bloco), out var m) && (m.EhErro || !BlocoPendente(area, bloco)))
         {
-            <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@_mensagem" />
+            <Aviso Tom="@(m.EhErro ? "erro" : "sucesso")" Texto="@m.Texto" />
         }
     };
 
+    private bool BlocoPendente(Area area, Bloco bloco) => (area, bloco) switch
+    {
+        (Area.Clinica, _) => _pendClinica,
+        (Area.Atendimento, _) => _pendConclusao,
+        (Area.Operacao, _) => _pendOperacao,
+        (Area.Faturamento, _) => _pendFaturamento,
+        (_, Bloco.Crm) => _pendCrm,
+        (_, Bloco.SafeId) => _pendSafeId,
+        _ => _pendPublicacao
+    };
+
+    // ============================ Índice e busca ============================
+
+    private string? _busca;
+    private ElementReference _indice;
+    private bool _indiceLigado;
+    private ConfiguracoesFaturamento? _catalogoTiss;
+    private MaquininhasBloco? _maquininhas;
+    [Inject] private IJSRuntime Js { get; set; } = default!;
+
+    /// <summary>Quem só configura o faturamento, ou só vê o financeiro, vê (e lê do banco) só a parte dele.</summary>
+    private static bool SoUmaParte => !Pode(Permissao.GerenciarUsuarios) && PodeAlgum(Permissao.ConfigurarFaturamento | Permissao.VerFinanceiro);
+
+    private static bool PodeVerBloco(string bloco)
+        => IndiceDasConfiguracoes.PodeVer(bloco, Pode(Permissao.GerenciarUsuarios), Pode(Permissao.ConfigurarFaturamento), Pode(Permissao.VerFinanceiro));
+
+    /// <summary>Os prazos do faturamento aceitam um dos dois bits, como no serviço de sempre; o resto é de quem administra.</summary>
+    private static bool PodeEditarSecao(string secao)
+        => secao == IndiceDasConfiguracoes.Convenios ? PodeAlgum(BitsDasRegrasGlobais) : PodeEditar;
+
+    // Um cálculo por busca, e não um por bloco: a página pergunta dezenas de vezes por desenho.
+    private (string? Busca, IReadOnlySet<string> Blocos)? _achados;
+    private IReadOnlySet<string> Achados
+    {
+        get
+        {
+            if (_achados is { } a && a.Busca == _busca) return a.Blocos;
+            var blocos = IndiceDasConfiguracoes.Achar(_busca, PodeVerBloco);
+            _achados = (_busca, blocos);
+            return blocos;
+        }
+    }
+    private bool AVista(string bloco) => Achados.Contains(bloco);
+    private bool SecaoAVista(SecaoDasConfiguracoes secao) => secao.Blocos.Any(b => AVista(b.Chave));
+    private IEnumerable<SecaoDasConfiguracoes> SecoesAVista => IndiceDasConfiguracoes.Secoes.Where(SecaoAVista);
+    private static string IdDaSecao(string chave) => "cfg-" + chave;
+
+    /// <summary>Rolar é conforto do navegador (js/janela.js): a prévia e os testes não têm o arquivo, e a página segue inteira.</summary>
+    private async Task IrParaAsync(string secao)
+    {
+        try { await Js.InvokeVoidAsync("clinicaJanela.irPara", IdDaSecao(secao)); } catch { }
+    }
+
+    private async Task ImportarPacientesAsync()
+    {
+        if (!Exigir(Permissao.EditarPaciente, "importar pacientes")) return;
+        if (!await Host.NavegarAsync("importar-pacientes")) Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_indiceLigado || !_carregou) return;
+        _indiceLigado = true;
+        try { await Js.InvokeVoidAsync("clinicaJanela.acompanharIndice", _indice); } catch { }
+    }
+
     // ============================ Estado ============================
 
-    private enum Aba { Clinica, Atendimento, Operacao, Faturamento, Integracoes, Backup }
+    /// <summary>De que assunto é a mensagem inline.</summary>
+    private enum Area { Clinica, Atendimento, Operacao, Faturamento, Integracoes }
 
-    /// <summary>A aba Integrações tem blocos com o próprio Salvar e a própria mensagem (CRM e publicação).</summary>
+    /// <summary>A área Integrações tem blocos com o próprio Salvar e a própria mensagem (CRM e publicação).</summary>
     private enum Bloco { Unico, Publicacao, Crm, SafeId }
-
-    private static readonly (Aba Aba, string Rotulo)[] Abas =
-    [
-        (Aba.Clinica, "Clínica"), (Aba.Atendimento, "Atendimento"), (Aba.Operacao, "Operação"),
-        (Aba.Faturamento, "Faturamento"), (Aba.Integracoes, "Integrações"), (Aba.Backup, "Backup")
-    ];
-
-    private Aba _aba = Aba.Clinica;
 
     /// <summary>Uma modalidade BSV no seletor da conclusão.</summary>
     private sealed class OpcaoEnfermagem
@@ -627,7 +723,6 @@
     private bool _coberturaAberta;
     // Faturamento
     private string? _janela, _glosa, _rodada;
-    private string? _diasGuiaVencida;
     private bool _aplicaConsultas, _aplicaCarteirinhas;
     // Publicação — o segredo digitado começa VAZIO: o gravado nunca volta à tela.
     private string? _dominio, _diasPublicacao, _armEndpoint, _armRegiao, _armBucket, _armChave, _urlExemplo;
@@ -654,13 +749,11 @@
     // Pendências por bloco: salvar um bloco não pode apagar o que foi digitado nos outros.
     private bool _pendClinica, _pendConclusao, _pendOperacao, _pendFaturamento, _pendPublicacao, _pendBackup, _pendCrm, _pendSafeId;
     private bool Pendente => _pendClinica || _pendConclusao || _pendOperacao || _pendFaturamento
-                             || _pendPublicacao || _pendBackup || _pendCrm || _pendSafeId;
+                             || _pendPublicacao || _pendBackup || _pendCrm || _pendSafeId || _catalogoTiss is { Pendente: true };
 
     private bool _carregou, _carregando, _naoVerificado, _salvando, _termos, _campos;
-    private string? _erroLeitura, _mensagem;
-    private bool _mensagemEhErro;
-    private Aba? _mensagemAba;
-    private Bloco _mensagemBloco;
+    private string? _erroLeitura;
+    private readonly Dictionary<(Area Area, Bloco Bloco), (string Texto, bool EhErro)> _mensagens = [];
     private int _geracao;
 
     /// <summary>
@@ -688,32 +781,36 @@
     protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho switch
     {
         AtalhoDeTela.Atualizar => AtualizarAsync(),
-        AtalhoDeTela.Salvar => _aba switch
-        {
-            Aba.Clinica => SalvarClinicaAsync(),
-            Aba.Atendimento => SalvarConclusaoAsync(),
-            Aba.Operacao => SalvarOperacaoAsync(),
-            Aba.Faturamento => SalvarFaturamentoAsync(),
-            Aba.Backup => SalvarPoliticaBackupAsync(),
-            Aba.Integracoes => SalvarPublicacaoAsync(),
-            _ => Task.CompletedTask
-        },
+        AtalhoDeTela.Salvar => SalvarPendentesAsync(),
         _ => Task.CompletedTask
     };
 
-    private void TrocarAba(Aba aba)
+    /// <summary>
+    /// Ctrl+S numa página de vários Salvar: grava os blocos que têm mudança, um de cada vez e pelo mesmo caminho
+    /// do botão de cada um (as duas barreiras e as perguntas de confirmação inclusive).
+    /// </summary>
+    private async Task SalvarPendentesAsync()
     {
-        _aba = aba;
-        _mensagem = null;
-        _mensagemAba = null;
+        if (_salvando) return;
+        if (!Pendente)
+        {
+            Notificacoes.Info("Não há mudança para salvar.");
+            return;
+        }
+        if (_pendClinica) await SalvarClinicaAsync();
+        if (_pendOperacao) await SalvarOperacaoAsync();
+        if (_pendConclusao) await SalvarConclusaoAsync();
+        if (_pendFaturamento) await SalvarFaturamentoAsync();
+        if (_catalogoTiss is { Pendente: true } tiss) await tiss.SalvarPelaPaginaAsync();
+        if (_pendCrm) await SalvarCrmAsync();
+        if (_pendSafeId) await SalvarSafeIdAsync();
+        if (_pendPublicacao) await SalvarPublicacaoAsync();
+        if (_pendBackup) await SalvarPoliticaBackupAsync();
     }
 
-    private void Dizer(Aba aba, string texto, bool erro, Bloco bloco = Bloco.Unico)
+    private void Dizer(Area area, string texto, bool erro, Bloco bloco = Bloco.Unico)
     {
-        _mensagem = texto;
-        _mensagemEhErro = erro;
-        _mensagemAba = aba;
-        _mensagemBloco = bloco;
+        _mensagens[(area, bloco)] = (texto, erro);
     }
 
     private async Task AtualizarAsync()
@@ -723,6 +820,8 @@
                 perigoso: true, confirmar: "Descartar e recarregar"))
             return;
         await CarregarAsync();
+        if (_catalogoTiss is not null) await _catalogoTiss.RelerPelaPaginaAsync();
+        if (_maquininhas is not null) await _maquininhas.RelerPelaPaginaAsync();
     }
 
     private Task CarregarAsync() => CarregarAsync(silencioso: false);
@@ -731,7 +830,7 @@
 
     private sealed record LidoClinica(DadosDaClinica Dados);
     private sealed record LidoOperacao(int Jornada, int Recall, string? Carimbadora, bool Guia, bool Trava);
-    private sealed record LidoFaturamento(int Janela, int Glosa, int Rodada, bool Consultas, bool Carteirinhas, int DiasGuiaVencida);
+    private sealed record LidoFaturamento(int Janela, int Glosa, int Rodada, bool Consultas, bool Carteirinhas);
     private sealed record LidoConclusao(List<OpcaoEnfermagem> Modalidades, bool Automatica, int Horas);
     private sealed record LidoPublicacao(string? Dominio, int Dias, bool VemDoAmbiente, string? Endpoint, string? Regiao,
         string? Bucket, string? Chave, bool TemSegredo, string Situacao);
@@ -747,7 +846,7 @@
     private static async Task<LidoFaturamento> LerFaturamentoAsync(ParametrosService p)
         => new(await p.ObterJanelaAlertaConsultaAsync(), await p.ObterPrazoRecursoGlosaAsync(),
                await p.ObterIntervaloRodadaPendenciasAsync(), await p.ObterRodadaAplicaConsultasAsync(),
-               await p.ObterRodadaAplicaCarteirinhasAsync(), await p.ObterDiasGuiaVencidaAsync());
+               await p.ObterRodadaAplicaCarteirinhasAsync());
 
     private static async Task<LidoConclusao> LerConclusaoAsync(IServiceProvider sp)
     {
@@ -792,12 +891,23 @@
     {
         var geracao = ++_geracao;
         _carregando = true;
-        if (!silencioso) { _naoVerificado = false; _mensagem = null; _mensagemAba = null; }
+        if (!silencioso) { _naoVerificado = false; _mensagens.Clear(); }
         try
         {
             using var escopo = Escopo();
             var sp = escopo.ServiceProvider;
             var p = sp.GetRequiredService<ParametrosService>();
+
+            if (SoUmaParte)
+            {
+                // Quem não administra não lê o resto (nem as credenciais das integrações).
+                if (!Pode(Permissao.ConfigurarFaturamento)) { (_carregou, _naoVerificado) = (true, false); return; }
+                var regras = await LerFaturamentoAsync(p);
+                if (geracao != _geracao || Descartada) return;
+                PublicarFaturamento(regras);
+                (_carregou, _naoVerificado) = (true, false);
+                return;
+            }
 
             var clinica = await LerClinicaAsync(p);
             var operacao = await LerOperacaoAsync(p);
@@ -859,7 +969,20 @@
         }
     }
 
+    // O que cada bloco viu ao abrir: o Salvar grava só o que ESTA tela mudou (MudancasDaTela), e recusa o campo que outra
+    // pessoa mudou no meio com outro valor.
     private DadosDaClinica? _clinicaComoAbriu;
+    private LidoOperacao? _operacaoComoAbriu;
+    private LidoFaturamento? _faturamentoComoAbriu;
+    private LidoPublicacao? _publicacaoComoAbriu;
+    private LidoConclusao? _conclusaoComoAbriu;
+    private SituacaoDaCopia? _copiaComoAbriu;
+    private string? _crmComoAbriu, _safeIdClientIdComoAbriu;
+    private string _safeIdAmbienteComoAbriu = "producao", _modalidadesComoAbriu = string.Empty;
+
+    /// <summary>As modalidades marcadas como um valor só, para comparar o que abriu, o que está na tela e o que há no banco.</summary>
+    private static string Marcadas(IEnumerable<OpcaoEnfermagem> opcoes)
+        => string.Join('|', opcoes.Where(o => o.Selecionada).Select(o => o.Codigo).Order(StringComparer.Ordinal));
 
     private void PublicarClinica(LidoClinica l)
     {
@@ -872,6 +995,7 @@
 
     private void PublicarOperacao(LidoOperacao l)
     {
+        _operacaoComoAbriu = l;
         _jornada = l.Jornada.ToString(CultureInfo.InvariantCulture);
         _recall = l.Recall.ToString(CultureInfo.InvariantCulture);
         _carimbadora = l.Carimbadora;
@@ -882,10 +1006,10 @@
 
     private void PublicarFaturamento(LidoFaturamento l)
     {
+        _faturamentoComoAbriu = l;
         _janela = l.Janela.ToString(CultureInfo.InvariantCulture);
         _glosa = l.Glosa.ToString(CultureInfo.InvariantCulture);
         _rodada = l.Rodada.ToString(CultureInfo.InvariantCulture);
-        _diasGuiaVencida = l.DiasGuiaVencida.ToString(CultureInfo.InvariantCulture);
         _aplicaConsultas = l.Consultas;
         _aplicaCarteirinhas = l.Carteirinhas;
         _pendFaturamento = false;
@@ -893,6 +1017,8 @@
 
     private void PublicarConclusao(LidoConclusao l)
     {
+        _conclusaoComoAbriu = l;
+        _modalidadesComoAbriu = Marcadas(l.Modalidades); // em texto: as opções da tela são estas mesmas, e mudam no clique
         _modalidadesEnfermagem = l.Modalidades;
         _conclusaoAutomatica = _ligarConclusao = l.Automatica;
         _prazoGravado = l.Horas;
@@ -904,31 +1030,37 @@
     private void PublicarSafeId((string? ClientId, string? ClientSecret, string? Ambiente) l)
     {
         _safeIdVemDoAmbiente = ConfiguracaoSafeID.DoAmbiente() is not null;
-        _safeIdClientId = l.ClientId;
+        _safeIdClientId = _safeIdClientIdComoAbriu = l.ClientId;
         _safeIdTemSegredo = !string.IsNullOrWhiteSpace(l.ClientSecret);
         _safeIdConfigurado = _safeIdVemDoAmbiente || (!string.IsNullOrWhiteSpace(l.ClientId) && _safeIdTemSegredo);
-        _safeIdAmbiente = ConfiguracaoSafeID.EhHomologacao(l.Ambiente) ? "homologacao" : "producao";
+        _safeIdAmbiente = _safeIdAmbienteComoAbriu = AmbienteSafeId(l.Ambiente);
         _safeIdSegredo = string.Empty;
         _pendSafeId = false;
     }
 
+    private static string AmbienteSafeId(string? gravado) => ConfiguracaoSafeID.EhHomologacao(gravado) ? "homologacao" : "producao";
+
     private async Task SalvarSafeIdAsync()
     {
         if (!Exigir(Permissao.GerenciarUsuarios, "mudar as configurações da clínica")) return;
-        await GravarAsync(Aba.Integracoes, Bloco.SafeId, "SafeID", async sp =>
+        await GravarAsync(Area.Integracoes, Bloco.SafeId, "SafeID", async sp =>
         {
             var p = sp.GetRequiredService<ParametrosService>();
             // O segredo gravado é relido AQUI e mantido quando o campo fica em branco; ele nunca volta à tela.
             var gravado = await p.ObterCredenciaisSafeIDAsync();
             var segredo = string.IsNullOrWhiteSpace(_safeIdSegredo) ? gravado.ClientSecret : _safeIdSegredo;
-            var clientId = string.IsNullOrWhiteSpace(_safeIdClientId) ? null : _safeIdClientId;
+            var m = new MudancasDaTela();
+            var id = m.Valor(_safeIdClientId, _safeIdClientIdComoAbriu, gravado.ClientId, "o client_id do SafeID");
+            var ambiente = m.Valor(_safeIdAmbiente, _safeIdAmbienteComoAbriu, AmbienteSafeId(gravado.Ambiente), "o ambiente do SafeID");
+            m.Conferir();
+            var clientId = string.IsNullOrWhiteSpace(id) ? null : id;
             if (clientId is not null && string.IsNullOrWhiteSpace(segredo))
             {
-                Dizer(Aba.Integracoes, "Informe o client_secret junto com o client_id.", erro: true, Bloco.SafeId);
+                Dizer(Area.Integracoes, "Informe o client_secret junto com o client_id.", erro: true, Bloco.SafeId);
                 return null;
             }
             // Apagar o client_id desliga o SafeID por inteiro: o segredo sai junto.
-            await p.SalvarCredenciaisSafeIDAsync(clientId, clientId is null ? null : segredo, _safeIdAmbiente);
+            await p.SalvarCredenciaisSafeIDAsync(clientId, clientId is null ? null : segredo, ambiente);
             PublicarSafeId(await p.ObterCredenciaisSafeIDAsync());
             return clientId is null
                 ? "SafeID desligado: ao assinar, só o A1 aparece."
@@ -938,12 +1070,13 @@
 
     private void PublicarCrm(string? endereco)
     {
-        _enderecoCrm = endereco;
+        _enderecoCrm = _crmComoAbriu = endereco;
         _pendCrm = false;
     }
 
     private void PublicarPublicacao(LidoPublicacao l)
     {
+        _publicacaoComoAbriu = l;
         _dominio = l.Dominio;
         _diasPublicacao = l.Dias.ToString(CultureInfo.InvariantCulture);
         _armVemDoAmbiente = l.VemDoAmbiente;
@@ -956,6 +1089,7 @@
 
     private void PublicarBackup(SituacaoDaCopia s)
     {
+        _copiaComoAbriu = s;
         _pastaBackup = s.Pasta ?? string.Empty;
         _intervaloBackup = s.IntervaloDias.ToString(CultureInfo.InvariantCulture);
         _copiasBackup = s.CopiasAGuardar.ToString(CultureInfo.InvariantCulture);
@@ -972,7 +1106,7 @@
     /// num aviso passageiro era dita duas vezes, e o aviso ficava atrás da bola do chat (homologação
     /// dez/2026) — feedback de formulário é inline.
     /// </summary>
-    private async Task GravarAsync(Aba aba, Bloco bloco, string contexto, Func<IServiceProvider, Task<string?>> acao)
+    private async Task GravarAsync(Area area, Bloco bloco, string contexto, Func<IServiceProvider, Task<string?>> acao)
     {
         if (_salvando) return;
         _salvando = true;
@@ -981,12 +1115,12 @@
             using var escopo = Escopo();
             var ok = await acao(escopo.ServiceProvider);
             if (ok is null) return; // recusa já dita, ou a pessoa desistiu
-            Dizer(aba, ok, erro: false, bloco);
+            Dizer(area, ok, erro: false, bloco);
         }
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar($"Blazor — configurações: {contexto}", ex);
-            Dizer(aba, $"Não foi possível salvar: {ex.Message}", erro: true, bloco);
+            Dizer(area, $"Não foi possível salvar: {ex.Message}", erro: true, bloco);
         }
         finally
         {
@@ -999,15 +1133,15 @@
         if (!ExigirAlgum(BitsDasRegrasGlobais, "salvar dados da clínica")) return;
         if (ConfiguracoesDaClinicaNaTela.ConferirDadosDaClinica(_email, _registroAns) is { } recusa)
         {
-            Dizer(Aba.Clinica, recusa, erro: true);
+            Dizer(Area.Clinica, recusa, erro: true);
             return;
         }
-        await GravarAsync(Aba.Clinica, Bloco.Unico, "dados da clínica", async sp =>
+        await GravarAsync(Area.Clinica, Bloco.Unico, "dados da clínica", async sp =>
         {
             var p = sp.GetRequiredService<ParametrosService>();
             // RELÊ o prestador e só troca a identificação: os códigos TUSS que a tela do
             // faturamento gravou ficam intactos.
-            // Dez/2026 (G4-A1): manda o que esta aba viu ao abrir, para não apagar o que outra salvou.
+            // Dez/2026 (G4-A1): manda o que esta tela viu ao abrir, para não apagar o que outra salvou.
             await p.SalvarDadosDaClinicaAsync(new DadosDaClinica(
                 _razaoSocial, _nomeFantasia, _cnpj, _cnes, _endereco, _telefone, _email, _chavePix, _cidade, _codigoNaOperadora, _registroAns),
                 comoAbriu: _clinicaComoAbriu);
@@ -1022,17 +1156,24 @@
         var ligar = _ligarConclusao;
         if (ConfiguracoesDaClinicaNaTela.PrazoParaGravar(ligar, _prazoConclusao, _prazoGravado, out var erro) is not { } horas)
         {
-            Dizer(Aba.Atendimento, erro!, erro: true);
+            Dizer(Area.Atendimento, erro!, erro: true);
             return;
         }
         if (ConfiguracoesDaClinicaNaTela.PedeConfirmacaoAoLigarConclusao(ligar, _conclusaoAutomatica)
             && !await Dialogos.ConfirmarAsync("Ligar a conclusão automática",
                 ConfiguracoesDaClinicaNaTela.PerguntaLigarConclusao(horas), perigoso: true, confirmar: "Ligar"))
             return;
-        await GravarAsync(Aba.Atendimento, Bloco.Unico, "regras de conclusão", async sp =>
+        await GravarAsync(Area.Atendimento, Bloco.Unico, "regras de conclusão", async sp =>
         {
+            var banco = await LerConclusaoAsync(sp);
+            var abriu = _conclusaoComoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var marcadas = m.Valor(Marcadas(_modalidadesEnfermagem), _modalidadesComoAbriu, Marcadas(banco.Modalidades), "as modalidades que exigem enfermagem");
+            ligar = m.Valor(ligar, abriu.Automatica, banco.Automatica, "a conclusão automática");
+            horas = m.Valor(horas, abriu.Horas, banco.Horas, "o prazo da conclusão");
+            m.Conferir();
             await sp.GetRequiredService<PoliticaConclusaoService>().SalvarAsync(
-                _modalidadesEnfermagem.Where(m => m.Selecionada).Select(m => m.Codigo).ToArray(),
+                marcadas.Split('|', StringSplitOptions.RemoveEmptyEntries),
                 ligar, horas, SessaoUsuario.Atual.UsuarioId);
             PublicarConclusao(await LerConclusaoAsync(sp));
             (_pendencias, _resumoPendencias) = await LerPendenciasAsync(sp);
@@ -1060,30 +1201,36 @@
         if (!Exigir(Permissao.GerenciarUsuarios, "mudar as configurações da clínica")) return;
         if (ConfiguracoesDaClinicaNaTela.LerOperacao(_jornada, _recall, _carimbadora, out var erro) is not { } op)
         {
-            Dizer(Aba.Operacao, erro!, erro: true);
+            Dizer(Area.Operacao, erro!, erro: true);
             return;
         }
-        // LIGAR a guia no agendamento depende de uma ordem FORA da tela (todas as máquinas
+        // LIGAR o registro na marcação depende de uma ordem FORA da tela (todas as máquinas
         // atualizadas): a pergunta vem antes de gravar qualquer coisa do bloco.
         if (ConfiguracoesDaClinicaNaTela.PedeConfirmacaoAoLigarGuia(_guiaNoAgendamento, _guiaGravada)
-            && !await Dialogos.ConfirmarAsync("Ligar a guia na marcação",
+            && !await Dialogos.ConfirmarAsync("Ligar o registro na marcação",
                 ConfiguracoesDaClinicaNaTela.PerguntaLigarGuiaNoAgendamento, perigoso: true, confirmar: "Ligar"))
             return;
 
-        await GravarAsync(Aba.Operacao, Bloco.Unico, "operação", async sp =>
+        await GravarAsync(Area.Operacao, Bloco.Unico, "operação", async sp =>
         {
             var p = sp.GetRequiredService<ParametrosService>();
-            await p.SalvarJornadaDiariaAsync(op.JornadaMinutos);
-            await p.SalvarDiasInatividadeRecallAsync(op.DiasInatividadeRecall);
-            await p.SalvarCarimbadoraDeTempoAsync(op.CarimbadoraDeTempo);
-            // Só quando MUDOU: ligar dispara o backfill do RealizadoEm.
-            if (ConfiguracoesDaClinicaNaTela.GravarGuiaNoAgendamento(_guiaNoAgendamento, _guiaGravada))
-                await p.DefinirGuiaNoAgendamentoAsync(_guiaNoAgendamento);
-            // Idem: a chave da trava só é regravada quando mudou.
-            if (_travaDeConsulta != _travaGravada)
-                await p.DefinirTravaDeConsultaAsync(_travaDeConsulta);
+            var banco = await LerOperacaoAsync(p);
+            var abriu = _operacaoComoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var jornada = m.Valor(op.JornadaMinutos, abriu.Jornada, banco.Jornada, "a jornada diária");
+            var recall = m.Valor(op.DiasInatividadeRecall, abriu.Recall, banco.Recall, "os dias do recall");
+            var carimbadora = m.Valor(op.CarimbadoraDeTempo, abriu.Carimbadora, banco.Carimbadora, "a carimbadora de tempo");
+            var guia = m.Valor(_guiaNoAgendamento, _guiaGravada, banco.Guia, "o registro na marcação");
+            var trava = m.Valor(_travaDeConsulta, _travaGravada, banco.Trava, "a trava de consulta");
+            m.Conferir();
+            // Só o que MUDOU é regravado: ligar o registro na marcação dispara o backfill do RealizadoEm.
+            if (jornada != banco.Jornada) await p.SalvarJornadaDiariaAsync(jornada);
+            if (recall != banco.Recall) await p.SalvarDiasInatividadeRecallAsync(recall);
+            if (!MudancasDaTela.Igual(carimbadora, banco.Carimbadora)) await p.SalvarCarimbadoraDeTempoAsync(carimbadora);
+            if (guia != banco.Guia) await p.DefinirGuiaNoAgendamentoAsync(guia);
+            if (trava != banco.Trava) await p.DefinirTravaDeConsultaAsync(trava);
             PublicarOperacao(await LerOperacaoAsync(p));
-            return "Operação e marketing salvos.";
+            return "Regras da agenda e da marcação salvas.";
         });
     }
 
@@ -1092,39 +1239,45 @@
         if (!ExigirAlgum(BitsDasRegrasGlobais, "salvar regras do faturamento")) return;
         if (ConfiguracoesFaturamentoNaTela.LerPrazos(_janela, _glosa, _rodada, out var erro) is not { } prazos)
         {
-            Dizer(Aba.Faturamento, erro!, erro: true);
+            Dizer(Area.Faturamento, erro!, erro: true);
             return;
         }
-        if (Clinica.Application.Modelos.AvisosDeVencido.LerPrazo(_diasGuiaVencida, out var erroVencida) is not { } diasGuiaVencida)
-        {
-            Dizer(Aba.Faturamento, erroVencida!, erro: true);
-            return;
-        }
-        await GravarAsync(Aba.Faturamento, Bloco.Unico, "regras de faturamento", async sp =>
+        await GravarAsync(Area.Faturamento, Bloco.Unico, "regras de faturamento", async sp =>
         {
             var p = sp.GetRequiredService<ParametrosService>();
-            await p.SalvarJanelaAlertaConsultaAsync(prazos.JanelaAlertaConsultaDias);
-            await p.SalvarPrazoRecursoGlosaAsync(prazos.PrazoRecursoGlosaDias);
-            await p.SalvarIntervaloRodadaPendenciasAsync(prazos.IntervaloRodadaPendenciasDias);
-            await p.SalvarDiasGuiaVencidaAsync(diasGuiaVencida);
-            await p.SalvarRodadaAplicaAsync(_aplicaConsultas, _aplicaCarteirinhas);
+            var banco = await LerFaturamentoAsync(p);
+            var abriu = _faturamentoComoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var janela = m.Valor(prazos.JanelaAlertaConsultaDias, abriu.Janela, banco.Janela, "o alerta de consulta");
+            var glosa = m.Valor(prazos.PrazoRecursoGlosaDias, abriu.Glosa, banco.Glosa, "o recurso de glosa");
+            var rodada = m.Valor(prazos.IntervaloRodadaPendenciasDias, abriu.Rodada, banco.Rodada, "o prazo de decisão");
+            var consultas = m.Valor(_aplicaConsultas, abriu.Consultas, banco.Consultas, "a rodada das consultas");
+            var carteirinhas = m.Valor(_aplicaCarteirinhas, abriu.Carteirinhas, banco.Carteirinhas, "a rodada das carteirinhas");
+            m.Conferir();
+            if (janela != banco.Janela) await p.SalvarJanelaAlertaConsultaAsync(janela);
+            if (glosa != banco.Glosa) await p.SalvarPrazoRecursoGlosaAsync(glosa);
+            if (rodada != banco.Rodada) await p.SalvarIntervaloRodadaPendenciasAsync(rodada);
+            if (consultas != banco.Consultas || carteirinhas != banco.Carteirinhas) await p.SalvarRodadaAplicaAsync(consultas, carteirinhas);
             PublicarFaturamento(await LerFaturamentoAsync(p));
-            return "Regras de faturamento salvas.";
+            return "Prazos do faturamento salvos.";
         });
     }
 
     private async Task SalvarCrmAsync()
     {
         if (!Exigir(Permissao.GerenciarUsuarios, "mudar as configurações da clínica")) return;
-        await GravarAsync(Aba.Integracoes, Bloco.Crm, "endereço do CRM", async sp =>
+        await GravarAsync(Area.Integracoes, Bloco.Crm, "endereço do CRM", async sp =>
         {
             var p = sp.GetRequiredService<ParametrosService>();
             if (!string.IsNullOrWhiteSpace(_enderecoCrm) && EntradaNoCrm.EnderecoValido(_enderecoCrm) is null)
             {
-                Dizer(Aba.Integracoes, "O endereço do CRM precisa ser https e sem caminho (ex.: https://crm.suaclinica.com.br).", erro: true, Bloco.Crm);
+                Dizer(Area.Integracoes, "O endereço do CRM precisa ser https e sem caminho (ex.: https://crm.suaclinica.com.br).", erro: true, Bloco.Crm);
                 return null;
             }
-            await p.SalvarEnderecoDoCrmAsync(_enderecoCrm);
+            var m = new MudancasDaTela();
+            var endereco = m.Valor(_enderecoCrm, _crmComoAbriu, await p.ObterEnderecoDoCrmAsync(), "o endereço do CRM");
+            m.Conferir();
+            await p.SalvarEnderecoDoCrmAsync(endereco);
             PublicarCrm(await p.ObterEnderecoDoCrmAsync());
             return _enderecoCrm is null
                 ? "Endereço do CRM apagado: a aba WhatsApp da Recepção mostra como ligar."
@@ -1135,25 +1288,37 @@
     private async Task SalvarPublicacaoAsync()
     {
         if (!Exigir(Permissao.GerenciarUsuarios, "mudar as configurações da clínica")) return;
-        await GravarAsync(Aba.Integracoes, Bloco.Publicacao, "publicação", async sp =>
+        await GravarAsync(Area.Integracoes, Bloco.Publicacao, "publicação", async sp =>
         {
             var p = sp.GetRequiredService<ParametrosService>();
             // O segredo gravado é relido AQUI, dentro do Salvar, e não guardado na tela.
             var segredoGravado = _armVemDoAmbiente ? null : (await p.ObterCredenciaisArmazenamentoAsync()).Segredo;
-            if (ConfiguracoesDaClinicaNaTela.LerPublicacao(_dominio, _diasPublicacao, _armEndpoint, _armRegiao, _armBucket,
-                    _armChave, _armSegredo, segredoGravado, _armVemDoAmbiente, out var erro) is not { } pub)
+            var banco = await LerPublicacaoAsync(p);
+            var abriu = _publicacaoComoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var dominio = m.Valor(_dominio, abriu.Dominio, banco.Dominio, "o domínio de publicação");
+            var dias = m.Valor(_diasPublicacao, Dias(abriu), Dias(banco), "os dias no ar");
+            var endpoint = m.Valor(_armEndpoint, abriu.Endpoint, banco.Endpoint, "o endpoint do armazenamento");
+            var regiao = m.Valor(_armRegiao, abriu.Regiao, banco.Regiao, "a região do armazenamento");
+            var bucket = m.Valor(_armBucket, abriu.Bucket, banco.Bucket, "o balde do armazenamento");
+            var chave = m.Valor(_armChave, abriu.Chave, banco.Chave, "a chave do armazenamento");
+            m.Conferir();
+            if (ConfiguracoesDaClinicaNaTela.LerPublicacao(dominio, dias, endpoint, regiao, bucket,
+                    chave, _armSegredo, segredoGravado, _armVemDoAmbiente, out var erro) is not { } pub)
             {
-                Dizer(Aba.Integracoes, erro!, erro: true, Bloco.Publicacao);
+                Dizer(Area.Integracoes, erro!, erro: true, Bloco.Publicacao);
                 return null;
             }
-            await p.SalvarUrlPublicacaoAsync(pub.Dominio);
-            await p.SalvarDiasPublicacaoAsync(pub.Dias);
+            if (!MudancasDaTela.Igual(pub.Dominio, banco.Dominio)) await p.SalvarUrlPublicacaoAsync(pub.Dominio);
+            if (pub.Dias != banco.Dias) await p.SalvarDiasPublicacaoAsync(pub.Dias);
             if (pub.GravarCredenciais)
                 await p.SalvarCredenciaisArmazenamentoAsync(pub.Endpoint, pub.Regiao, pub.Bucket, pub.Chave, pub.Segredo);
             PublicarPublicacao(await LerPublicacaoAsync(p));
             return ConfiguracoesDaClinicaNaTela.FrasePublicacaoSalva(_armVemDoAmbiente);
         });
     }
+
+    private static string? Dias(LidoPublicacao l) => l.Dias.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Grava e apaga um arquivo de teste — o mesmo caminho da publicação de verdade.</summary>
     private async Task TestarConexaoAsync()
@@ -1166,17 +1331,17 @@
             using var escopo = Escopo();
             if (await escopo.ServiceProvider.GetRequiredService<PublicacaoDocumentoService>().TestarConexaoAsync() is { } falha)
             {
-                Dizer(Aba.Integracoes, falha, erro: true, Bloco.Publicacao);
+                Dizer(Area.Integracoes, falha, erro: true, Bloco.Publicacao);
                 return;
             }
             const string ok = "Conexão com o armazenamento funcionando: o sistema gravou e apagou um arquivo de teste.";
-            Dizer(Aba.Integracoes, ok, erro: false, Bloco.Publicacao);
+            Dizer(Area.Integracoes, ok, erro: false, Bloco.Publicacao);
             Notificacoes.Sucesso(ok);
         }
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — teste de conexão do armazenamento falhou", ex);
-            Dizer(Aba.Integracoes, ex.Message, erro: true, Bloco.Publicacao);
+            Dizer(Area.Integracoes, ex.Message, erro: true, Bloco.Publicacao);
         }
         finally
         {
@@ -1197,7 +1362,7 @@
             var r = await escopo.ServiceProvider.GetRequiredService<PublicacaoDocumentoService>().EnviarExemploAsync();
             if (!r.Publicou)
             {
-                Dizer(Aba.Integracoes, r.Erro ?? "O arquivo de exemplo não foi enviado.", erro: true, Bloco.Publicacao);
+                Dizer(Area.Integracoes, r.Erro ?? "O arquivo de exemplo não foi enviado.", erro: true, Bloco.Publicacao);
                 return;
             }
             _urlExemplo = r.Url;
@@ -1206,7 +1371,7 @@
         catch (Exception ex)
         {
             Clinica.Application.Diagnostico.Registrar("Blazor — envio do arquivo de exemplo falhou", ex);
-            Dizer(Aba.Integracoes, ex.Message, erro: true, Bloco.Publicacao);
+            Dizer(Area.Integracoes, ex.Message, erro: true, Bloco.Publicacao);
         }
         finally
         {
@@ -1281,9 +1446,16 @@
         {
             using var escopo = Escopo();
             var p = escopo.ServiceProvider.GetRequiredService<ParametrosService>();
-            await p.SalvarIntervaloBackupAsync(politica.Intervalo);
-            await p.SalvarCopiasBackupAsync(politica.Copias);
-            PublicarBackup(await escopo.ServiceProvider.GetRequiredService<ICopiaDeSeguranca>().SituacaoAsync());
+            var copia = escopo.ServiceProvider.GetRequiredService<ICopiaDeSeguranca>();
+            var banco = await copia.SituacaoAsync();
+            var abriu = _copiaComoAbriu ?? banco;
+            var m = new MudancasDaTela();
+            var intervalo = m.Valor(politica.Intervalo, abriu.IntervaloDias, banco.IntervaloDias, "o intervalo da cópia");
+            var copias = m.Valor(politica.Copias, abriu.CopiasAGuardar, banco.CopiasAGuardar, "as cópias guardadas");
+            m.Conferir();
+            await p.SalvarIntervaloBackupAsync(intervalo);
+            await p.SalvarCopiasBackupAsync(copias);
+            PublicarBackup(await copia.SituacaoAsync());
             DizerBackup(null);
             Notificacoes.Sucesso("Política de cópia salva.");
         }

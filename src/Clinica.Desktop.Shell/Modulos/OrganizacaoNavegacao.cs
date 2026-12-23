@@ -53,16 +53,12 @@ public static class OrganizacaoNavegacao
             case "consultorio-modelos": case "auditoria": case "guarda-prontuario": case "documentos-emitidos": grupo = GrupoSidebar.Gestao; break;
             // Configurações, importação e a conformidade são da DIREÇÃO (out/2026): o módulo
             // os declara no grupo dela, e esta camada não os devolve à Gestão.
-            // As campanhas e a origem dos pacientes ficam ao lado do Relacionamento do balcão. O
-            // Acompanhamento sai daqui: ele é aba do "Relacionamento" — dois compostos com a
-            // mesma tela eram dois caminhos para o mesmo lugar.
+            // As campanhas e a origem dos pacientes ficam ao lado do Relacionamento do balcão.
             case "marketing":
                 // A comissão de recuperação (out/2026) é a terceira aba: o valor e a validação
                 // ficam com a gestão, ao lado das campanhas que trazem o paciente de volta.
                 rotulo = "Campanhas, origem e comissão"; grupo = GrupoSidebar.Relacionamento;
-                abas = [.. item.Abas.Where(a => a.Chave != ChavesSuite.RetornoPacientes)];
                 break;
-            case "retorno-pacientes": rotulo = "Fila 360"; grupo = GrupoSidebar.Relacionamento; break;
             case ChavesSuite.ConfirmacoesAgenda: rotulo = "Confirmações"; grupo = GrupoSidebar.Relacionamento; break;
             case "producao": case "consultorio-meus-numeros": grupo = GrupoSidebar.Inteligencia; break;
             case "resultado": grupo = GrupoSidebar.Inteligencia; rotulo = "Resultado e teto de despesas"; break;

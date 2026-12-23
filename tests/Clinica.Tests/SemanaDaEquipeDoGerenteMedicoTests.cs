@@ -86,6 +86,22 @@ public sealed class SemanaDaEquipeDoGerenteMedicoTests : IClassFixture<BancoDasT
         Assert.NotEqual(resumoCom, resumoClinico);
     }
 
+    /// <summary>A mesma tela mora em dois setores: na Gestão o título é o nome da aba; na Recepção, o de sempre.</summary>
+    [Theory]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.SemanaDaEquipe), "Equipe na semana", "Equipe na semana")]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.SemanaDaEquipe), "Semana da equipe", "Semana da equipe")]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.VisaoGeralDaAgenda), "Ocupação", "Ocupação")]
+    [InlineData(typeof(Clinica.Ui.Blazor.Telas.VisaoGeralDaAgenda), "Visão geral", "Visão geral da agenda")]
+    public void Na_Gestao_o_titulo_e_o_nome_da_aba(Type tela, string aba, string titulo)
+    {
+        new SessaoUsuario().Entrar(_banco.Gerente);
+        using var ctx = Contexto();
+        ctx.RenderTree.TryAdd<Microsoft.AspNetCore.Components.CascadingValue<string>>(p => p
+            .Add(x => x.Name, CabecalhoPagina.AbaDaNavegacao).Add(x => x.Value, aba));
+        var raiz = ctx.RenderComponent<Raiz>(p => p.Add(x => x.Tela, tela));
+        Assert.Equal(titulo, raiz.Find("header.cabecalho h1").TextContent.Trim());
+    }
+
     [Fact]
     public void O_sem_evolucao_da_equipe_diz_o_mesmo_numero_que_o_cartao_da_mesa()
     {

@@ -19,8 +19,8 @@ namespace Clinica.Tests;
 ///    dias contra trinta apontaria queda de 80% todo começo de mês, e a direção
 ///    aprenderia a ignorar a seta — o pior destino de um indicador.
 /// 2. **Sem base de comparação não há variação**: `null`, não zero.
-/// 3. **Glosa vencida e glosa no prazo são alertas DIFERENTES.** Uma é prejuízo
-///    consumado, a outra é dinheiro que ainda dá para buscar.
+/// 3. **Nada da mesa vem de guia** (21/12/2026): glosa, receita glosada e "sessão com guia"
+///    saíram do painel; a guia continua só no app do Faturamento.
 /// 4. **O painel não recalcula nada** — cada número vem do serviço dono dele. Estes
 ///    testes escrevem pelo fluxo real e conferem que o painel repete o mesmo número.
 /// </summary>
@@ -48,7 +48,6 @@ public class PainelDirecaoTests : IDisposable
         _financeiro = new FinanceiroService(_repo);
         _contas = new ContasService(_repo);
         var parametros = new ParametrosService(_repo);
-        var pendencias = new PendenciaService(_repo, parametros);
 
         _painel = new PainelDirecaoService(
             _repo,
@@ -56,9 +55,7 @@ public class PainelDirecaoTests : IDisposable
             _contas,
             new RecebiveisService(_repo),
             new FechamentoCaixaService(_repo),
-            pendencias,
             new InadimplenciaService(_repo, _financeiro),
-            new ReceitaGlosadaService(_repo, _financeiro),
             new MetaService(_repo, _financeiro, new IndicadoresService(_repo, parametros)),
             new OrcamentoService(_repo, _contas),
             new ConsultorioService(_repo),

@@ -19,49 +19,36 @@ public sealed class InicioEPedidosDaRecepcaoTelaTests
     [Fact]
     public void Contador_que_nao_pode_ser_lido_mostra_traco_e_diz_isso_nunca_zero()
     {
-        var itens = InicioRecepcaoTela.ItensDoBalcao(guias: null, confirmarAmanha: null, recall: 3);
+        var itens = InicioRecepcaoTela.ItensDoBalcao(confirmarAmanha: null, consultas: null, pedidos: new PedidosNoInicio(new ResumoPedidosEnfermagem(1, 2, 9)));
 
-        Assert.Equal(["guias", "consultas", "confirmar", "recall"], itens.Select(i => i.Chave));
-        Assert.Equal("—", itens[0].Valor);
-        Assert.Equal("não foi possível conferir", itens[0].Detalhe);
-        Assert.True(itens[0].NaoVerificado);
-        Assert.Equal("—", itens[2].Valor);
-        Assert.Equal("não foi possível conferir", itens[2].Detalhe);
-        Assert.Equal("3", itens[3].Valor);
-        Assert.Equal("contatos combinados para hoje", itens[3].Detalhe);
-        Assert.False(itens[3].NaoVerificado);
+        Assert.Equal(["pedidos", "consultas", "confirmar"], itens.Select(i => i.Chave));
+        foreach (var item in itens.Skip(1))
+        {
+            Assert.Equal("—", item.Valor);
+            Assert.Equal("não foi possível conferir", item.Detalhe);
+            Assert.True(item.NaoVerificado);
+        }
+        Assert.Equal("2", itens[0].Valor);
+        Assert.False(itens[0].NaoVerificado);
     }
 
     [Fact]
     public void Confirmar_amanha_sem_rodada_usa_a_frase_da_regra_e_nao_inventa_zero()
     {
         var semRodada = InicioDoBalcao.ConfirmarAmanha([]);
-        var item = InicioRecepcaoTela.ItensDoBalcao(1, semRodada, 1).Single(i => i.Chave == "confirmar");
+        var item = InicioRecepcaoTela.ItensDoBalcao(semRodada).Single(i => i.Chave == "confirmar");
 
         Assert.Equal("—", item.Valor);
         Assert.Equal("rodada de amanhã ainda não gerada", item.Detalhe);
     }
 
     [Fact]
-    public void Guias_do_balcao_contam_so_o_segundo_codigo_com_atraso_por_extenso()
+    public void O_inicio_do_balcao_nao_tem_cartao_de_guia()
     {
-        PendenciaCodigo P(OrdemCodigo ordem, int atraso, string? descricao = null) => new(
-            1, 7, "Maria Silva", Convenio.UnimedPadrao, TipoCodigo.Consulta, ordem, DateOnly.FromDateTime(DateTime.Today),
-            FormaObtencao.App, atraso, NivelUrgencia.Verde, descricao, "(21) 99999-0000");
+        var itens = InicioRecepcaoTela.ItensDoBalcao(InicioDoBalcao.ConfirmarAmanha([]), 1);
 
-        var guias = InicioRecepcaoTela.GuiasDoSegundoCodigo(
-        [
-            P(OrdemCodigo.Primeiro, 0),
-            P(OrdemCodigo.Segundo, 0, "Eletroacupuntura"),
-            P(OrdemCodigo.Segundo, 3)
-        ]);
-
-        Assert.Equal(2, guias.Count);
-        Assert.Equal("Eletroacupuntura", guias[0].Descricao);
-        Assert.Equal("vence hoje", guias[0].Atraso);
-        Assert.Equal("3 dia(s) em atraso", guias[1].Atraso);
-        Assert.Contains("(", guias[1].Descricao); // sem descrição: "Tipo (Ordem)" pelos rótulos, nunca o enum cru
-        Assert.True(guias[1].TemTelefone);
+        Assert.DoesNotContain(itens, i => i.Chave == "guias");
+        Assert.DoesNotContain(itens, i => i.Titulo.Contains("guia", StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory]
@@ -136,8 +123,6 @@ public sealed class InicioEPedidosDaRecepcaoTelaTests
     [Fact]
     public void Mensagens_do_whatsapp_chamam_pelo_primeiro_nome()
     {
-        Assert.StartsWith("Olá, Maria! Precisamos do documento/guia", InicioRecepcaoTela.CobrancaDeGuia("Maria da Silva"));
-        Assert.EndsWith(" — Clínica Viva", InicioRecepcaoTela.CobrancaDeGuia("Maria", "Clínica Viva"));
         Assert.Equal("Feliz aniversário, Laura! Toda a equipe da clínica deseja um ótimo dia.", InicioRecepcaoTela.Parabens("Laura Reis"));
     }
 

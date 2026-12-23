@@ -57,18 +57,14 @@ public class NomeQueOLeitorDeTelaLeTests
     [Fact]
     public void Grupo_de_botoes_nao_fica_dentro_do_label_do_Campo()
     {
-        var conversa = Ler("src/Clinica.Ui.Blazor/Formularios/Relacionamento/ConversaDoPacienteForm.razor");
-        conversa.Should().NotContain("<Campo Rotulo=\"Por onde foi\"");
-        conversa.Should().Contain("role=\"group\" aria-label=\"Por onde foi\"");
-
-        // Catraca: o único que sobra é o da Regra de repasse (área do repasse, fora deste lote). Não pode surgir outro.
+        // Catraca: o último que sobrava (o formulário da regra de repasse) saiu com a tabela de regras em dez/2026.
         var raiz = CaminhoDe("");
         var comGrupo = Directory.GetFiles(Path.Combine(raiz, "src"), "*.razor", SearchOption.AllDirectories)
             .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), @"<Campo\b.*?</Campo>", System.Text.RegularExpressions.RegexOptions.Singleline)
                 .Where(m => m.Value.Contains("role=\"group\"") || m.Value.Contains("role=\"radiogroup\""))
                 .Select(_ => Path.GetFileName(f)))
             .ToList();
-        comGrupo.Should().BeEquivalentTo(["RegraRepasseForm.razor"]);
+        comGrupo.Should().BeEmpty();
     }
 
     private static string CaminhoDe(string rel)

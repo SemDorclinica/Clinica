@@ -39,7 +39,7 @@ public static class RegraDoDiaDaSessao
     public static string? RecusaAoConcluir(Agendamento ag, DateTime agora)
         => AindaNaoChegou(ag.DataHora, agora)
             ? $"A {Minuscula(Rotulo(ag.DataHora))} ainda não aconteceu: ela só se conclui no dia, depois do atendimento. "
-              + "Nada foi concluído e nenhuma guia foi gerada."
+              + "Nada foi concluído nem registrado."
             : null;
 
     /// <summary>
@@ -55,6 +55,38 @@ public static class RegraDoDiaDaSessao
             return $"A data da sessão ({dataDaEvolucao:dd/MM/yyyy}) ainda não chegou: o prontuário só registra o que "
                    + "já aconteceu. Confira a data da sessão.";
         return null;
+    }
+
+    /// <summary>
+    /// QUANDO a sessão aconteceu, para o <c>Atendimento.RealizadoEm</c> (dez/2026, evolução pendente). No dia
+    /// da sessão é o agora, como sempre foi. Concluída num dia POSTERIOR (o médico evoluiu no dia seguinte, a
+    /// conclusão automática por prazo virou a meia-noite), o carimbo é do dia do horário: o último fato da fila
+    /// que caiu nele (fim, entrada na sala, chegada) ou, sem nenhum, a hora marcada. Sem isso o atendimento de
+    /// 31/12 concluído em 01/01 ancorava no mês seguinte quem lê o RealizadoEm (retenção, comissão de recuperação).
+    /// O mês do valor já vem do <c>Atendimento.Data</c>, que nasce do dia do horário.
+    /// </summary>
+    public static DateTime MomentoDoRealizado(Agendamento ag, DateTime agora)
+    {
+        var dia = ag.DataHora.Date;
+        if (agora.Date <= dia) return agora;
+        DateTime? NoDia(DateTime? carimbo) => carimbo is { } c && c.Date == dia ? c : null;
+        return NoDia(ag.FimAtendimentoEm) ?? NoDia(ag.InicioAtendimentoEm) ?? NoDia(ag.ChegadaEm) ?? ag.DataHora;
+    }
+
+    /// <summary>
+    /// QUANDO o atendimento terminou, para o <c>Agendamento.FimAtendimentoEm</c> gravado na conclusão (D189,
+    /// homologação do PR 112). No dia da sessão é o agora, como sempre foi. Concluída num dia POSTERIOR (o
+    /// paciente entrou na sala ontem e ninguém encerrou), o fim é o início no dia do horário mais a duração do
+    /// horário: sem isso a sessão de 19/12 10:35 concluída em 21/12 09:30 durava 47 h. Sem entrada na sala
+    /// naquele dia, conta da hora marcada; o fim nunca passa do dia do horário.
+    /// </summary>
+    public static DateTime MomentoDoFim(Agendamento ag, DateTime agora)
+    {
+        var dia = ag.DataHora.Date;
+        if (agora.Date <= dia) return agora;
+        var inicio = ag.InicioAtendimentoEm is { } i && i.Date == dia ? i : ag.DataHora;
+        var fim = inicio.AddMinutes(ag.DuracaoEfetiva);
+        return fim.Date == dia ? fim : dia.AddDays(1).AddMinutes(-1);
     }
 
     private static string Minuscula(string frase) => char.ToLowerInvariant(frase[0]) + frase[1..];

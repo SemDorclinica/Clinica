@@ -503,7 +503,7 @@ public class FinanceiroAchadosTests : IDisposable
         (await fat.DarBaixaAsync(outroConvenio, new DateOnly(2026, 7, 11), "111222333", "hml.gerente", null)).Should().BeNull();
 
         PainelPendenciasFaturamento.AvisoDoLote(2, [], ["Guia X: " + aviso])
-            .Should().StartWith("2 guia(s) baixada(s). 1 guia(s) baixada(s) com número que já está em outra guia");
+            .Should().StartWith("2 guias baixadas. 1 guia baixada com número que já está em outra guia");
     }
 
     // ---------- A3: rodada com data futura perdia os números digitados ----------

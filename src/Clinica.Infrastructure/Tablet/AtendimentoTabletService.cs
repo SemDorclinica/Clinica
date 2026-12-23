@@ -104,7 +104,30 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
                 Finalizado = a.FimAtendimentoEm != null,
                 TemEvolucao = db.Evolucoes.Any(e => e.AgendamentoId == a.Id && e.CanceladaEm == null)
             }).ToListAsync(ct);
-        return new { Data = data, Profissional = u.Profissional!.Nome, PodePrescrever = u.Pode(Permissao.Prescrever), Horarios = horarios };
+        // A evolução pendente (dez/2026) vem só com o dia de HOJE, que é a entrada do posto: é o aviso "evolua para
+        // que contem no seu repasse". Campo novo, aditivo; os apps em campo não o leem e seguem iguais.
+        var pendentes = data == Hoje ? await EvolucoesPendentesAsync(u, ct) : null;
+        return new { Data = data, Profissional = u.Profissional!.Nome, PodePrescrever = u.Pode(Permissao.Prescrever), Horarios = horarios,
+            EvolucoesPendentes = pendentes };
+    }
+
+    /// <summary>Quantas sessões da lista de evolução pendente vão ao posto de uma vez (o total vem junto).</summary>
+    public const int TetoEvolucoesPendentes = 50;
+
+    /// <summary>
+    /// A EVOLUÇÃO PENDENTE do profissional (dias anteriores): a MESMA lista do Meu dia e das Sessões sem evolução do
+    /// Consultório (<see cref="ConsultorioService.RegistrosPendentesAsync"/>, regra em
+    /// <c>PoliticaRegistroPendente.Pendente</c>). Só do vínculo de quem entrou; sem vínculo, nada (a lista da clínica
+    /// inteira é do Consultório, não do posto).
+    /// </summary>
+    internal async Task<EvolucoesPendentesTablet> EvolucoesPendentesAsync(UsuarioSistema u, CancellationToken ct)
+    {
+        if (u.ProfissionalId is not { } profissional) return new(0, []);
+        var lista = await new ConsultorioService(repo).RegistrosPendentesAsync(Hoje, profissional, ct);
+        return new(lista.Count, lista.Take(TetoEvolucoesPendentes)
+            .Select(p => new EvolucaoPendenteTablet(p.AgendamentoId, p.PacienteId, p.PacienteNome, p.DataHora, p.Modalidade,
+                p.SemConclusao, p.ConcluidaPeloSistema))
+            .ToArray());
     }
 
     private async Task<Evolucao?> EvolucaoAtual(int ag, CancellationToken ct)
@@ -160,7 +183,9 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
         await db.SaveChangesAsync(ct);
         var alertas = await conferencia.ContextoAsync(a.PacienteId, ct);
         return new {Agendamento = new {a.Id, a.DataHora, a.PacienteId, a.AtendimentoId, a.InicioAtendimentoEm,
-                Finalizado = a.FimAtendimentoEm != null, a.FimAtendimentoEm},
+                Finalizado = a.FimAtendimentoEm != null, a.FimAtendimentoEm,
+                // Dez/2026: a sessão concluída sem evolução recebe a evolução que faltou (o SalvarAsync grava sem reconcluir).
+                EvolucaoQueFalta = a.Status == StatusAgendamento.Realizado && a.FimAtendimentoEm != null && e == null},
             // R8-D7: a tela avisa antes de emitir a receita de quem não tem endereço (art. 35 da Lei 5.991/1973).
             Paciente = new {a.Paciente!.Nome, Nascimento = a.Paciente.DataNascimento, SemEndereco = string.IsNullOrWhiteSpace(a.Paciente.Endereco)},
             NovoBsv = u.Pode(Permissao.EditarProntuario)
@@ -242,13 +267,24 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
         => Escrever(s, id, pedido.Idempotencia, pedido, async (u, a) =>
         {
             if(pedido.Evolucao is null) throw ErroFormularioTablet.Criar("Informe a evolução.");
-            if(pedido.Finalizar || pedido.ConcluirAoSalvar) {
-                await agenda.ExigirConclusaoClinicaAsync(id, u.Id, ct);
-                if (!pedido.ConcluirAoSalvar) await agenda.ConferirEnfermagemParaConclusaoAsync(id, pedido.HouveEnfermagem, ct);
-            }
             var anterior = await EvolucaoAtual(id, ct);
-            if (a.Status is not (StatusAgendamento.Agendado or StatusAgendamento.Realizado) || a.FimAtendimentoEm is not null)
+            // A EVOLUÇÃO QUE FICOU FALTANDO (dez/2026): a sessão já concluída sem evolução (a conclusão sozinha pela
+            // regra do profissional, ou o "Concluir sessão" do gerente) recebe a evolução pelo posto, como pela folha
+            // do Consultório. Grava sem reconcluir: o horário já Realizado não muda.
+            var evolucaoQueFaltava = a.Status == StatusAgendamento.Realizado && a.FimAtendimentoEm is not null && anterior is null;
+            if (a.Status is not (StatusAgendamento.Agendado or StatusAgendamento.Realizado) || a.FimAtendimentoEm is not null && !evolucaoQueFaltava)
                 throw new ConflitoClinicoTablet("Este atendimento já foi concluído. Confira o histórico.");
+            // A garantia do servidor: num dia anterior, com o paciente CHEGADO, salvar a evolução conclui o atendimento,
+            // mesmo sem o pedido do cliente (Clinica.Application.Modelos.FinalizacaoDaSessao.SalvarConcluiNoServidor, com teste).
+            var pelaRegra = !pedido.Finalizar && !pedido.ConcluirAoSalvar && Clinica.Application.Modelos.FinalizacaoDaSessao.SalvarConcluiNoServidor(
+                u.Perfil, u.Efetivas, u.ProfissionalId, a.ProfissionalId, a.Status, a.DataHora, a.ChegadaEm, a.FimAtendimentoEm,
+                a.Paciente?.ConvenioADefinir == true && !a.Particular, Hoje);
+            var concluir = !evolucaoQueFaltava && (pedido.Finalizar || pedido.ConcluirAoSalvar || pelaRegra);
+            var aoSalvar = pedido.ConcluirAoSalvar || pelaRegra;
+            if(concluir) {
+                await agenda.ExigirConclusaoClinicaAsync(id, u.Id, ct);
+                if (!aoSalvar) await agenda.ConferirEnfermagemParaConclusaoAsync(id, pedido.HouveEnfermagem, ct);
+            }
             if (anterior is not null && anterior.ProfissionalId != u.ProfissionalId) throw new RecursoClinicoIndisponivel();
             var atual = Fotografar(anterior, anterior is null ? null : await Mapa(anterior.Id, ct));
             if (pedido.Evolucao.Id != atual.Id || pedido.Evolucao.Versao != atual.Versao)
@@ -282,16 +318,16 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
             int guias = 0; string[] avisos = [];
             // Compatibilidade: consumo enviado pelo portal antigo não vira baixa nem declaração.
             var consumoLegado = pedido.Consumo is not null;
-            if (pedido.Finalizar || pedido.ConcluirAoSalvar)
+            if (concluir)
             {
                 var fim = await agenda.ConcluirAtendimentoClinicoAsync(a.Id, Operador(u), ct, u.Id,
-                    pedido.HouveEnfermagem, permitirEnfermagemPosterior: pedido.ConcluirAoSalvar);
+                    pedido.HouveEnfermagem, permitirEnfermagemPosterior: aoSalvar);
                 guias = fim.Atendimento.Codigos.Count(c => c.Status != StatusCodigo.NaoAplicavel);
                 avisos = fim.Avisos.ToArray();
             }
             if (consumoLegado) avisos = [.. avisos, "Os materiais não foram registrados neste envio. Use Registrar materiais após concluir, quando o recurso estiver habilitado."];
             return new ResultadoGravacaoTablet(salvo.Id, Fotografar(salvo, await Mapa(salvo.Id, ct)).Versao,
-                pedido.Finalizar || pedido.ConcluirAoSalvar, a.AtendimentoId, guias, avisos);
+                concluir || evolucaoQueFaltava, a.AtendimentoId, guias, avisos);
         }, ct);
 
     public Task<ResultadoDocumentoTablet> EmitirAsync(SessaoTablet s, int id, EmitirDocumentoTablet pedido, CancellationToken ct)

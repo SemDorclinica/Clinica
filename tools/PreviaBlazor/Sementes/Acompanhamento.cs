@@ -6,8 +6,8 @@ using Clinica.Infrastructure;
 namespace PreviaBlazor.Sementes;
 
 /// <summary>
-/// O ACOMPANHAMENTO DE PACIENTES (Relacionamento → Acompanhamento, out/2026): uma fila com
-/// um caso em cada faixa do funil e em cada desvio que a tela precisa desenhar — a assumir,
+/// OS CASOS DO ACOMPANHAMENTO (recall e novo BSV) que a conversa do WhatsApp e a comissão leem: uma lista com
+/// um caso em cada situação e em cada desvio — a assumir,
 /// para contatar hoje, atrasado, sem resposta (com tentativas), quer marcar, aguardando o
 /// plano, sem telefone, sem autorização de mensagem, cancelou, agendado, voltou, encerrado
 /// com motivo e as indicações de BSV.

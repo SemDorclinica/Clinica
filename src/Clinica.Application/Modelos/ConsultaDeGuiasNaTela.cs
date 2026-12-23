@@ -2,6 +2,7 @@ using System.Globalization;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -100,7 +101,7 @@ public static class ConsultaDeGuiasNaTela
         var periodo = Periodo(f.Inicio, f.Fim);
         if (periodo is not null) recorte.Add(periodo);
 
-        return $"{encontradas} guia(s) encontrada(s)"
+        return $"{Plural.Contar(encontradas, "guia encontrada", "guias encontradas")}"
                + (recorte.Count > 0 ? $" — {string.Join(" · ", recorte)}" : string.Empty)
                + (encontradas >= Limite ? $" (mostrando as {Limite} mais recentes — estreite o filtro)" : string.Empty);
     }

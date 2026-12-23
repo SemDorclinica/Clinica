@@ -14,9 +14,9 @@
 @using System.Globalization
 @inherits TelaBase
 
-<div class="pagina con-pendentes @(_carregando && _carregou ? "carregando" : null)">
+<div class="pagina @(Embutida ? "embutida" : null) con-pendentes @(_carregando && _carregou ? "carregando" : null)">
     @* Pela porta da equipe (SessoesSemEvolucaoDaEquipe), o sobretítulo não diz "Minha agenda" (D69). *@
-    <CabecalhoPagina Sobretitulo="@(PortaDaEquipe ? MinhaSemanaNaTela.SobretituloSemEvolucaoDaEquipe : "Consultório · Minha agenda")" Titulo="Sessões sem evolução"
+    <CabecalhoPagina Embutido="Embutida" Sobretitulo="@(PortaDaEquipe ? MinhaSemanaNaTela.SobretituloSemEvolucaoDaEquipe : "Consultório · Minha agenda")" Titulo="Sessões sem evolução"
                      Subtitulo="@(_carregou ? _resumo : "O que foi atendido e continua sem evolução escrita.")">
         <button type="button" class="botao" @onclick="() => CarregarAsync()" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
@@ -125,6 +125,11 @@
     /// </summary>
     [Parameter] public bool EntradaDaEquipe { get; set; }
 
+    /// <summary>Aberta dentro de outra tela: sem margem de página e com o título de seção.</summary>
+    [Parameter] public bool Embutida { get; set; }
+    /// <summary>Quantas sessões estão na dívida, a cada leitura (o número do cartão de quem a abriu dentro de si).</summary>
+    [Parameter] public EventCallback<int> AoContar { get; set; }
+
     private bool PortaDaEquipe => MinhaSemanaNaTela.ListaDaEquipe(SessaoUsuario.Atual.Perfil, EntradaDaEquipe);
 
     protected override Task OnInitializedAsync() => CarregarAsync();
@@ -165,6 +170,7 @@
             _naoVerificado = false;
             _carregou = true;
             Refiltrar();
+            await AoContar.InvokeAsync(_todas.Count);
         }
         catch (Exception ex)
         {

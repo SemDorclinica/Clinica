@@ -20,8 +20,16 @@ public sealed class CatalogoDaGestao
     /// As telas do setor que não cabem nas abas (Gerente v2, D23): a busca as acha com o setor no caminho e elas
     /// abrem com o setor aceso. Só os setores do v2 têm.
     /// </param>
+    /// <param name="Coluna">A área do setor no menu Gestão em colunas (NavegacaoGerenteV2.Colunas); nulo fora dos setores.</param>
     public sealed record Item(string Chave, string Rotulo, string? Descricao, bool Oculto,
-        Permissao Requer, Permissao RequerAlgum, PerfilAcesso? PerfilExclusivo, Aba[] Abas, Type? Tela, Aba[] Atalhos);
+        Permissao Requer, Permissao RequerAlgum, PerfilAcesso? PerfilExclusivo, Aba[] Abas, Type? Tela, Aba[] Atalhos, string? Coluna = null);
+
+    /// <summary>
+    /// Uma ação do Ctrl K ("Receber compra"): abre a <paramref name="Tela"/> já no formulário. Aparece para quem tem
+    /// um dos bits (NavegacaoGerenteV2.Acoes) E alcança a tela; a tela confere de novo.
+    /// </summary>
+    public sealed record Acao(string Id, string Rotulo, string Tela, Permissao RequerAlgum, string[] Palavras);
+    
     /// <param name="DoApp">
     /// D156: os itens que o app desta área também publica, mas que a dedupe do Gerente pôs noutra área (o
     /// "Prontuário" e os "Pacientes" do Consultório moram na Recepção). Só quem vê APENAS esta área os recebe
@@ -57,9 +65,37 @@ public sealed class CatalogoDaGestao
                     ? Enum.Parse<PerfilAcesso>(i.GetProperty("perfilExclusivo").GetString()!) : null,
                 ListaDeAbas(i.GetProperty("abas")),
                 Tipo(i.GetProperty("componente").ValueKind == JsonValueKind.String ? i.GetProperty("componente").GetString() : null),
-                i.TryGetProperty("atalhos", out var atalhos) ? ListaDeAbas(atalhos) : []))
+                i.TryGetProperty("atalhos", out var atalhos) ? ListaDeAbas(atalhos) : [],
+                i.TryGetProperty("coluna", out var coluna) ? coluna.GetString() : null))
             .ToDictionary(i => i.Chave);
+        _substituidas = app.TryGetProperty("substituidas", out var sub)
+            ? sub.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()!)
+            : [];
+        _retiradas = app.TryGetProperty("retiradas", out var ret) ? ret.EnumerateArray().Select(x => x.GetString()!).ToHashSet() : [];
+        Acoes = app.TryGetProperty("acoes", out var acoes)
+            ? acoes.EnumerateArray().Select(a => new Acao(a.GetProperty("id").GetString()!, a.GetProperty("rotulo").GetString()!,
+                a.GetProperty("tela").GetString()!, Bits(a.GetProperty("requerAlgum")),
+                a.GetProperty("palavras").EnumerateArray().Select(x => x.GetString()!).ToArray())).ToList()
+            : [];
     }
+
+    /// <summary>As ações da busca "Ir para ou fazer" (só o catálogo v2 as tem).</summary>
+    public IReadOnlyList<Acao> Acoes { get; }
+
+    private readonly Dictionary<string, string> _substituidas;
+    private readonly HashSet<string> _retiradas;
+
+    /// <summary>
+    /// As telas que saíram (NavegacaoGerenteV2.Substituidas, só na v2, e TelasRetiradas, nos dois catálogos): a chave antiga, de um favorito ou de um
+    /// link da Visão geral, abre o destino, a tela que ficou com o assunto. A própria chave, se não saiu.
+    /// </summary>
+    public string Destino(string chave) => _substituidas.GetValueOrDefault(chave, chave);
+
+    /// <summary>A chave é de uma tela que saiu e abre outra no lugar.</summary>
+    public bool Saiu(string chave) => _substituidas.ContainsKey(chave);
+
+    /// <summary>A tela saiu do sistema inteiro (TelasRetiradas): o destino é o lugar mais próximo, e não onde a função foi morar.</summary>
+    public bool Retirada(string chave) => _retiradas.Contains(chave);
 
     private static Aba[] ListaDeAbas(JsonElement lista)
         => lista.EnumerateArray().Select(a => new Aba(a.GetProperty("rotulo").GetString()!, a.GetProperty("chave").GetString()!)).ToArray();

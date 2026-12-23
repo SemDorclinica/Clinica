@@ -82,6 +82,47 @@ public class MeuDiaNaTelaTests
     [InlineData(12, "12 sessões sem evolução")]
     public void A_divida_em_palavras(int n, string esperado) => Assert.Equal(esperado, MeuDiaNaTela.RotuloPendentes(n));
 
+    [Theory]
+    [InlineData(0, 0, false, null)]
+    [InlineData(2, 2, false, "Você tem 2 sessões de dias anteriores sem evolução. Evolua para que contem no seu repasse.")]
+    [InlineData(1, 1, false, "Você tem 1 sessão de dia anterior sem evolução. Evolua para que ela conte no seu repasse.")]
+    [InlineData(3, 1, false, "Você tem 3 sessões de dias anteriores sem evolução. 1 ainda não conta no seu repasse: evolua para que contem.")]
+    [InlineData(2, 0, false, "Você tem 2 sessões de dias anteriores sem evolução. Evolua para completar o prontuário.")]
+    [InlineData(4, 4, true, "A clínica tem 4 sessões de dias anteriores sem evolução.")]
+    public void O_aviso_das_evolucoes_pendentes(int total, int semConclusao, bool daClinica, string? esperado)
+    {
+        var aviso = MeuDiaNaTela.AvisoEvolucoesPendentes(total, semConclusao, daClinica);
+        Assert.Equal(esperado, aviso);
+        Assert.DoesNotContain("—", aviso ?? string.Empty);
+        Assert.DoesNotContain("guia", aviso ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // D191 (homologação do PR 112): o subtítulo da lista só promete "conclui e faz contar" para as
+    // sessões que ainda não contam; nas que o sistema já concluiu, salvar só registra a evolução.
+    [Theory]
+    [InlineData(2, 2, "O paciente chegou e a evolução não foi salva. Salvar a evolução conclui o atendimento e faz a sessão contar.")]
+    [InlineData(1, 0, "O atendimento já foi concluído. Salvar registra a evolução que faltava.")]
+    [InlineData(3, 0, "Os atendimentos já foram concluídos. Salvar registra a evolução que faltava.")]
+    [InlineData(3, 1, "Nas marcadas “Ainda não conta”, salvar a evolução conclui o atendimento e faz a sessão contar. Nas outras, o atendimento já foi concluído e salvar registra a evolução que faltava.")]
+    public void O_subtitulo_da_lista_diz_o_que_salvar_faz(int total, int semConclusao, string esperado)
+    {
+        var subtitulo = MeuDiaNaTela.SubtituloDaListaPendentes(total, semConclusao);
+        Assert.Equal(esperado, subtitulo);
+        Assert.DoesNotContain("—", subtitulo);
+        Assert.DoesNotContain("guia", subtitulo, StringComparison.OrdinalIgnoreCase);
+        if (semConclusao == 0) Assert.DoesNotContain("faz a sessão contar", subtitulo);
+    }
+
+    [Fact]
+    public void A_lista_das_pendentes_abre_sozinha_uma_vez_por_dia_e_so_para_quem_atende()
+    {
+        Assert.True(MeuDiaNaTela.AbreAListaSozinha(2, daClinica: false, jaAbriuEm: null, Hoje));
+        Assert.False(MeuDiaNaTela.AbreAListaSozinha(2, daClinica: false, jaAbriuEm: Hoje, Hoje));
+        Assert.True(MeuDiaNaTela.AbreAListaSozinha(2, daClinica: false, jaAbriuEm: Hoje.AddDays(-1), Hoje));
+        Assert.False(MeuDiaNaTela.AbreAListaSozinha(0, daClinica: false, jaAbriuEm: null, Hoje));
+        Assert.False(MeuDiaNaTela.AbreAListaSozinha(2, daClinica: true, jaAbriuEm: null, Hoje));
+    }
+
     [Fact]
     public void Agenda_fechada_so_quando_ha_bloqueio()
     {
@@ -118,9 +159,10 @@ public class MeuDiaNaTelaTests
         // Bateria leiga da homologação (dez/2026): o particular via "Lançado na guia de Ginecologia" na Minha agenda.
         var particular = MeuDiaNaTela.Linha(S(1, 8) with { InfertilidadeGuiaDe = "Ginecologia", Particular = true }, Hoje);
         Assert.Equal("Classificado como Ginecologia", particular.SeloDaInfertilidade);
-        Assert.Contains("não há guia", particular.DicaDaInfertilidade);
+        Assert.Contains("particular", particular.DicaDaInfertilidade);
+        Assert.DoesNotContain("guia", particular.DicaDaInfertilidade, StringComparison.OrdinalIgnoreCase);
 
         var convenio = MeuDiaNaTela.Linha(S(2, 9) with { InfertilidadeGuiaDe = "Ginecologia" }, Hoje);
-        Assert.Equal("Lançado na guia de Ginecologia", convenio.SeloDaInfertilidade);
+        Assert.Equal("Classificado como Ginecologia", convenio.SeloDaInfertilidade);
     }
 }

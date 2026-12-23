@@ -8,13 +8,12 @@ namespace PreviaBlazor.Sementes;
 /// Os avisos de VENCIDO na agenda (dez/2026) — dados FICTÍCIOS, os casos do roteiro da bateria de uso
 /// (PR #25). Sobre os pacientes que a Agenda do dia e a Grade já semeiam:
 /// <list type="bullet">
-///   <item>Laura (14:00): guia prevista há 12 dias — VENCIDA (o prazo padrão é 10);</item>
-///   <item>Iara (12:00): guia de 4 dias — pendente, ainda no prazo (continua "Guia pendente");</item>
-///   <item>Wagner (15:00): a consulta do convênio vence em 3 dias ("Consulta vence em 3 dias");</item>
-///   <item>Rosana (11:00): guia de 15 dias.</item>
+///   <item>Laura (14:00): a consulta do convênio venceu há 12 dias — VENCIDA;</item>
+///   <item>Wagner (15:00): a consulta do convênio vence em 3 dias ("Consulta vence em 3 dias").</item>
 /// </list>
 /// São pacientes sem outra pendência nas sementes, para o selo mostrar exatamente o caso.
-/// A consulta VENCIDA da Marta vem da semente da Agenda do dia.
+/// A consulta VENCIDA da Marta vem da semente da Agenda do dia. A guia não acende aviso nenhum
+/// desde 21/12/2026 (o dono: "Guia não é baseamento para nada").
 /// </summary>
 public sealed class SementeAvisosVencidos : ISemente
 {
@@ -24,26 +23,13 @@ public sealed class SementeAvisosVencidos : ISemente
     {
         var hoje = DateOnly.FromDateTime(DateTime.Today);
 
-        void GuiaPendente(string nome, int diasDeAtraso)
-        {
-            var p = db.Set<Paciente>().FirstOrDefault(x => x.Nome == nome);
-            if (p is null) return;
-            var at = new Atendimento
+        // A consulta do convênio da Laura venceu há 12 dias (validade de 22): neon cheio.
+        if (db.Set<Paciente>().FirstOrDefault(x => x.Nome == "Laura Bittencourt Reis") is { } laura)
+            db.Add(new Consulta
             {
-                PacienteId = p.Id, Data = hoje.AddDays(-diasDeAtraso - 1), Modalidade = ModalidadeAtendimento.AcupunturaSimples,
-                RealizadoEm = hoje.AddDays(-diasDeAtraso - 1).ToDateTime(new TimeOnly(9, 40))
-            };
-            at.Codigos.Add(new CodigoFaturamento
-            {
-                Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Segundo, DataPrevistaFaturamento = hoje.AddDays(-diasDeAtraso),
-                FormaObtencao = FormaObtencao.App, Status = StatusCodigo.Aberto, Descricao = "2º código da acupuntura (fictício)."
+                PacienteId = laura.Id, Convenio = laura.Convenio, ValidadeDias = 22,
+                DataEmissao = hoje.AddDays(-12 - 22), DataVencimento = hoje.AddDays(-12)
             });
-            db.Add(at);
-        }
-
-        GuiaPendente("Laura Bittencourt Reis", 12);
-        GuiaPendente("Iara Lacerda Fontes", 4);
-        GuiaPendente("Rosana Vilela Quintas", 15);
 
         // A consulta do convênio do Wagner vence em 3 dias (validade de 22): "vence em breve".
         if (db.Set<Paciente>().FirstOrDefault(x => x.Nome == "Wagner Nogueira Lopes") is { } wagner)

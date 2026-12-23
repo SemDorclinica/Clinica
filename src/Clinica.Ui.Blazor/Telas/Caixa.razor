@@ -100,7 +100,7 @@
             @if (FiltroAtivo)
             {
                 <button type="button" class="botao fantasma" @onclick="LimparFiltroAsync">Limpar filtro</button>
-                <span class="resumo-filtro">@Linhas.Count de @_todas.Count lançamento(s) no filtro</span>
+                <span class="resumo-filtro">@Linhas.Count de @Plural.Contar(_todas.Count, "lançamento", "lançamentos") no filtro</span>
             }
         </div>
 
@@ -133,7 +133,7 @@
                                     <span class="principal">@l.Descricao</span>
                                     <span class="secundario">
                                         @(l.Categoria?.Nome ?? "Sem categoria")
-                                        @if (l.CodigoFaturamentoId is not null) { <Selo Tom="info">Guia do faturamento</Selo> }
+                                        @if (l.CodigoFaturamentoId is not null) { <Selo Tom="info">Do faturamento</Selo> }
                                     </span>
                                 </td>
                                 <td><Selo Tom="@HistoricoObrigacaoForm.TomDe(l.Status)">@Rotular(l.Status)</Selo></td>
@@ -398,6 +398,13 @@
         if (!Exigir(Permissao.EditarFinanceiro, "cancelar lançamento")) return;
         try
         {
+            // Homologação 21/12/2026: a conta de um repasse apurado pedia o motivo e só DEPOIS recusava. A recusa vem antes.
+            using (var escopo = Escopo())
+                if (await escopo.ServiceProvider.GetRequiredService<FinanceiroService>().RecusaDeCancelarAsync(l.Id) is { } recusa)
+                {
+                    await Dialogos.AvisoAsync("Cancelar lançamento", recusa);
+                    return;
+                }
             var motivo = await Dialogos.PerguntarTextoAsync("Cancelar lançamento",
                 $"Por que \"{l.Descricao}\" está sendo cancelado? O lançamento sai dos totais mas continua no histórico. Pagamentos ligados a uma baixa parcial devolvem o valor à obrigação em aberto. Se houver recibo emitido para ele, o recibo também será cancelado.");
             if (string.IsNullOrWhiteSpace(motivo)) return;

@@ -60,7 +60,7 @@ public sealed class PagamentoNaMarcacaoService
         }
         if (!SessaoParticular.Eh(ag))
             throw new InvalidOperationException(
-                "Só a sessão particular é paga no balcão ao marcar — o dinheiro do convênio entra pela guia.");
+                "Só a sessão particular é paga no balcão ao marcar — o dinheiro do convênio entra pelo pagamento do convênio.");
         if (ag.Status is StatusAgendamento.Cancelado or StatusAgendamento.Faltou)
             throw new InvalidOperationException("Este horário não está mais marcado — reabra-o antes de receber.");
         if (pagamento.Valor <= 0m)
@@ -164,14 +164,14 @@ public sealed class PagamentoNaMarcacaoService
         => EhCartao(l.FormaPagamento) && l.PrevisaoRecebimento is null
             ? $"Pagamento no cartão registrado SEM taxa: a maquininha \"{l.Adquirente}\" ({l.Bandeira}) não tem taxa nem prazo "
               + "cadastrados. O valor entrou cheio e sem data prevista de recebimento — cadastre a taxa em "
-              + "Financeiro → Taxas e impostos para os próximos."
+              + Modelos.MaquininhasNaTela.OndeCadastrar + " para os próximos."
             : null;
 
     public static string Recebido(decimal valor, FormaPagamento forma)
         => $"Pagamento de {valor.ToString("C2", PtBr)} ({RotulosEnum.De(forma)}) registrado no caixa.";
 
     public static string NaoRecebido(string motivo)
-        => $"O horário foi MARCADO, mas o pagamento NÃO entrou no caixa: {motivo} Registre-o em Pagamentos ou na Conciliação.";
+        => $"O horário foi MARCADO, mas o pagamento NÃO entrou no caixa: {motivo} Depois da sessão, registre-o pelo botão “Receber” da Agenda do dia.";
 
     public static string JaPago(decimal valor) => $"Pago ao marcar: {valor.ToString("C2", PtBr)}.";
 }

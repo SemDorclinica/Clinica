@@ -1,5 +1,6 @@
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -55,7 +56,7 @@ public sealed class MapaDaSessao
 
     public string Resumo => Pontos.Count == 0
         ? "Nenhum ponto marcado. Clique na figura para marcar."
-        : $"{Pontos.Count} ponto(s) — {Frente.Count()} de frente, {Costas.Count()} de costas.";
+        : $"{Plural.Contar(Pontos.Count, "ponto", "pontos")} — {Frente.Count()} de frente, {Costas.Count()} de costas.";
 
     /// <summary>Marca um ponto. Devolve a recusa (frase) ou nulo quando marcou.</summary>
     public string? Marcar(FaceCorpo face, double x, double y, string? nome, TecnicaPonto tecnica)

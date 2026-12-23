@@ -114,9 +114,6 @@ public static class ChavesSuite
     /// <summary>Pacientes / CRM (Recepção).</summary>
     public const string PacientesRecepcao = "pacientes-recepcao";
 
-    /// <summary>Retorno de pacientes — o recall do balcão (Recepção).</summary>
-    public const string RetornoPacientes = "retorno-pacientes";
-
     /// <summary>Produção — volume do faturamento (Financeiro).</summary>
     public const string Producao = "producao";
 
@@ -234,11 +231,10 @@ public static class ChavesSuite
     public const string PrecosParticular = "precos-particular";
 
     /// <summary>
-    /// Repasse médico — a tabela de regras de repasse (nov/2026). Tela do shell publicada pelo
-    /// Gerente (aba da Tabela de preços, onde a direção negocia o valor com o médico) e pelo
-    /// Financeiro (destino do botão "Regras de repasse" do Repasse do mês, onde se apura e paga).
-    /// Mora aqui pela razão do PrecosParticular: chave diferente faria o Gerente Geral mostrar a
-    /// tela duas vezes. A tela Blazor navega para ela pelo literal ("repasse-medico").
+    /// A chave antiga das Regras de repasse (nov/2026). Desde 21/12/2026 a tabela de regras saiu: os
+    /// valores por profissional e o mês moram numa tela só, "Repasse" (<c>repasse-do-mes</c>), e esta
+    /// chave, oculta no Gerente e no Financeiro, abre a MESMA tela para quem ainda a chama. Mora aqui
+    /// pela razão do PrecosParticular: chave diferente faria o Gerente Geral mostrar o item duas vezes.
     /// </summary>
     public const string RepasseMedico = "repasse-medico";
 
@@ -248,6 +244,12 @@ public static class ChavesSuite
     /// que saiu inteira (direção: "nada se baseia por guia"). Chave única para a dedupe do shell.
     /// </summary>
     public const string RepasseDoMes = "repasse-do-mes";
+
+    /// <summary>
+    /// Valores do repasse (21/12/2026, nova Gestão): a grade profissional × tipo, que era metade da tela Repasse.
+    /// Publicada pelo Gerente (aba de Equipe e repasse) e pelo Financeiro, que a abre pelo "Mais" do Repasse.
+    /// </summary>
+    public const string ValoresDoRepasse = "valores-do-repasse";
 
     /// <summary>
     /// Importar pacientes do sistema anterior: a tela é do Gerente, e o "Importar" da lista

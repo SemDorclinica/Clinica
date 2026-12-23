@@ -1,3 +1,4 @@
+@inject ArquivosDaGestao Arquivos
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -6,7 +7,7 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <base href="/gestao/" />
     <title>Gestão · Clínica SemDor</title>
-    <link rel="stylesheet" href="css/clinica.css" />
+    <link rel="stylesheet" href="@Arquivos.Endereco(ArquivosDaGestao.FolhaDeEstilo)" />
 </head>
 @* Rodada 2 (R8-D9): o ping de atividade clínica (assinatura-na-gestao.js) só vale para quem abre prontuário — a
    mesma barreira da rota (/api/clinico/atividade exige VerProntuario). Sem a marca, a recepção levava um 401 a
@@ -37,14 +38,15 @@
             <button type="button" class="botao primario" id="erro-da-tela-recarregar">Recarregar a página</button>
         </div>
     </div>
-    <script src="js/janela.js"></script>
-    <script src="js/tabelas-no-celular.js"></script>
-    <script src="gestao-web.js"></script>
-    <script src="assinatura-na-gestao.js"></script>
+    <script src="@Arquivos.Endereco("js/janela.js")"></script>
+    <script src="@Arquivos.Endereco("js/tabelas-no-celular.js")"></script>
+    <script src="@Arquivos.Endereco("js/campo-descrito.js")"></script>
+    <script src="@Arquivos.Endereco("gestao-web.js")"></script>
+    <script src="@Arquivos.Endereco("assinatura-na-gestao.js")"></script>
     @* autostart=false: quem inicia é inicio-da-gestao.js — sem a navegação "aprimorada", que no
        voltar do navegador relia a página inteira por baixo da tela aberta (homologação dez/2026). *@
-    <script src="_framework/blazor.web.js" autostart="false"></script>
-    <script src="inicio-da-gestao.js"></script>
+    <script src="@Arquivos.Endereco(ArquivosDaGestao.ScriptDoBlazor)" autostart="false"></script>
+    <script src="@Arquivos.Endereco("inicio-da-gestao.js")"></script>
 </body>
 </html>
 

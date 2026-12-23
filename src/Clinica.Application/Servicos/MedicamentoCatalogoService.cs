@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Globalization;
 using Clinica.Application.Abstracoes;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -54,7 +55,7 @@ public sealed class MedicamentoCatalogoService(IClinicaRepositorio repo)
             m.AtualizadoEm=DateTime.Now; m.AtualizadoPor=u.Login;
             await repo.SalvarMedicamentoAsync(m,ct);
         }
-        await repo.RegistrarAuditoriaAsync(new EventoAuditoria { Acao="CatalogoMedicamentosAtualizado", Operador=u.Login, Detalhe=$"{copias.Length} cadastro(s) atualizado(s)." },ct);
+        await repo.RegistrarAuditoriaAsync(new EventoAuditoria { Acao="CatalogoMedicamentosAtualizado", Operador=u.Login, Detalhe=$"{Plural.Contar(copias.Length, "cadastro atualizado", "cadastros atualizados")}." },ct);
         await repo.SalvarAsync(ct);
     }
 }

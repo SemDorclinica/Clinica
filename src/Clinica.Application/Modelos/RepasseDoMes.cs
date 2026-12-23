@@ -8,16 +8,24 @@ namespace Clinica.Application.Modelos;
 public enum SituacaoDoRepasseDoMes { SemRegra, SemValor, AApurar, Apurado, SemProfissional }
 
 /// <summary>
+/// A conta a pagar que a apuração lançou (homologação 21/12/2026: "Apurado R$ 60,00" sem conta a pagar em lugar
+/// nenhum). <see cref="Cancelada"/>: alguém a cancelou fora do Repasse, em Contas ou no Caixa, antes de Contas recusar
+/// isso. <see cref="SemConta"/>: a apuração não aponta para conta nenhuma, ou a conta não existe mais.
+/// </summary>
+public enum ContaDaApuracao { EmAberto, Paga, Cancelada, SemConta }
+
+/// <summary>
 /// Um item do repasse do mês: um código de convênio (atendimento × tipo, ao preço da tabela) ou uma
 /// sessão particular (pelo que entrou). <see cref="Regra"/> nula = nenhuma regra alcança o item;
-/// <see cref="BaseDaRegra"/> é a base da regra que o alcançou.
+/// <see cref="BaseDaRegra"/> é a base da regra que o alcançou. <see cref="ConvenioSemGuia"/>: a sessão é de
+/// convênio, sem guia que conte, e entrou pelo que o paciente pagou no balcão (D207).
 /// </summary>
 public sealed record ItemDoRepasseDoMes(
     int AtendimentoId, DateOnly Data, string Paciente, string Convenio, string Tipo,
     decimal Base, decimal Valor, string? Regra,
     string ConvenioCodigo = "", TipoCodigo? TipoCodigo = null, BaseRepasse? BaseDaRegra = null,
     string? Motivo = null, IReadOnlyList<ParteDoItemDoRepasse>? Partes = null, string? Nota = null,
-    bool DeOutroMes = false, bool AntesDoMarco = false)
+    bool DeOutroMes = false, bool AntesDoMarco = false, bool ConvenioSemGuia = false)
 {
     /// <summary>
     /// O que a apuração grava deste item (D94): o código de convênio, cada pagamento particular ou a sessão
@@ -47,10 +55,23 @@ public sealed record ParteDoItemDoRepasse(string Chave, int? CodigoFaturamentoId
 /// do repasse (<c>RegraDoRepasse.EscolherRegra</c>) —, porque as regras da clínica são por
 /// convênio. A apuração, quando já feita, é a que vale: o valor gravado não muda.
 /// </summary>
+/// <param name="Conta">A situação da conta a pagar da <paramref name="Apuracao"/>; nula sem apuração (ou quando não foi lida).</param>
 public sealed record LinhaDoRepasseDoMes(
     int ProfissionalId, string Profissional, IReadOnlyList<ItemDoRepasseDoMes> Itens, RepasseApurado? Apuracao,
-    int ParceirosDoCasal = 0, DateOnly? RecebidosDesde = null)
+    int ParceirosDoCasal = 0, DateOnly? RecebidosDesde = null, ContaDaApuracao? Conta = null)
 {
+    /// <summary>O vencimento da conta a pagar da apuração (21/12/2026, a coluna "Conta a pagar"); nulo sem conta.</summary>
+    public DateOnly? ContaVenceEm { get; init; }
+
+    /// <summary>O dia em que a conta da apuração foi paga; nulo enquanto está em aberto.</summary>
+    public DateOnly? ContaPagaEm { get; init; }
+
+    /// <summary>
+    /// A apuração existe, mas a conta a pagar dela não está no caixa (cancelada fora do Repasse, ou sumiu): o "já lançado
+    /// a pagar" deixa de ser verdade, e a linha diz isso e o caminho (desfazer a apuração e apurar de novo).
+    /// </summary>
+    public bool ApuradoSemConta => Apuracao is not null && Conta is ContaDaApuracao.Cancelada or ContaDaApuracao.SemConta;
+
     /// <summary>
     /// As sessões de antes do marco da virada (D51, <c>Repasse.GuiaRecebida.RecebidosDesde</c>): ficam na lista,
     /// fora do valor, porque o que foi recebido antes do marco já foi repassado fora do sistema.
@@ -78,12 +99,28 @@ public sealed record LinhaDoRepasseDoMes(
     /// </summary>
     public int SessoesDeMesesApurados => Itens.Where(i => i.DeOutroMes).Select(i => i.AtendimentoId).Distinct().Count();
 
+    /// <summary>As de convênio sem guia que conte, pagas no balcão (D207): a Mesa e a DRE não as contam como produção.</summary>
+    public int SessoesDeConvenioSemGuia => Itens.Where(i => i.ConvenioSemGuia && !i.DeOutroMes).Select(i => i.AtendimentoId).Distinct().Count();
+
     /// <summary>As sessões de pacote que ficam com R$ 0,00 porque a regra não tem valor por sessão (D94).</summary>
     public int SessoesDePacoteSemValor => Itens.Count(i => i.Motivo == ContaDoRepasseDoMes.MotivoSessaoDePacote);
     /// <summary>A base do que o Apurar paga: a sessão de antes do marco mostra o preço dela, fora da base (D51).</summary>
     public decimal Base => NoValor.Sum(i => i.Base);
     public decimal Calculado => Itens.Sum(i => i.Valor);
     public int ItensSemRegra => NoValor.Count(i => i.Regra is null);
+
+    /// <summary>
+    /// As SESSÕES do mês que nenhum valor da grade alcança (homologação 21/12/2026). Antes a linha contava os ITENS
+    /// ("2 sem regra, fora do valor" para uma sessão com dois códigos) e o cartão e o aviso contavam de outro jeito.
+    /// </summary>
+    public int SessoesSemRegra => NoValor.Where(i => i.Regra is null).Select(i => i.AtendimentoId).Distinct().Count();
+
+    /// <summary>
+    /// O profissional tem sessão sem valor definido que ainda conta: a mesma definição no cartão "Sem valor definido", no
+    /// aviso do mês e no "Mostrar quem falta" (homologação 21/12/2026: o aviso dizia 3 e o cartão 2, porque o aviso
+    /// contava também o profissional já apurado). A apuração fecha o mês: o que ficou de fora dela não muda mais o mês.
+    /// </summary>
+    public bool TemSessaoSemRegra => !SemProfissional && SessoesSemRegra > 0 && Situacao != SituacaoDoRepasseDoMes.Apurado;
 
     /// <summary>Os itens que o Apurar paga: fora os que só estão na lista pelo motivo (D94).</summary>
     private IEnumerable<ItemDoRepasseDoMes> NoValor => Itens.Where(i => i.Motivo is null);
@@ -115,8 +152,11 @@ public sealed record LinhaDoRepasseDoMes(
         get
         {
             if (Apuracao?.RegraDescricao is { Length: > 0 } gravada) return gravada;
-            var regras = NoValor.Where(i => i.Regra is not null).Select(i => i.Regra!).Distinct().ToList();
-            return regras.Count switch { 0 => "—", 1 => regras[0], _ => $"{regras.Count} regras" };
+            // Todos os valores que a lista das sessões mostra (homologação 21/12/2026: "2 regras" ao lado de três valores
+            // na lista, porque a sessão aguardando pagamento mostra o valor dela e ficava fora da conta). E na palavra
+            // da grade: "valores", não "regras".
+            var regras = Itens.Where(i => i.Regra is not null).Select(i => i.Regra!).Distinct().ToList();
+            return regras.Count switch { 0 => "—", 1 => regras[0], _ => $"{regras.Count} valores diferentes" };
         }
     }
 
@@ -133,12 +173,17 @@ public sealed record LinhaDoRepasseDoMes(
     public bool PodeApurar => Situacao == SituacaoDoRepasseDoMes.AApurar;
 }
 
-/// <param name="Sessoes">As sessões realizadas do mês, as mesmas da DRE, da Mesa e dos Indicadores (D38).</param>
+/// <param name="Sessoes">
+/// As sessões realizadas do mês, as mesmas da DRE, da Mesa e dos Indicadores (D38), mais as
+/// <paramref name="ConvenioSemGuia"/>, que o cartão conta à parte (D207).
+/// </param>
 /// <param name="SemProfissional">Sessões sem profissional no horário: a pendência que a linha do fim mostra (D38).</param>
 /// <param name="ParceirosDoCasal">Das sessões, as do parceiro do casal, que vão no repasse do titular.</param>
 /// <param name="DeMesesApurados">Pagamentos de sessões de meses já apurados que entram no mês (D94).</param>
+/// <param name="SemRegra">Profissionais com sessão sem valor definido (<see cref="LinhaDoRepasseDoMes.TemSessaoSemRegra"/>).</param>
+/// <param name="ApuradosSemConta">Apurações cuja conta a pagar não está no caixa (<see cref="LinhaDoRepasseDoMes.ApuradoSemConta"/>).</param>
 public sealed record ResumoDoRepasseDoMes(decimal Total, decimal Apurado, decimal AApurar, int Sessoes, int SemRegra,
-    int SemProfissional = 0, int ParceirosDoCasal = 0, int DeMesesApurados = 0);
+    int SemProfissional = 0, int ParceirosDoCasal = 0, int DeMesesApurados = 0, int ApuradosSemConta = 0, int ConvenioSemGuia = 0);
 
 public static class ContaDoRepasseDoMes
 {
@@ -157,10 +202,111 @@ public static class ContaDoRepasseDoMes
         linhas.Where(l => l.Situacao == SituacaoDoRepasseDoMes.Apurado).Sum(l => l.Valor),
         linhas.Where(l => l.Situacao == SituacaoDoRepasseDoMes.AApurar).Sum(l => l.Valor),
         linhas.Sum(l => l.SessoesRealizadas),
-        linhas.Count(l => !l.SemProfissional && l.ItensSemRegra > 0 && l.Situacao != SituacaoDoRepasseDoMes.Apurado),
+        linhas.Count(l => l.TemSessaoSemRegra),
         linhas.Where(l => l.SemProfissional).Sum(l => l.Sessoes),
         linhas.Sum(l => l.ParceirosDoCasal),
-        linhas.Sum(l => l.SessoesDeMesesApurados));
+        linhas.Sum(l => l.SessoesDeMesesApurados),
+        linhas.Count(l => l.ApuradoSemConta),
+        linhas.Sum(l => l.SessoesDeConvenioSemGuia));
+
+    /// <summary>
+    /// O aviso do topo do bloco do mês (homologação 21/12/2026): conta os MESMOS profissionais do cartão "Sem valor
+    /// definido" (<see cref="LinhaDoRepasseDoMes.TemSessaoSemRegra"/>). Nulo quando não falta nada.
+    /// </summary>
+    public static string? AvisoSemValor(IEnumerable<LinhaDoRepasseDoMes> linhas)
+    {
+        var n = linhas.Count(l => l.TemSessaoSemRegra);
+        return n switch
+        {
+            0 => null,
+            1 => "1 profissional tem sessões sem valor definido neste mês: elas ficam fora do repasse.",
+            _ => $"{n.ToString(PtBr)} profissionais têm sessões sem valor definido neste mês: elas ficam fora do repasse."
+        };
+    }
+
+    /// <summary>A nota da linha: "1 sessão sem valor definido, fora do repasse" / "2 sessões sem valor definido, fora do repasse".</summary>
+    public static string SessoesSemValor(int sessoes)
+        => sessoes == 1 ? "1 sessão sem valor definido, fora do repasse" : $"{sessoes.ToString(PtBr)} sessões sem valor definido, fora do repasse";
+
+    /// <summary>A frase da confirmação do Apurar: "1 sessão sem valor definido fica de fora." (homologação 21/12/2026).</summary>
+    public static string SessoesSemValorNoApurar(int sessoes)
+        => sessoes == 1 ? "1 sessão sem valor definido fica de fora." : $"{sessoes.ToString(PtBr)} sessões sem valor definido ficam de fora.";
+
+    /// <summary>A nota do cartão "Sem valor definido".</summary>
+    public static string NotaSemValor(int profissionais) => profissionais switch
+    {
+        0 => "toda sessão com valor",
+        1 => "profissional com sessão fora do repasse",
+        _ => "profissionais com sessão fora do repasse"
+    };
+
+    /// <summary>
+    /// O que a linha apurada diz quando a conta a pagar não está no caixa (homologação 21/12/2026, "Apurado R$ 60,00" sem
+    /// conta a pagar em lugar nenhum). Nulo quando a conta está lá (em aberto ou paga).
+    /// </summary>
+    public static string? AvisoDaConta(ContaDaApuracao? conta) => conta switch
+    {
+        ContaDaApuracao.Cancelada => "A conta a pagar deste repasse foi cancelada fora daqui. Estorne o fechamento e feche de novo para lançar a conta outra vez.",
+        ContaDaApuracao.SemConta => "Este fechamento não tem conta a pagar no caixa. Estorne e feche de novo para lançar a conta.",
+        _ => null
+    };
+
+    /// <summary>A nota do cartão "Apurado": "já lançado a pagar no caixa", ou quantas apurações estão sem a conta.</summary>
+    public static string NotaDoApurado(ResumoDoRepasseDoMes r) => r.ApuradosSemConta switch
+    {
+        0 => "já lançado a pagar no caixa",
+        1 => "1 fechamento sem conta a pagar: veja a linha",
+        var n => $"{n.ToString(PtBr)} fechamentos sem conta a pagar: veja as linhas"
+    };
+
+    /// <summary>
+    /// A conta a pagar do repasse apurado vence no dia <see cref="DiaDoPagamento"/> do mês seguinte ao da competência; se
+    /// esse dia já passou (apuração atrasada), vence hoje (homologação 21/12/2026: vencia no último dia da competência e
+    /// nascia "venceu faz 21 dias"). Não há dia de pagamento configurado no sistema; o dia 10 é o costume de repasse.
+    /// </summary>
+    public static DateOnly VencimentoDaConta(DateOnly fimDaCompetencia, DateOnly hoje)
+    {
+        var seguinte = new DateOnly(fimDaCompetencia.Year, fimDaCompetencia.Month, 1).AddMonths(1);
+        var vencimento = new DateOnly(seguinte.Year, seguinte.Month, DiaDoPagamento);
+        return vencimento < hoje ? hoje : vencimento;
+    }
+
+    /// <summary>A recusa do vencimento que já passou (21/12/2026): a conta do repasse nunca nasce vencida.</summary>
+    public const string MensagemVencimentoNoPassado = "O vencimento já passou. Escolha hoje ou uma data adiante.";
+
+    /// <summary>A recusa de estornar o repasse cuja conta já foi paga.</summary>
+    public const string MensagemEstornoJaPago =
+        "A conta deste repasse já foi paga. Desfaça o pagamento em Contas a pagar antes de estornar o fechamento.";
+
+    /// <summary>O dia do mês seguinte em que a conta do repasse vence (<see cref="VencimentoDaConta"/>).</summary>
+    public const int DiaDoPagamento = 10;
+
+    /// <summary>
+    /// "Repasse de novembro de 2026": de onde a conta a pagar nasceu, no histórico da obrigação. A apuração que não
+    /// cobre um mês inteiro diz o período.
+    /// </summary>
+    public static string OrigemDaConta(RepasseApurado apuracao)
+    {
+        var inteiro = apuracao.Inicio.Day == 1 && apuracao.Fim == apuracao.Inicio.AddMonths(1).AddDays(-1);
+        return inteiro ? $"Repasse de {NomeDoMes(apuracao.Inicio)}"
+            : $"Repasse de {apuracao.Inicio.ToString("dd/MM/yyyy", PtBr)} a {apuracao.Fim.ToString("dd/MM/yyyy", PtBr)}";
+    }
+
+    /// <summary>"1 atendimento" / "3 atendimentos": a observação da conta a pagar, sem o "(s)".</summary>
+    public static string Atendimentos(int n) => n == 1 ? "1 atendimento" : $"{n.ToString(PtBr)} atendimentos";
+
+    /// <summary>
+    /// O nome do atendimento no repasse: o catálogo diz "Acupuntura (apenas)" e "BSV (apenas)" para separar da sessão com
+    /// eletro; no repasse e no demonstrativo vai "Acupuntura" (homologação 21/12/2026).
+    /// </summary>
+    public static string NomeDoAtendimento(string nome)
+    {
+        const string apenas = "(apenas)";
+        var t = nome.Trim();
+        return t.EndsWith(apenas, StringComparison.OrdinalIgnoreCase) && t.Length > apenas.Length
+            ? t[..^apenas.Length].TrimEnd()
+            : t;
+    }
 
     /// <summary>O nome da linha de pendência das sessões sem profissional no horário (D38, como a main).</summary>
     public const string NomeSemProfissional = "Sem profissional no horário";
@@ -180,6 +326,7 @@ public static class ContaDoRepasseDoMes
         var partes = new List<string> { r.Sessoes == 1 ? "1 sessão realizada no mês" : $"{r.Sessoes} sessões realizadas no mês" };
         if (r.SemProfissional > 0) partes.Add($"{r.SemProfissional} sem profissional no horário");
         if (r.ParceirosDoCasal > 0) partes.Add($"{r.ParceirosDoCasal} do parceiro do casal, no repasse do titular");
+        if (r.ConvenioSemGuia > 0) partes.Add(r.ConvenioSemGuia == 1 ? "1 de convênio sem guia, paga no balcão" : $"{r.ConvenioSemGuia} de convênio sem guia, pagas no balcão");
         if (r.DeMesesApurados > 0) partes.Add(PagasDepoisDaApuracao(r.DeMesesApurados));
         return string.Join(" · ", partes);
     }
@@ -238,8 +385,8 @@ public static class ContaDoRepasseDoMes
 
     /// <summary>O aviso da linha (D94): "1 sessão de mês já apurado, paga depois da apuração".</summary>
     public static string PagasDepoisDaApuracao(int sessoes)
-        => sessoes == 1 ? "1 sessão de mês já apurado, paga depois da apuração"
-            : $"{sessoes} sessões de meses já apurados, pagas depois da apuração";
+        => sessoes == 1 ? "1 sessão de mês já fechado, paga depois do fechamento"
+            : $"{sessoes} sessões de meses já fechados, pagas depois do fechamento";
 
     /// <summary>"dezembro de 2026", em pt-BR fixo.</summary>
     public static string NomeDoMes(DateOnly mes) => mes.ToString("MMMM 'de' yyyy", PtBr);
@@ -259,7 +406,7 @@ public static class ContaDoRepasseDoMes
     public static string MensagemSemPrecoNoPercentual(int sessoes)
         => (sessoes == 1 ? "1 sessão de convênio está sem preço" : $"{sessoes} sessões de convênio estão sem preço")
            + " na Tabela de preço, e a regra de percentual pagaria R$ 0,00 por "
-           + (sessoes == 1 ? "ela" : "elas") + ". Cadastre o preço antes de apurar.";
+           + (sessoes == 1 ? "ela" : "elas") + ". Cadastre o preço antes de fechar.";
 
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
@@ -297,8 +444,11 @@ public static class ContaDoRepasseDoMes
     {
         SituacaoDoRepasseDoMes.SemProfissional => "Sem profissional",
         SituacaoDoRepasseDoMes.Apurado => "Apurado",
-        SituacaoDoRepasseDoMes.SemRegra => "Sem regra",
-        SituacaoDoRepasseDoMes.SemValor => "Sem valor",
+        // Homologação 21/12/2026: a mesma palavra da grade, do cartão e do aviso ("sem valor definido"), não "regra".
+        SituacaoDoRepasseDoMes.SemRegra => "Sem valor definido",
+        // "Sem valor" ao lado de "sem valor definido" (as sessões fora da grade) eram duas coisas com o mesmo nome:
+        // aqui há regra, e o que ela paga no mês é zero (a particular aguardando pagamento, a de pacote).
+        SituacaoDoRepasseDoMes.SemValor => "Nada a pagar",
         _ => "A apurar"
     };
 
