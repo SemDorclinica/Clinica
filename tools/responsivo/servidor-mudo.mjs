@@ -151,7 +151,7 @@ const parteB = async () => {
 
     // A rede. Sem WebSocket, como no túnel. 'ida': o que a página manda fica preso até soltar. 'volta': o servidor
     // recebe, e a resposta fica presa. 'perdida': a resposta em curso some de vez, e o resto da rede funciona.
-    let rede = 'normal', atraso = 0, soltar = () => {}, presa = Promise.resolve(), respostas = 0, perdida = null;
+    let rede = 'normal', soltar = () => {}, presa = Promise.resolve(), respostas = 0, perdida = null;
     const prender = modo => { presa = new Promise(r => { soltar = () => { rede = 'normal'; r(); }; }); rede = modo; };
     await pagina.routeWebSocket(/\/_blazor/, ws => ws.close());
     await pagina.route(/\/_blazor\?id=/, async rota => {
@@ -165,22 +165,25 @@ const parteB = async () => {
         if (rede === 'perdida') perdida ??= id;
         if (perdida === id) return; // nunca responde
         if (rede === 'ida' || rede === 'volta') await presa;
-        if (atraso) await esperar(atraso);
         respostas++;
         await rota.fulfill({ response: resposta });
       } catch { /* a página desistiu deste pedido */ }
     });
 
-    await pagina.goto(`${base}/aula/gestao/pacientes-recepcao`, { waitUntil: 'load' });
-    for (let i = 0; i < 300 && respostas < 3; i++) await esperar(100);
-    if (respostas < 3) throw new Error('a gestão não abriu sobre long polling');
-    await esperar(1500);
-    await pagina.evaluate(frase => {
-      window.vistos = [];
-      new MutationObserver(() => {
-        for (const n of document.querySelectorAll('.notificacao:not([data-visto])')) { n.dataset.visto = '1'; window.vistos.push({ texto: n.innerText.trim(), em: performance.now() }); }
-      }).observe(document.body, { childList: true, subtree: true });
-    }, FRASE);
+    // Cada parte começa numa página nova: salvar leva à ficha do paciente, e a fila da parte anterior não conta aqui.
+    const entrar = async () => {
+      respostas = 0;
+      await pagina.goto(`${base}/aula/gestao/pacientes-recepcao`, { waitUntil: 'load' });
+      for (let i = 0; i < 300 && respostas < 3; i++) await esperar(100);
+      if (respostas < 3) throw new Error('a gestão não abriu sobre long polling');
+      await esperar(1500);
+      await pagina.evaluate(() => {
+        window.vistos = [];
+        new MutationObserver(() => {
+          for (const n of document.querySelectorAll('.notificacao:not([data-visto])')) { n.dataset.visto = '1'; window.vistos.push({ texto: n.innerText.trim(), em: performance.now() }); }
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+    };
     const agora = () => pagina.evaluate(() => performance.now());
     const vistos = async trecho => (await pagina.evaluate(() => window.vistos)).filter(v => v.texto.includes(trecho));
     const aviso = pagina.locator('.aviso-da-queda', { hasText: 'O servidor não está respondendo' });
@@ -198,26 +201,30 @@ const parteB = async () => {
     };
     const cadastrados = async () => (await vistos('Paciente cadastrado')).length;
 
-    // 1. Demora normal: cada resposta leva 4 s.
+    // 1. Demora normal: três vezes, a resposta leva 4 s.
+    await entrar();
     await abrirFicha('Teste Mudo ' + Math.floor(Math.random() * 1e6));
-    atraso = 4000;
-    await form.getByLabel('E-mail').fill('teste@example.com');
-    await esperar(14000);
-    atraso = 0;
-    conferir((await vistos(FRASE)).length === 0, 'B: respostas em 4 s não mostram aviso');
+    for (let i = 1; i <= 3; i++) {
+      prender('volta');
+      await form.getByLabel('E-mail').fill(`teste${i}@example.com`);
+      await esperar(4000);
+      soltar();
+      await esperar(2000);
+    }
+    await esperar(8000);
+    conferir((await vistos(FRASE)).length === 0, 'B: resposta que leva 4 s não mostra aviso, três vezes');
 
     // 2 e 3. A ida presa e a volta presa, com o Salvar no meio.
-    let feitos = 0;
     for (const modo of ['ida', 'volta']) {
-      if (await form.count() === 0) await abrirFicha('Teste Mudo ' + Math.floor(Math.random() * 1e6));
-      const antes = (await vistos(FRASE)).length;
+      await entrar();
+      await abrirFicha('Teste Mudo ' + Math.floor(Math.random() * 1e6));
       prender(modo);
       const inicio = await agora();
       const observacao = 'Digitado com a rede presa (' + modo + ')';
       await form.getByLabel('Observações do cadastro').fill(observacao);
       await form.getByRole('button', { name: 'Salvar cadastro' }).click();
       await aviso.waitFor({ timeout: 16000 }).catch(() => {});
-      const visto = (await vistos(FRASE))[antes];
+      const visto = (await vistos(FRASE))[0];
       const levou = visto ? ((visto.em - inicio) / 1000).toFixed(1) : null;
       conferir(levou !== null && levou >= 9.5 && levou <= 12.5, `B (${modo}): o aviso aparece em até 12 s (${levou ?? 'não apareceu'})`);
       if (visto) {
@@ -233,15 +240,13 @@ const parteB = async () => {
       conferir(await aviso.count() === 0, `B (${modo}): a resposta chegou e o aviso some`);
       await pagina.getByText('Paciente cadastrado').first().waitFor({ timeout: 10000 }).catch(() => {});
       await esperar(3000);
-      feitos++;
-      conferir(await cadastrados() === feitos, `B (${modo}): o Salvar cadastra uma vez só (${await cadastrados()} de ${feitos})`);
+      conferir(await cadastrados() === 1, `B (${modo}): o Salvar cadastra uma vez só (${await cadastrados()} de 1)`);
       conferir((await vistos('clique não chegou')).length === 0, `B (${modo}): o Salvar que chegou não pede outro clique`);
-      await pagina.keyboard.press('Escape');
-      await esperar(1500);
     }
 
     // 4. A resposta se perde de vez, com o resto da rede bom: aos 30 s a conexão fecha e a tela se refaz.
-    if (await form.count() === 0) await abrirFicha('Teste Mudo ' + Math.floor(Math.random() * 1e6));
+    await entrar();
+    await abrirFicha('Teste Mudo ' + Math.floor(Math.random() * 1e6));
     rede = 'perdida';
     await form.getByLabel('Observações do cadastro').fill('Digitado antes de a conexão fechar');
     await form.getByRole('button', { name: 'Salvar cadastro' }).click();
@@ -249,8 +254,8 @@ const parteB = async () => {
     rede = 'normal';
     await pagina.getByText('Paciente cadastrado').nth(0).waitFor({ timeout: 60000 }).catch(() => {});
     await esperar(3000);
-    conferir(await cadastrados() === feitos + 1 && await aviso.count() === 0, `B (perdida): a tela volta sozinha e o cadastro aparece uma vez (${await cadastrados()} de ${feitos + 1})`);
-    await pagina.getByRole('button', { name: 'Novo paciente' }).first().click().catch(() => {});
+    conferir(await cadastrados() === 1 && await aviso.count() === 0, `B (perdida): a tela volta sozinha e o cadastro aparece uma vez (${await cadastrados()} de 1)`);
+    await pagina.getByRole('button', { name: 'Editar cadastro' }).first().click().catch(() => {});
     conferir(await form.waitFor({ timeout: 10000 }).then(() => true, () => false), 'B (perdida): a tela responde ao clique seguinte');
   } catch (erro) {
     conferir(false, 'B: ' + erro.message.split('\n')[0]);
