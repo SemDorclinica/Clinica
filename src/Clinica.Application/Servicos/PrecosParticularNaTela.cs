@@ -98,8 +98,9 @@ public static class PrecosParticularNaTela
     public static string Situacao(PrecoParticular p, DateOnly hoje)
     {
         if (!p.Ativo) return "inativo";
-        // D139: o preço que começa depois diz quando começa ("a partir de 31/12/2027"), não só que ainda não vale.
-        if (p.VigenteDe is { } de && hoje < de) return $"a partir de {de.ToString("dd/MM/yyyy", PtBr)}";
+        // D139: o preço futuro diz que começa depois, não só que ainda não vale. A data fica na coluna Vigência, ao
+        // lado ("desde 31/12/2027"): repetida aqui, ela empurrava a lixeira para fora do cartão (D265).
+        if (p.VigenteDe is { } de && hoje < de) return "começa depois";
         if (p.VigenteAte is { } ate && hoje > ate) return "vigência encerrada";
         return "valendo agora";
     }
