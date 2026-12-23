@@ -47,7 +47,7 @@
                                     <td><span class="principal">@l.Nome</span><span class="secundario">@l.Saldo</span></td>
                                     <td><input class="campo valor" value="@l.Quantidade" @onchange="e => l.Quantidade = e.Value?.ToString()" disabled="@(!_podeEditar)" maxlength="14" inputmode="decimal" aria-label="Quantidade utilizada de @l.Nome" /></td>
                                     <td><input class="campo" value="@l.Lote" @onchange="e => l.Lote = e.Value?.ToString()" disabled="@(!_podeEditar)" maxlength="60" aria-label="Lote utilizado de @l.Nome" /></td>
-                                    <td class="direita"><button type="button" class="botao mini" disabled="@(!_podeEditar)" @onclick="() => OutroLote(l)"><Icone Nome="mais" />Outro lote</button></td>
+                                    <td class="direita"><button type="button" class="botao mini sem-quebra" disabled="@(!_podeEditar)" @onclick="() => OutroLote(l)"><Icone Nome="mais" />Outro lote</button></td>
                                 </tr>
                             }
                         </tbody>

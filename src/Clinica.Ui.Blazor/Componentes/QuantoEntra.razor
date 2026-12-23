@@ -27,7 +27,7 @@
             <div class="quanto-origem" @key="o">
                 <div class="quanto-nome"><i class="@Classe(o)"></i>@PrevisaoPorOrigemNaTela.Nome(o)</div>
                 <div class="quanto-valor">@Formato.Dinheiro(parte.Total)</div>
-                <div class="quanto-nota">@Nota(o, parte)</div>
+                <div class="quanto-nota">@Formato.SemPartirDinheiro(Nota(o, parte))</div>
             </div>
         }
     </div>

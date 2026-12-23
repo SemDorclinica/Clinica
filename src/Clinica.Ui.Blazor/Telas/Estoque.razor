@@ -391,7 +391,7 @@
                                     <td class="nao-quebra">@Formato.DataHora(a.Data)</td>
                                     <td><Selo Tom="@TomDaSituacao(a.Situacao)">@a.Situacao</Selo></td>
                                     <td class="direita">
-                                        <button type="button" class="botao mini" disabled="@(!PodeEditar)" @onclick="() => _materiais = a"><Icone Nome="lista" />Ver / registrar materiais</button>
+                                        <button type="button" class="botao mini sem-quebra" disabled="@(!PodeEditar)" @onclick="() => _materiais = a"><Icone Nome="lista" />Ver / registrar materiais</button>
                                     </td>
                                 </tr>
                             }

@@ -145,7 +145,7 @@
         }
         else if (VendoMarcacoes)
         {
-            <div class="tabela-rolagem">
+            <div class="tabela-rolagem tabela-media so-estreita lanc-marcados">
                 <table class="lista rec-lanc-lista">
                     <thead>
                         <tr>
@@ -166,7 +166,7 @@
                                     <span class="secundario">@m.Modalidade · @m.Marcacao@(m.Encaixe ? " · encaixe" : null)</span>
                                 </td>
                                 <td>@m.Sessao</td>
-                                <td><Selo Tom="neutro" Dica="@m.Convenio"><span class="rec-lanc-convenio">@m.Convenio</span></Selo></td>
+                                <td>@m.Convenio</td>
                                 <td class="nao-quebra"><Selo Tom="@m.TomSituacao">@m.Situacao</Selo></td>
                             </tr>
                         }
@@ -189,7 +189,7 @@
         else
         {
             @if (_porNumero is not null) { <div class="rodape-lista">@_resumoDaBusca</div> }
-            <div class="tabela-rolagem">
+            <div class="tabela-rolagem tabela-media so-estreita lanc-atendimentos">
                 <table class="lista rec-lanc-lista">
                     <thead>
                         <tr>
@@ -210,7 +210,7 @@
                                     <span class="secundario">@l.Modalidade · @l.Lancamento@(l.Estornado ? " · ESTORNADO" : null)</span>
                                 </td>
                                 <td class="nao-quebra numero">@l.Numero</td>
-                                <td><Selo Tom="neutro" Dica="@l.Convenio"><span class="rec-lanc-convenio">@l.Convenio</span></Selo></td>
+                                <td>@l.Convenio</td>
                                 <td class="direita">
                                     <span class="rec-lanc-acoes">
                                         <button type="button" class="botao mini" title="O que foi feito e o que foi cobrado neste atendimento"
@@ -326,7 +326,7 @@
         }
         else
         {
-            <div class="tabela-rolagem @(_relCarregando ? "carregando" : null)">
+            <div class="tabela-rolagem tabela-media so-estreita lanc-relatorio @(_relCarregando ? "carregando" : null)">
                 <table class="lista rec-rel-lista">
                     <thead>
                         <tr>

@@ -62,10 +62,10 @@
                             @if (Recorte(m.Linha) is { } recorte) { <div class="ind-meta-recorte">@recorte</div> }
                             <div class="ind-meta-valor">@(m.Conta?.Percentual is { } p ? $"{p}%" : "—")</div>
                             <div class="trilho" aria-hidden="true"><i style="width:@Largura(m.Conta?.Fracao ?? 0)"></i></div>
-                            <p class="ind-meta-nota"><b>@m.Linha.RealizadoTexto</b> de @m.Linha.AlvoTexto</p>
-                            @if (m.Conta is { } conta) { <p class="ind-meta-nota">@conta.Frase()</p> }
-                            @if (m.Conta is { Atingida: false } && m.Linha.ProjecaoTexto != "—") { <p class="ind-meta-nota">no ritmo de hoje fecha em @m.Linha.ProjecaoTexto</p> }
-                            @if (m.Linha.Nota is { } nota) { <p class="ind-meta-nota">@nota</p> }
+                            <p class="ind-meta-nota"><b>@Formato.SemPartirDinheiro(m.Linha.RealizadoTexto)</b> de @Formato.SemPartirDinheiro(m.Linha.AlvoTexto)</p>
+                            @if (m.Conta is { } conta) { <p class="ind-meta-nota">@Formato.SemPartirDinheiro(conta.Frase())</p> }
+                            @if (m.Conta is { Atingida: false } && m.Linha.ProjecaoTexto != "—") { <p class="ind-meta-nota">no ritmo de hoje fecha em @Formato.SemPartirDinheiro(m.Linha.ProjecaoTexto)</p> }
+                            @if (m.Linha.Nota is { } nota) { <p class="ind-meta-nota">@Formato.SemPartirDinheiro(nota)</p> }
                             @if (Pode(Permissao.DefinirMetas))
                             {
                                 <div class="ind-meta-acoes">

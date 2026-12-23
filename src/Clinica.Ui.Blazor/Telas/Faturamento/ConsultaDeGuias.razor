@@ -20,7 +20,7 @@
     </CabecalhoPagina>
 
     <section class="cartao lista-cartao">
-        <div class="filtros">
+        <div class="filtros com-ajuda">
             <Campo Rotulo="Paciente (nome ou CPF)">
                 <div class="busca"><Icone Nome="busca" /><input class="campo" placeholder="Nome ou CPF…" maxlength="80"
                        @bind:get="_paciente" @bind:set="@(v => TextoMudou(() => _paciente = v))" @bind:event="oninput" @onkeydown="Enter" /></div>
@@ -66,11 +66,13 @@
                     @foreach (var esp in Enum.GetValues<Especialidade>()) { <option value="@esp">@EspecialidadeInfo.NomeExibicao(esp)</option> }
                 </select>
             </Campo>
-            <button type="button" class="botao primario" @onclick="() => BuscarAsync()" disabled="@Carregando"><Icone Nome="busca" />Buscar</button>
-            @if (ConsultaDeGuiasNaTela.FiltroAtivo(Filtro))
-            {
-                <button type="button" class="botao fantasma" @onclick="LimparAsync">Limpar</button>
-            }
+            <div class="filtros-acoes">
+                <button type="button" class="botao primario" @onclick="() => BuscarAsync()" disabled="@Carregando"><Icone Nome="busca" />Buscar</button>
+                @if (ConsultaDeGuiasNaTela.FiltroAtivo(Filtro))
+                {
+                    <button type="button" class="botao fantasma" @onclick="LimparAsync">Limpar</button>
+                }
+            </div>
         </div>
 
         @if (_carregou && !_naoVerificado)
