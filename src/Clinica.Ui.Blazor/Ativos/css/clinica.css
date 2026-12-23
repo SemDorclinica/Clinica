@@ -416,6 +416,10 @@ td .valor-saida{color:var(--erro-texto);font-weight:600}
 .selo.tom-neutro{background:var(--cinza-100);color:var(--cinza-700)}
 .selo.tom-info{background:var(--info-suave);color:var(--info-texto)}
 td .selo{margin-left:0}
+/* O selo depois do nome, na mesma célula: a folga é do NOME, para o selo que desce de linha começar alinhado a ele
+   (D232, homologação do PR 112). Onde o texto é uma coluna (Agenda do dia, Meu dia) o selo já vem embaixo. */
+:is(td,.eq-pessoa-texto) > .principal:has(+ .selo),:is(td,.eq-pessoa-texto) > .principal ~ .selo:has(+ .selo){margin-right:var(--space-2)}
+:is(td,.eq-pessoa-texto) > .principal ~ .selo{vertical-align:middle}
 
 /* ---------- VENCIDO (dez/2026) — guia e consulta vencidas na agenda, em azul NEON ----------
    Desenho do Design SemDor (Shared/Clinica/avisos-vencidos/desenho/TOM-FINAL.md). Só este aviso usa
