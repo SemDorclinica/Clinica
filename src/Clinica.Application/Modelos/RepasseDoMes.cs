@@ -346,7 +346,7 @@ public static class ContaDoRepasseDoMes
         var partes = new List<string> { r.Sessoes == 1 ? "1 sessão realizada no mês" : $"{r.Sessoes} sessões realizadas no mês" };
         if (r.SemProfissional > 0) partes.Add($"{r.SemProfissional} sem profissional no horário");
         if (r.ParceirosDoCasal > 0) partes.Add($"{r.ParceirosDoCasal} do parceiro do casal, no repasse do titular");
-        if (r.ConvenioSemGuia > 0) partes.Add(r.ConvenioSemGuia == 1 ? "1 de convênio sem guia, paga no balcão" : $"{r.ConvenioSemGuia} de convênio sem guia, pagas no balcão");
+        if (r.ConvenioSemGuia > 0) partes.Add(r.ConvenioSemGuia == 1 ? "1 de convênio paga no balcão" : $"{r.ConvenioSemGuia} de convênio pagas no balcão");
         if (r.DeMesesApurados > 0) partes.Add(PagasDepoisDaApuracao(r.DeMesesApurados));
         return string.Join(" · ", partes);
     }
