@@ -4,9 +4,6 @@
   font-size:var(--text-small-size);color:var(--texto-secundario)}
 .rec-lancamentos .rec-lanc-periodo .campo{width:auto;min-width:148px}
 .rec-lancamentos .rec-lanc-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.rec-lancamentos .rec-lanc-convenio{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap;vertical-align:bottom}
-.rec-lancamentos td .selo{max-width:100%}
 .rec-lancamentos .rec-lanc-vista{margin:var(--space-4) var(--space-4) 0}
 .rec-lancamentos .rec-lanc-busca{flex:1 1 260px;min-width:220px}
 .rec-lancamentos .rec-lanc-acoes{display:inline-flex;gap:var(--space-2);justify-content:flex-end}
@@ -27,6 +24,26 @@
 .rec-lancamentos .rec-rel-situacoes .alternar{white-space:nowrap}
 .rec-lancamentos .rec-rel-lista td .secundario{display:block}
 .rec-lancamentos .tabela-rolagem.carregando{opacity:.6}
+
+/* As três listas em dois andares até 900 px (D245, a peça `tabela-media` do D218): em cima, o paciente e a situação
+   (ou as ações); embaixo, a data e o resto. A data é a primeira coluna da tabela, e por isso desce com o título. */
+@media (min-width:641px) and (max-width:900px){
+  .rec-lancamentos.pagina .tabela-media > table.lista > tbody > tr > td:first-child{grid-area:auto / span 3}
+  .rec-lancamentos.pagina .tabela-media > table.lista > tbody > tr > td:first-child::before{content:attr(data-rotulo)}
+  .rec-lancamentos.pagina .tabela-media > table.lista > tbody > tr > td:nth-child(2){grid-area:1 / 1 / auto / span 7}
+  .rec-lancamentos.pagina .tabela-media > table.lista > tbody > tr > td:nth-child(2)::before{content:none}
+  .rec-lancamentos.pagina .tabela-media > table.lista > tbody > tr > td:last-child{grid-area:1 / span 5 / auto / -1}
+  .rec-lancamentos.pagina .lanc-marcados > table.lista > tbody > tr > td:nth-child(3){grid-column:span 4}
+  .rec-lancamentos.pagina .lanc-marcados > table.lista > tbody > tr > td:nth-child(4){grid-column:span 5}
+  .rec-lancamentos.pagina .lanc-atendimentos > table.lista > tbody > tr > td:nth-child(3){grid-column:span 4}
+  .rec-lancamentos.pagina .lanc-atendimentos > table.lista > tbody > tr > td:nth-child(4){grid-column:span 5}
+  .rec-lancamentos.pagina .lanc-relatorio > table.lista > tbody > tr > td:nth-child(3){grid-column:span 4}
+  .rec-lancamentos.pagina .lanc-relatorio > table.lista > tbody > tr > td:nth-child(4){grid-column:span 3}
+  .rec-lancamentos.pagina .lanc-relatorio > table.lista > tbody > tr > td:nth-child(5){grid-area:1 / span 5 / auto / -1;text-align:right}
+  .rec-lancamentos.pagina .lanc-relatorio > table.lista > tbody > tr > td:nth-child(5)::before{content:none}
+  .rec-lancamentos.pagina .lanc-relatorio > table.lista > tbody > tr > td:last-child{grid-area:auto / span 2;text-align:left}
+  .rec-lancamentos.pagina .lanc-relatorio > table.lista > tbody > tr > td:last-child::before{content:attr(data-rotulo)}
+}
 
 /* Celular: a margem lateral do segmentado entra na conta da largura (senão estoura 2 × 16 px em 360). */
 @media (max-width:640px){
