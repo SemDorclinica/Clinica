@@ -48,7 +48,7 @@
                 </Campo>
                 @if (EhParcial)
                 {
-                    <Campo Rotulo="O resto vence em" Dica="@($"Fica faltando {Formato.Dinheiro(_lancamento.Valor - _valorLido)}.")">
+                    <Campo Rotulo="Novo vencimento do saldo" Obrigatorio="true" Dica="@($"Fica faltando {Formato.Dinheiro(_lancamento.Valor - _valorLido)}.")">
                         <input type="date" class="campo" @bind="_vencimentoSaldo" />
                     </Campo>
                 }

@@ -44,7 +44,7 @@
                 </Campo>
                 @if (EhParcial)
                 {
-                    <Campo Rotulo="Novo vencimento do saldo" Dica="@($"Ficam em aberto {Formato.Dinheiro(_cobranca.Valor - ValorLido)}.")">
+                    <Campo Rotulo="Novo vencimento do saldo" Obrigatorio="true" Dica="@($"Ficam em aberto {Formato.Dinheiro(_cobranca.Valor - ValorLido)}.")">
                         <input type="date" class="campo" @bind="_vencimentoSaldo" @bind:after="Limpar" />
                     </Campo>
                 }
