@@ -84,6 +84,23 @@ public class DreDoMesNaTelaTests
         DreDoMesNaTela.ResultadoContraCaixa(d, new ResultadoMensal(2026, 12, 100m, 0m, 0m, [], [])).Should().Contain("150,00").And.Contain("maior");
         DreDoMesNaTela.Csv(DreDoMesNaTela.Linhas(d, [])).Should().OnlyContain(l => l.Count == DreDoMesNaTela.CabecalhoDoCsv.Count);
     }
+
+    /// <summary>D235: janeiro só com o repasse de uma sessão de mês fechado. A frase não diz "nada" com o resultado em −R$ 60,00.</summary>
+    [Fact]
+    public void Mes_que_so_tem_repasse_diz_de_onde_vem_o_resultado_e_entra_na_media()
+    {
+        var soRepasse = new DreGerencial(2027, 1, 0m, 0, 0, 60m, 0m);
+
+        DreDoMesNaTela.Resumo(soRepasse).Should().Contain("60,00").And.EndWith("vem só do repasse.");
+        DreDoMesNaTela.Resumo(soRepasse with { Taxas = 5m }).Should().Contain("65,00").And.EndWith("vem só do repasse, das taxas e dos impostos.");
+        DreDoMesNaTela.Resumo(new DreGerencial(2027, 1, 0m, 0, 0, 0m, 0m)).Should().Be("Nada produzido e nenhuma despesa lançada neste mês.");
+
+        var marco = new DreGerencial(2027, 3, 0m, 0, 0, 0m, 0m);
+        var fevereiroVazio = new DreGerencial(2027, 2, 0m, 0, 0, 0m, 0m);
+        var dezembro = new DreGerencial(2026, 12, 0m, 0, 0, 100m, 0m);
+        DreDoMesNaTela.Linhas(marco, [fevereiroVazio, soRepasse, dezembro]).Single(l => l.Rotulo == "Repasse dos profissionais")
+            .Media.Should().Be(80m, "a média é de janeiro e dezembro; fevereiro não teve nada");
+    }
 }
 
 /// <summary>A DRE montada no banco: taxas e impostos da sessão, retenção do convênio e o repasse contado uma vez só.</summary>
