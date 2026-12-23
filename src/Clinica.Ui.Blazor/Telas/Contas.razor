@@ -503,9 +503,14 @@
         if (Exigir(Permissao.EditarFinanceiro, "lançar conta")) _nova = true;
     }
 
+    /// <summary>
+    /// D249: a janela de Conta nova deixa trocar de lado, e a lista ficava no lado de onde ela foi aberta: a conta estava
+    /// gravada e quem lançou não a via. Com os dois lados na tela, a lista vai para o lado da conta que acabou de entrar.
+    /// </summary>
     private async Task ContaGravadaAsync(bool ehSaida)
     {
         _nova = false;
+        if (_ladoFixo is null) TrocarLado(ehSaida ? TipoLancamento.Saida : TipoLancamento.Entrada);
         Notificacoes.Sucesso(ehSaida ? "Conta a pagar registrada." : "Conta a receber registrada.");
         await CarregarAsync();
     }

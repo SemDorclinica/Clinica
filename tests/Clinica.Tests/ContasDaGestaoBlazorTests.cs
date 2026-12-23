@@ -99,6 +99,38 @@ public sealed class ContasDaGestaoBlazorTests : IDisposable
         tela.WaitForAssertion(() => _host.Chaves.Should().Equal("contas-conferir"), Prazo);
     }
 
+    /// <summary>
+    /// D249: lançada do outro lado, a conta entrava e a lista ficava onde estava; quem lançou lia "registrada" e não a via.
+    /// O caminho é o da pessoa: abre a janela, troca (ou não) o lado, preenche e registra.
+    /// </summary>
+    [Theory]
+    [InlineData("A pagar", "A receber")]
+    [InlineData("A receber", "A pagar")]
+    [InlineData("A pagar", "A pagar")]
+    [InlineData("A receber", "A receber")]
+    public async Task D249_a_conta_nova_aparece_na_lista_do_lado_em_que_foi_lancada(string daLista, string daConta)
+    {
+        var tela = _ctx.RenderComponent<Contas>();
+        tela.WaitForAssertion(() => tela.FindAll("[aria-label='Lado das contas'] button").Should().HaveCount(2), Prazo);
+        await tela.InvokeAsync(() => Lado(tela, "Lado das contas", daLista).ClickAsync(new()));
+        await tela.InvokeAsync(() => Botao(tela, "Nova conta").ClickAsync(new()));
+
+        await tela.InvokeAsync(() => Lado(tela, "Tipo", daConta).ClickAsync(new()));
+        await tela.InvokeAsync(() => tela.Find("[role=dialog] input.campo[maxlength='200']").InputAsync(new() { Value = "TESTE D249" }));
+        await tela.InvokeAsync(() => tela.Find("[role=dialog] input.campo.valor").InputAsync(new() { Value = "80,00" }));
+        await tela.InvokeAsync(() => Botao(tela, "Registrar conta").ClickAsync(new()));
+
+        tela.WaitForAssertion(() =>
+        {
+            tela.FindAll("[role=dialog]").Should().BeEmpty("a janela fecha quando a conta entra");
+            Lado(tela, "Lado das contas", daConta).GetAttribute("aria-pressed").Should().Be("true");
+            tela.Find("tbody").TextContent.Should().Contain("TESTE D249");
+        }, Prazo);
+    }
+
+    private static IElement Lado(IRenderedComponent<Contas> tela, string grupo, string lado)
+        => tela.FindAll($"[aria-label='{grupo}'] button").First(b => b.TextContent.Trim() == lado);
+
     [Fact]
     public void Conferir_fecha_o_mes_anterior_e_reabre_com_motivo()
     {
