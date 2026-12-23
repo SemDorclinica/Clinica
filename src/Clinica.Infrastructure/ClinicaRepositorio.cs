@@ -4255,11 +4255,16 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task AdicionarConferenciaConsumoAsync(ConferenciaConsumoProcedimento conferencia, CancellationToken ct = default)
         => await _db.Set<ConferenciaConsumoProcedimento>().AddAsync(conferencia, ct);
 
-    public async Task AtualizarBaixaConferenciaAsync(int id, DateTime? baixadoEm, string? motivo, CancellationToken ct = default)
+    public async Task AtualizarConferenciaConsumoAsync(ConferenciaConsumoProcedimento conferencia, CancellationToken ct = default)
     {
-        var atual = await _db.Set<ConferenciaConsumoProcedimento>().SingleAsync(c => c.Id == id, ct);
-        atual.BaixadoEm = baixadoEm;
-        atual.MotivoPendencia = motivo;
+        var atual = await _db.Set<ConferenciaConsumoProcedimento>().SingleAsync(c => c.Id == conferencia.Id, ct);
+        atual.SemConsumo = conferencia.SemConsumo;
+        atual.Pedido = conferencia.Pedido;
+        atual.MateriaisJson = conferencia.MateriaisJson;
+        atual.ConferidoEm = conferencia.ConferidoEm;
+        atual.ConferidoPor = conferencia.ConferidoPor;
+        atual.BaixadoEm = conferencia.BaixadoEm;
+        atual.MotivoPendencia = conferencia.MotivoPendencia;
     }
 
     public async Task<IReadOnlyList<ConferenciaConsumoProcedimento>> ConferenciasDosAtendimentosAsync(IReadOnlyCollection<int> atendimentos, CancellationToken ct = default)

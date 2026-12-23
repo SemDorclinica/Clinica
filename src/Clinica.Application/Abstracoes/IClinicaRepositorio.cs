@@ -1913,7 +1913,8 @@ public interface IClinicaRepositorio
     /// recebe.
     /// </summary>
     Task<ConferenciaConsumoProcedimento?> ConferenciaConsumoAsync(int atendimentoId, CancellationToken ct = default);
-    Task AtualizarBaixaConferenciaAsync(int id, DateTime? baixadoEm, string? motivo, CancellationToken ct = default);
+    /// <summary>Grava o registro já existente: a situação da baixa e, enquanto ela está pendente, a correção do relato (D241).</summary>
+    Task AtualizarConferenciaConsumoAsync(ConferenciaConsumoProcedimento conferencia, CancellationToken ct = default);
     Task<IReadOnlyList<ConferenciaConsumoProcedimento>> ConferenciasDosAtendimentosAsync(IReadOnlyCollection<int> atendimentos, CancellationToken ct = default);
     Task AdicionarConferenciaConsumoAsync(ConferenciaConsumoProcedimento conferencia, CancellationToken ct = default);
 

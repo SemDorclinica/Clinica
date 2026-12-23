@@ -8,7 +8,8 @@
     do estoque, ou o profissional do horário quando a política libera para a equipe;
   - itens de ROTINA ficam de fora; o que já foi registrado — pela conferência ou por baixas
     antigas — aparece PREENCHIDO para conferência, e o serviço impede repetir a baixa;
-  - registro gravado não se edita: só "Tentar baixa novamente" quando a baixa ficou pendente;
+  - registro BAIXADO não se edita; com a baixa pendente (D241) nada saiu do estoque: o lote e a
+    quantidade se corrigem aqui e "Tentar baixa novamente" grava a correção;
   - o filtro mantém as quantidades preenchidas, e "Outro lote" dá uma segunda linha ao
     mesmo produto. Montar as linhas e o pedido é de TelaDoEstoque, na Application.
 *@
@@ -54,6 +55,10 @@
                 </div>
             }
             <p class="materiais-situacao">@_situacao</p>
+            @if (_seCorrige)
+            {
+                <p class="texto-secundario">Se a quantidade ou o lote estiver errado, corrija na lista e tente a baixa de novo.</p>
+            }
             <label class="marcar"><input type="checkbox" @bind="_semConsumo" disabled="@(!_podeEditar)" /> Confirmo que não houve consumo de materiais nesta sessão</label>
         }
         <Aviso Tom="erro" Texto="@_mensagem" />
@@ -76,7 +81,7 @@
 
     private List<LinhaMaterialDaSessao> _linhas = [];
     private string? _busca, _contexto, _falha, _mensagem;
-    private bool _carregando = true, _salvando, _semConsumo, _podeEditar = true, _podeConfirmar = true;
+    private bool _carregando = true, _salvando, _semConsumo, _podeEditar = true, _podeConfirmar = true, _seCorrige;
     private string _situacao = "Não informado. O atendimento já está concluído.";
     private string? _rotuloConfirmar = "Registrar materiais";
     private PedidoConsumoProcedimento? _pedido;
@@ -139,8 +144,7 @@
 
     private void MostrarRegistro(ConferenciaConsumoProcedimento r)
     {
-        _podeEditar = false;
-        _podeConfirmar = r.BaixadoEm is null;
+        _podeEditar = _podeConfirmar = _seCorrige = TelaDoEstoque.RegistroSeCorrige(r);
         _rotuloConfirmar = TelaDoEstoque.AcaoDoRegistro(r);
         _situacao = TelaDoEstoque.SituacaoDoRegistro(r);
     }
