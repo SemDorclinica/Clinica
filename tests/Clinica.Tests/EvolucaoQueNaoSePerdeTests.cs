@@ -107,10 +107,11 @@ public sealed class EvolucaoQueNaoSePerdeTests : IClassFixture<BancoDasTelas>, I
 
         var secao = Renderizar(ctx, ContextoDe(paciente, agendamento), tela);
 
-        Esperar(() => secao.Markup.Contains("pode não ter chegado"));
+        Esperar(() => secao.Markup.Contains("Pode faltar o fim da evolução"));
         var folha = tela.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
         Assert.Equal(RascunhoAutomatico.FimNaoChegou(escritoEm.LocalDateTime), folha.Mensagem);
-        Assert.Contains($"{DateTime.Today:dd/MM} 08:19", folha.Mensagem);
+        Assert.Equal($"Pode faltar o fim da evolução, escrito em {DateTime.Today:dd/MM} às 08:19: o navegador fechou antes de o "
+                     + "sistema receber. Confira e complete o texto antes de salvar.", folha.Mensagem);
         Assert.True(folha.MensagemEhErro);
         Assert.True(string.IsNullOrEmpty(folha.Rascunho.TextoEvolucao));
         Assert.DoesNotContain("Rascunho recuperado", secao.Markup);

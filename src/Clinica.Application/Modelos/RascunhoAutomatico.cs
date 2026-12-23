@@ -151,8 +151,8 @@ public static class RascunhoAutomatico
     /// que chegou, e quem escreveu precisa saber que falta um pedaço antes de salvar.
     /// </summary>
     public static string FimNaoChegou(DateTime escritoEm)
-        => $"Voltou só o que chegou ao sistema. O fim da evolução, escrito às {escritoEm:dd/MM HH':'mm}, pode não ter "
-           + "chegado: o navegador fechou antes da confirmação. Confira e complete o texto antes de salvar.";
+        => $"Pode faltar o fim da evolução, escrito em {escritoEm:dd/MM} às {escritoEm:HH':'mm}: o navegador fechou antes "
+           + "de o sistema receber. Confira e complete o texto antes de salvar.";
 
     /// <summary>A recusa do Salvar com a evolução em branco quando a sessão tinha rascunho com texto (D155).</summary>
     public const string EvolucaoVaziaComRascunho =

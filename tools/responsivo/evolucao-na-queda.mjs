@@ -112,7 +112,7 @@ try {
 
   // 3 (antes da 2, que salva e fecha a sessão). O NAVEGADOR FECHADO: primeiro sem queda, depois no meio dela.
   const rascunhoGuardado = async () => { await digitar(' '); await pagina.waitForTimeout(ESPERA_DO_RASCUNHO); };
-  const aviso = 'pode não ter chegado';
+  const aviso = 'Pode faltar o fim da evolução';
   await rascunhoGuardado();
   await fecharEAbrir();
   conferir((await textoDoCampo()).includes(metade1 + metade2), 'navegador fechado sem queda: o texto volta inteiro do servidor');
