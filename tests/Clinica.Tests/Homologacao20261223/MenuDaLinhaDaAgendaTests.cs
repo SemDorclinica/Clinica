@@ -62,14 +62,16 @@ public sealed class MenuDaLinhaDaAgendaTests : IClassFixture<BancoDasTelas>, IDi
         itens.Should().HaveCountGreaterThan(1);
         itens.Should().Contain(i => i.ClassList.Contains("perigo"), "cancelar continua em vermelho");
 
+        // A pergunta é da camada de diálogos, fora desta tela, e só abre depois de duas leituras no banco. A Agenda não se
+        // redesenha nessa hora: quem avisa é o próprio Dialogos (o WaitForAssertion só confere de novo quando a tela muda).
+        var dialogos = ctx.Services.GetRequiredService<Dialogos>();
+        var abriu = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        dialogos.Mudou += () => { if (dialogos.Atual is not null) abriu.TrySetResult(); };
+
         itens.First(i => i.ClassList.Contains("perigo") && i.TextContent.Contains("Cancelar")).Click();
-        tela.WaitForAssertion(() =>
-        {
-            tela.FindAll(".menu-contexto").Should().BeEmpty();
-            var pergunta = ctx.Services.GetRequiredService<Dialogos>().Atual;
-            pergunta.Should().NotBeNull();
-            pergunta!.Mensagem.Should().Contain(nome);
-        }, Prazo);
+        await abriu.Task.WaitAsync(Prazo);
+        dialogos.Atual!.Mensagem.Should().Contain(nome);
+        tela.WaitForAssertion(() => tela.FindAll(".menu-contexto").Should().BeEmpty(), Prazo);
         Botao().GetAttribute("aria-expanded").Should().Be("false");
     }
 
