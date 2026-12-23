@@ -17,7 +17,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<Modal Titulo="Orçamento" Largura="largo" AoFechar="AoFechar" Subtitulo="@Paciente">
+<Modal @ref="_modal" Titulo="Orçamento" Largura="largo" AoFechar="AoFechar" Subtitulo="@Paciente">
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Para quem" Classe="largo" Dica="Nasce com o nome do paciente. Troque se quem paga for outro (pai, empresa, plano).">
@@ -64,7 +64,7 @@
         <Aviso Tom="erro" Texto="@_erro" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Fechar</button>
+        <FecharDoFormulario Janela="_modal">Fechar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@(_emitindo || !PodeEmitir)" @onclick="EmitirAsync"
                 title="@(PodeEmitir ? null : "Seu acesso não permite emitir orçamento.")">
             <Icone Nome="documento" />@(_emitindo ? "Emitindo…" : "Emitir e imprimir")
@@ -73,6 +73,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int PacienteId { get; set; }
     [Parameter, EditorRequired] public string Paciente { get; set; } = string.Empty;
     [Parameter] public EventCallback AoFechar { get; set; }

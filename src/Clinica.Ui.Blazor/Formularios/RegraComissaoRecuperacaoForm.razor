@@ -7,7 +7,7 @@
 @using Clinica.Application.Abstracoes
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(Regra.Id == 0 ? "Novo valor de comissão" : "Editar valor de comissão")"
+<Modal @ref="_modal" Titulo="@(Regra.Id == 0 ? "Novo valor de comissão" : "Editar valor de comissão")"
        Subtitulo="Quanto vale, para a atendente, um paciente que voltou depois do contato dela." Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         <div class="campos">
@@ -45,7 +45,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite definir o valor da comissão.")">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar valor")
@@ -54,6 +54,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public RegraComissaoRecuperacao Regra { get; set; } = new();
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }

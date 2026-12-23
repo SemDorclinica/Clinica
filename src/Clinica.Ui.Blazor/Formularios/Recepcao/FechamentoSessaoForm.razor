@@ -19,8 +19,8 @@
   - barreiras: EditarAgenda para concluir; LancarAtendimento OU EditarFinanceiro para o caixa.
 *@
 
-<Modal Titulo="@FechamentoSessaoNaTela.TituloDaJanela(_proposta, JaConcluida)" Subtitulo="@(_proposta is { } s ? FechamentoSessaoNaTela.Subtitulo(s) : null)"
-       Largura="medio" AoFechar="FecharAsync">
+<Modal @ref="_modal" Titulo="@FechamentoSessaoNaTela.TituloDaJanela(_proposta, JaConcluida)" Subtitulo="@(_proposta is { } s ? FechamentoSessaoNaTela.Subtitulo(s) : null)"
+       Largura="medio" AoFechar="FecharAsync" Alterado="@(_concluida ? false : null)">
     <ChildContent>
         @if (_proposta is null)
         {
@@ -183,11 +183,11 @@
     <Rodape>
         @if (_concluida)
         {
-            <button type="button" class="botao" @onclick="FecharAsync">Fechar</button>
+            <FecharDoFormulario Janela="_modal">Fechar</FecharDoFormulario>
         }
         else
         {
-            <button type="button" class="botao" disabled="@_ocupado" @onclick="FecharAsync">Cancelar</button>
+            <FecharDoFormulario Janela="_modal" disabled="@_ocupado">Cancelar</FecharDoFormulario>
             <button type="button" class="botao primario" @onclick="ConfirmarAsync"
                     disabled="@(_proposta is null || _ocupado || !PodeConcluir)"
                     title="@(PodeConcluir ? null : "Seu acesso não permite concluir o atendimento.")">
@@ -198,6 +198,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>O horário cuja sessão está sendo fechada.</summary>
     [Parameter, EditorRequired] public int AgendamentoId { get; set; }
 

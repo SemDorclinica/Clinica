@@ -76,7 +76,7 @@ else
 
 @if (_vincular is { } v)
 {
-    <Modal Titulo="Vincular enfermagem à sessão" Subtitulo="@Estado.Paciente" Largura="medio" AoFechar="() => _vincular = null">
+    <Modal Titulo="Vincular enfermagem à sessão" Subtitulo="@Estado.Paciente" Largura="medio" AoFechar="() => _vincular = null" Alterado="false">
         <ChildContent>
             <p class="secundario">Escolha a sessão original do dia do atendimento. Sessões concluídas podem receber registros tardios, sem reabrir nem registrar o atendimento de novo.</p>
             <div class="enf-sessoes" role="radiogroup" aria-label="Sessões do dia">

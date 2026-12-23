@@ -13,7 +13,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<Modal Titulo="Evolução de enfermagem" Subtitulo="@Paciente" Largura="largo" AoFechar="FecharAsync">
+<Modal @ref="_modal" Titulo="Evolução de enfermagem" Subtitulo="@Paciente" Largura="largo" AoFechar="FecharAsync">
     <ChildContent>
         <div class="evo-folha">
             <section class="cartao evo-escrever">
@@ -34,13 +34,15 @@
         {
             <button type="button" class="botao" @onclick="_estado.CancelarCorrecao">Cancelar correção</button>
         }
-        <button type="button" class="botao" @onclick="FecharAsync">Fechar</button>
+        <FecharDoFormulario Janela="_modal">Fechar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@(!_estado.PodeRegistrarNova || _ocupado)" @onclick="RegistrarAsync"
                 title="Grava no prontuário do paciente, com a sua identificação e o registro no conselho.">@_estado.RotuloDoBotao</button>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int PacienteId { get; set; }
     [Parameter, EditorRequired] public string Paciente { get; set; } = string.Empty;
 
@@ -65,7 +67,11 @@
 
     private void AoMudar() => _ = InvokeAsync(StateHasChanged);
 
-    private void AoGravouInterno() => _gravou = true;
+    private void AoGravouInterno()
+    {
+        _gravou = true;
+        _modal?.MarcarGravado();
+    }
 
     private async Task RegistrarAsync()
     {

@@ -9,7 +9,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="Nova conversa" Subtitulo="Quem começa é a clínica, então a primeira mensagem é um modelo aprovado. Depois que a pessoa responder, o campo livre abre." Largura="pequeno" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="Nova conversa" Subtitulo="Quem começa é a clínica, então a primeira mensagem é um modelo aprovado. Depois que a pessoa responder, o campo livre abre." Largura="pequeno" AoFechar="AoFechar">
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Telefone" Obrigatorio="true">
@@ -52,12 +52,14 @@
         <Aviso Tom="erro" Texto="@_erro" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@(!Pronto || _ocupado)" @onclick="ConfirmarAsync">@(_ocupado ? "Começando…" : "Começar")</button>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter] public IReadOnlyList<AppInbox> Caixas { get; set; } = [];
     [Parameter] public string? TelefoneInicial { get; set; }
     [Parameter] public string? NomeInicial { get; set; }

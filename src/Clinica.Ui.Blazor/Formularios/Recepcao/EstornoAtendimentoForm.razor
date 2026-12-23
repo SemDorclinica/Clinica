@@ -14,7 +14,7 @@
 @namespace Clinica.Ui.Blazor.Formularios
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(_previa is { } t ? EstornoNaTela.Titulo(t) : "Estornar atendimento")"
+<Modal @ref="_modal" Titulo="@(_previa is { } t ? EstornoNaTela.Titulo(t) : "Estornar atendimento")"
        Subtitulo="@(_previa is { } s ? EstornoNaTela.Subtitulo(s) : null)" Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         @if (_previa is null)
@@ -87,7 +87,7 @@
         }
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao perigo" @onclick="EstornarAsync"
                 disabled="@(_ocupado || !EstornoNaTela.PodeEstornar(_previa, _motivo, PodeLancar, _casalInteiro))"
                 title="@(PodeLancar ? null : "Seu acesso não permite estornar atendimentos.")">
@@ -97,6 +97,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int AtendimentoId { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
     [Parameter] public EventCallback<ResultadoDoEstorno> AoConcluir { get; set; }

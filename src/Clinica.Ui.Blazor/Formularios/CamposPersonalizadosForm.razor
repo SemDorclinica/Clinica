@@ -12,7 +12,7 @@
 @inject Dialogos Dialogos
 @inject Notificacoes Notificacoes
 
-<Modal Titulo="Campos do prontuário" Largura="largo" AoFechar="AoFechar" Alterado="@NaoGravado"
+<Modal @ref="_modal" Titulo="Campos do prontuário" Largura="largo" AoFechar="AoFechar" Alterado="@NaoGravado"
        Subtitulo="O que ESTA clínica anota em cada sessão além dos campos do sistema — “nº de agulhas”, “aparelho usado”, “carga do exercício”. Eles aparecem na folha da sessão, entram no prontuário e saem na exportação. Não substituem nenhum campo do sistema.">
     <ChildContent>
         <p class="cfg-nota">@ConfiguracoesDaClinicaNaTela.LimiteDeCampos</p>
@@ -111,7 +111,7 @@
         <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Fechar</button>
+        <FecharDoFormulario Janela="_modal">Fechar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(!PodeConfigurar || _salvando)"
                 title="@(PodeConfigurar ? null : "Seu acesso não permite cadastrar campos do prontuário.")">
             <Icone Nome="check" />@(_salvando ? "Salvando…" : "Salvar campo")
@@ -120,6 +120,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter] public EventCallback AoFechar { get; set; }
 
     private sealed record OpcaoModalidade(string Codigo, string Nome);

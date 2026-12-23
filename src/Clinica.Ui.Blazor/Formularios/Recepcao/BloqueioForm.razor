@@ -15,7 +15,7 @@
 @using Clinica.Domain.Regras
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="Fechar a agenda" Largura="medio" AoFechar="AoFechar"
+<Modal @ref="_modal" Titulo="Fechar a agenda" Largura="medio" AoFechar="AoFechar"
        Subtitulo="Quem tentar marcar nesse período vê um aviso. Quem já está marcado continua marcado.">
     <ChildContent>
         @if (_carregando)
@@ -62,7 +62,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_salvando || _carregando || !PodeSalvar)"
                 title="@(PodeSalvar ? null : "Seu acesso não permite fechar a agenda.")">
             <Icone Nome="calendario" />@(_salvando ? "Gravando…" : "Fechar a agenda")
@@ -71,6 +71,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>Pré-escolhido pela linha que abriu o formulário (nulo = clínica inteira).</summary>
     [Parameter] public int? ProfissionalId { get; set; }
     [Parameter] public int? SalaId { get; set; }
