@@ -139,7 +139,7 @@ public static class PrecosParticularNaTela
         {
             "inativo" => "está inativo",
             "vigência encerrada" => "já teve a vigência encerrada",
-            var s when s.StartsWith("a partir de", StringComparison.Ordinal) => "só vale " + s,
+            "começa depois" => "só começa a valer depois",
             var s => s,
         };
         return ($"{(novo ? "Preço cadastrado" : "Preço atualizado")}. Ele {estado} ({gravado.Vigencia}): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.", true);

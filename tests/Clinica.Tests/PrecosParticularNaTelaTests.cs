@@ -115,7 +115,7 @@ public class PrecosParticularNaTelaTests
 
         var (frase, desligar) = PrecosParticularNaTela.DepoisDeGravar(futuro, soValendoHoje: true, novo: true);
         desligar.Should().BeTrue();
-        frase.Should().Be("Preço cadastrado. Ele só vale a partir de 01/01/2099 (01/01/2099 a 31/12/2099): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.");
+        frase.Should().Be("Preço cadastrado. Ele só começa a valer depois (01/01/2099 a 31/12/2099): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.");
 
         // Sem o filtro, ou com o preço já valendo, a frase é a de sempre.
         PrecosParticularNaTela.DepoisDeGravar(futuro, soValendoHoje: false, novo: true).Should().Be((PrecosParticularNaTela.Cadastrado, false));
