@@ -76,6 +76,12 @@
     /// <summary>A cópia local voltou para o campo (com a hora em que foi escrita): a folha avisa "Rascunho recuperado".</summary>
     [Parameter] public EventCallback<DateTime> AoRecuperarCopia { get; set; }
 
+    /// <summary>
+    /// O navegador foi fechado antes de o fim do texto chegar ao servidor (com a hora em que foi escrito): não há cópia
+    /// para voltar, e a folha avisa ANTES do Salvar que falta um pedaço (D155, reteste de 23/12/2026).
+    /// </summary>
+    [Parameter] public EventCallback<DateTime> AoFaltarOFim { get; set; }
+
     /// <summary>A aba tinha, ao ligar o campo, uma cópia com texto que o servidor não tinha (voltou ou não): o Salvar não grava o vazio por cima dela.</summary>
     public bool CopiaComTexto { get; private set; }
 
@@ -87,7 +93,10 @@
         "Não foi possível conferir o texto da evolução na tela: a conexão com o sistema caiu. Nada foi gravado. "
         + "Espere a conexão voltar (ou recarregue a página: o texto volta) e salve de novo.";
 
-    /// <summary>A cópia local que o C# recebe do navegador: os trechos e a hora (ms UTC, no relógio do servidor).</summary>
+    /// <summary>
+    /// A cópia local que o C# recebe do navegador: os trechos e a hora (ms UTC, no relógio do servidor). Trechos nulo =
+    /// a cópia se foi com o navegador, e só ficou a hora do que não chegou.
+    /// </summary>
     public sealed record CopiaDoNavegador(List<TrechoTexto>? Trechos, long Em, bool Confirmado);
 
     /// <summary>O campo relido para gravar: os trechos e até que mudança eles vão.</summary>
@@ -175,14 +184,23 @@
         var chave = _somenteLeituraNoCampo ? null : ChaveDaCopia;
         var copia = await _modulo.InvokeAsync<CopiaDoNavegador?>("ligar", _campo, _ponte, Trechos(), _somenteLeituraNoCampo,
             chave, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        if (chave is null || copia?.Trechos is null) return;
+        if (chave is null || copia is null) return;
+        var em = DateTimeOffset.FromUnixTimeMilliseconds(copia.Em).LocalDateTime;
+        if (copia.Trechos is null)
+        {
+            await AoFaltarOFim.InvokeAsync(em);
+            return;
+        }
 
         // D155: a aba guardou um texto que o servidor pode não ter (Voltar, queda do circuito).
         var (texto, formato) = Canonizar(copia.Trechos);
         // Rascunho de verdade é o texto que o servidor NÃO tem (a cópia igual ao gravado não conta).
         CopiaComTexto = !string.IsNullOrWhiteSpace(texto) && texto != TextoFormatado.Linhas(Texto);
-        var em = DateTimeOffset.FromUnixTimeMilliseconds(copia.Em).LocalDateTime;
-        if (!DeveRecuperar(texto, em, copia.Confirmado, Texto, GravadoNoServidorEm)) return;
+        if (!DeveRecuperar(texto, em, copia.Confirmado, Texto, GravadoNoServidorEm))
+        {
+            await _modulo.InvokeVoidAsync("chegou", chave);
+            return;
+        }
         _textoNoCampo = texto;
         _formatoNoCampo = formato;
         await _modulo.InvokeVoidAsync("definir", _campo, TextoFormatado.Ler(texto, formato));
@@ -193,6 +211,7 @@
             await FormatoChanged.InvokeAsync(formato);
         }
         finally { _avisosEmCurso--; }
+        await _modulo.InvokeVoidAsync("chegou", chave); // o servidor agora tem o texto: fechar o navegador não o perde mais
         await AoRecuperarCopia.InvokeAsync(em);
     }
 

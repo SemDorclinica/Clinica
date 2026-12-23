@@ -244,6 +244,7 @@ public static class DependencyInjection
         services.AddScoped<ICopiaDeSeguranca, CopiaDeSegurancaDaClinica>();
         services.AddScoped<IPendenciasDeConclusao, PendenciasDeConclusaoDaClinica>();
         // O rascunho automático da evolução (out/2026): a folha guarda sozinha o que se escreve.
+        services.AddSingleton<OrdemDosRascunhos>(); // uma para o processo: a página velha e a nova são circuitos diferentes
         services.AddScoped<IRascunhosDaSessao, RascunhosDaSessao>();
         return services;
     }

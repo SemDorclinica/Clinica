@@ -146,6 +146,14 @@ public static class RascunhoAutomatico
     public static string RecuperadoDoNavegador(DateTime escritoEm)
         => $"Rascunho recuperado: o texto escrito às {escritoEm:HH':'mm} neste navegador voltou para a folha e ainda não foi salvo.";
 
+    /// <summary>
+    /// O aviso de quando o navegador foi fechado antes de o fim do texto chegar ao servidor (D155): a folha reabre com o
+    /// que chegou, e quem escreveu precisa saber que falta um pedaço antes de salvar.
+    /// </summary>
+    public static string FimNaoChegou(DateTime escritoEm)
+        => $"Voltou só o que chegou ao sistema. O fim da evolução, escrito às {escritoEm:dd/MM HH':'mm}, pode não ter "
+           + "chegado: o navegador fechou antes da confirmação. Confira e complete o texto antes de salvar.";
+
     /// <summary>A recusa do Salvar com a evolução em branco quando a sessão tinha rascunho com texto (D155).</summary>
     public const string EvolucaoVaziaComRascunho =
         "A evolução está em branco, mas esta sessão tinha um rascunho com texto. Nada foi gravado. "

@@ -81,11 +81,72 @@ public sealed class EvolucaoQueNaoSePerdeTests : IClassFixture<BancoDasTelas>, I
         var folha = tela.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
         Esperar(() => secao.Markup.Contains("Rascunho recuperado"));
         Assert.Equal(escrito, folha.Rascunho.TextoEvolucao);
+        // O texto voltou inteiro ao servidor: a marca do que falta sai, e não avisa à toa na próxima vez.
+        Assert.Equal(folha.ChaveDaCopiaLocal, modulo.Invocations["chegou"].Single().Arguments[0]);
         Assert.True(folha.TemAlteracaoNaoGravada); // o F5/Voltar pergunta, e o rascunho automático guarda no servidor
         // A chave da cópia é por usuário e por sessão: a mesma que a folha deu ao editor.
         var ligar = modulo.Invocations["ligar"].Single();
         Assert.Equal(folha.ChaveDaCopiaLocal, ligar.Arguments[4]);
         Assert.Contains($":{paciente.Id}:{agendamento.Id}:", folha.ChaveDaCopiaLocal);
+    }
+
+    /// <summary>
+    /// A queda E o navegador fechado (reteste de 23/12/2026): a cópia da aba se foi, só ficou a hora do que não chegou.
+    /// A folha não inventa texto nem diz que recuperou tudo: avisa, em vermelho, que falta o fim antes do Salvar.
+    /// </summary>
+    [Fact]
+    public void O_navegador_fechado_antes_do_envio_avisa_que_o_fim_do_texto_nao_chegou()
+    {
+        var (paciente, agendamento) = Semear();
+        using var ctx = Contexto();
+        var modulo = Modulo(ctx);
+        var escritoEm = new DateTimeOffset(DateTime.Today.AddHours(8).AddMinutes(19));
+        modulo.Setup<EditorTextoClinico.CopiaDoNavegador?>("ligar", _ => true)
+            .SetResult(new(null, escritoEm.ToUnixTimeMilliseconds(), Confirmado: false));
+        var tela = new TelaFalsa();
+
+        var secao = Renderizar(ctx, ContextoDe(paciente, agendamento), tela);
+
+        Esperar(() => secao.Markup.Contains("pode não ter chegado"));
+        var folha = tela.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
+        Assert.Equal(RascunhoAutomatico.FimNaoChegou(escritoEm.LocalDateTime), folha.Mensagem);
+        Assert.Contains($"{DateTime.Today:dd/MM} 08:19", folha.Mensagem);
+        Assert.True(folha.MensagemEhErro);
+        Assert.True(string.IsNullOrEmpty(folha.Rascunho.TextoEvolucao));
+        Assert.DoesNotContain("Rascunho recuperado", secao.Markup);
+        // A marca fica até a pessoa escrever ou salvar: reabrir sem mexer avisa de novo.
+        Assert.Empty(modulo.Invocations["chegou"]);
+    }
+
+    /// <summary>
+    /// O Voltar com a rede caída (CI de 23/12/2026): a página velha segue viva no servidor com o texto pela metade, a
+    /// nova recupera o inteiro da aba e o guarda. A velha não o troca pela metade — é o editor que marca a vez.
+    /// </summary>
+    [Fact]
+    public async Task A_pagina_que_o_navegador_largou_nao_troca_o_texto_recuperado_pela_metade()
+    {
+        var (paciente, agendamento) = Semear();
+        using var ctx = Contexto();
+        var modulo = Modulo(ctx);
+        var telaVelha = new TelaFalsa();
+        var velha = Renderizar(ctx, ContextoDe(paciente, agendamento), telaVelha);
+        Digitar(velha, new TrechoTexto("Dor lombar"));
+
+        modulo.Setup<EditorTextoClinico.CopiaDoNavegador?>("ligar", _ => true)
+            .SetResult(new([new TrechoTexto("Dor lombar, melhora de noite.")], DateTimeOffset.Now.ToUnixTimeMilliseconds(), Confirmado: false));
+        var telaNova = new TelaFalsa();
+        var nova = Renderizar(ctx, ContextoDe(paciente, agendamento), telaNova);
+        var folhaNova = telaNova.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
+        Esperar(() => folhaNova.Rascunho.TextoEvolucao == "Dor lombar, melhora de noite.");
+
+        await nova.InvokeAsync(() => folhaNova.ConferirRascunhoAsync(forcar: true));
+        Esperar(() => folhaNova.RascunhoGuardadoEm is not null);
+        var folhaVelha = telaVelha.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
+        await velha.InvokeAsync(() => folhaVelha.ConferirRascunhoAsync(forcar: true));
+
+        using var db = Db();
+        var guardado = db.RascunhosEvolucao.Single(r => r.PacienteId == paciente.Id && r.EncerradoEm == null);
+        Assert.Equal("Dor lombar, melhora de noite.", ConteudoDoRascunho.Ler(guardado.Conteudo)!.TextoEvolucao);
     }
 
     /// <summary>

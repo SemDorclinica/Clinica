@@ -1,11 +1,13 @@
 // A evolução que não se perde (D155, homologação do PR 108, 19/12/2026, #276).
 // Abre a folha do médico da prévia (/atendimento-medico, dados fictícios, o médico da prévia logado) e faz,
-// no navegador de verdade, as duas coisas que a homologação viu:
+// no navegador de verdade, as três coisas que a homologação viu:
 //   1. o VOLTAR do navegador no meio da digitação, com a segunda metade do texto sem chegar ao servidor
 //      (o que vai e vem some sem erro, como na rede ruim): reaberta, a folha traz o texto INTEIRO e avisa;
 //   2. a QUEDA do circuito segundos depois de digitar: o fim do texto some no buraco, o WebSocket cai e
 //      volta; o "Salvar e concluir sessão" depois da volta grava o texto INTEIRO — conferido no Histórico,
-//      que lê o que o servidor gravou (a tela, sozinha, mostrava o inteiro com o gravado cortado).
+//      que lê o que o servidor gravou (a tela, sozinha, mostrava o inteiro com o gravado cortado);
+//   3. o NAVEGADOR FECHADO no meio da queda (reteste de 23/12/2026): a cópia da aba morre com ele. Reaberta, a
+//      folha traz o que chegou e AVISA que o fim pode não ter chegado — e, sem queda, não avisa à toa.
 // Uso: node tools/responsivo/evolucao-na-queda.mjs http://127.0.0.1:5199 [pasta da foto da falha]
 //      (MOTOR=webkit|chromium, padrão chromium). Precisa da prévia no ar, como o reconexao-da-gestao.mjs.
 import { mkdirSync } from 'node:fs';
@@ -19,36 +21,53 @@ const motor = pw[process.env.MOTOR || 'chromium'];
 const falhas = [];
 const conferir = (ok, nome) => { console.log((ok ? 'ok   ' : 'FALHA') + ' ' + nome); if (!ok) falhas.push(nome); };
 const marca = String(Math.floor(Math.random() * 1e6));
+// O rascunho do servidor é guardado de 2 em 2 s, depois de o texto parar de mudar (RascunhoAutomatico.Intervalo).
+const ESPERA_DO_RASCUNHO = 6000;
 
 // O Chromium barra o WebSocket que o Playwright repassa ao servidor ("local network access") e o SignalR
 // cai no long polling, por onde o buraco não passa: sem essa trava, a queda é a do WebSocket de verdade.
 const navegador = await motor.launch(process.env.MOTOR && process.env.MOTOR !== 'chromium' ? {}
   : { args: ['--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets,BlockInsecurePrivateNetworkRequests'] });
-const pagina = await navegador.newPage({ viewport: { width: 1366, height: 900 }, locale: 'pt-BR' });
-pagina.setDefaultTimeout(20000);
-// O F5/Voltar com texto não salvo pode perguntar antes de sair: o roteiro é o de quem SAI.
-pagina.on('dialog', d => d.accept().catch(() => {}));
+let pagina, campo, mensagem;
 
 // A rede, como no reconexao-da-gestao.mjs. No buraco, o que a página manda e o que o servidor responde somem
 // sem erro. A queda fecha o WebSocket; a reconexão começa por um negotiate novo, preso até o teste soltar.
 let rede = 'normal', soltar = () => {}, presa = Promise.resolve(), lotes = 0;
 const conexoes = [];
-await pagina.routeWebSocket(/\/_blazor\?id=/, ws => {
-  const servidor = ws.connectToServer();
-  const conexao = { ws, doServidor: 0 };
-  ws.onMessage(m => { if (rede === 'normal') servidor.send(m); });
-  servidor.onMessage(m => {
-    if (rede !== 'normal') return;
-    ws.send(m);
-    conexao.doServidor++;
-    if (String(m).includes('JS.RenderBatch')) lotes++;
+// Um navegador aberto. Com memoria (cookies e localStorage do anterior), é o MESMO navegador fechado e aberto de
+// novo: o sessionStorage, que é da aba, não vem junto.
+const abrirNavegador = async memoria => {
+  const contexto = await navegador.newContext({ viewport: { width: 1366, height: 900 }, locale: 'pt-BR', storageState: memoria });
+  pagina = await contexto.newPage();
+  pagina.setDefaultTimeout(20000);
+  // O F5/Voltar com texto não salvo pode perguntar antes de sair: o roteiro é o de quem SAI.
+  pagina.on('dialog', d => d.accept().catch(() => {}));
+  await pagina.routeWebSocket(/\/_blazor\?id=/, ws => {
+    const servidor = ws.connectToServer();
+    const conexao = { ws, doServidor: 0 };
+    ws.onMessage(m => { if (rede === 'normal') servidor.send(m); });
+    servidor.onMessage(m => {
+      if (rede !== 'normal') return;
+      ws.send(m);
+      conexao.doServidor++;
+      if (String(m).includes('JS.RenderBatch')) lotes++;
+    });
+    conexoes.push(conexao);
   });
-  conexoes.push(conexao);
-});
-await pagina.route(/\/_blazor\/negotiate/, async rota => { await presa; await rota.continue(); });
+  await pagina.route(/\/_blazor\/negotiate/, async rota => { await presa; await rota.continue(); });
+  campo = pagina.locator('.at-editor .editor-texto[contenteditable="true"]');
+  mensagem = pagina.locator('.at-rodape .at-mensagem');
+};
+// Fecha o navegador e abre outro com o que fica no disco (cookies e localStorage).
+const fecharEAbrir = async () => {
+  const memoria = await pagina.context().storageState();
+  await pagina.context().close();
+  rede = 'normal';
+  await abrirNavegador(memoria);
+  await abrirFolha();
+};
+await abrirNavegador();
 
-const campo = pagina.locator('.at-editor .editor-texto[contenteditable="true"]');
-const mensagem = pagina.locator('.at-rodape .at-mensagem');
 const textoDoCampo = async () => (await campo.innerText()).replace(/\u00a0/g, ' ').trim();
 const esperarTexto = async (alvo, local, ms = 20000) => {
   for (let i = 0; i < ms / 200; i++) {
@@ -91,6 +110,27 @@ try {
   conferir(reaberto.includes(metade1 + metade2), `Voltar no meio da digitação: o texto volta inteiro ao reabrir ("${reaberto.slice(0, 160)}")`);
   conferir(await esperarTexto('Rascunho recuperado', mensagem, 5000), 'Voltar: a folha avisa "Rascunho recuperado"');
 
+  // 3 (antes da 2, que salva e fecha a sessão). O NAVEGADOR FECHADO: primeiro sem queda, depois no meio dela.
+  const rascunhoGuardado = async () => { await digitar(' '); await pagina.waitForTimeout(ESPERA_DO_RASCUNHO); };
+  const aviso = 'pode não ter chegado';
+  await rascunhoGuardado();
+  await fecharEAbrir();
+  conferir((await textoDoCampo()).includes(metade1 + metade2), 'navegador fechado sem queda: o texto volta inteiro do servidor');
+  conferir(!(await esperarTexto(aviso, mensagem, 2000)), 'navegador fechado sem queda: a folha não avisa à toa');
+  const perdido = ` PERDIDO-${marca}`;
+  rede = 'buraco';
+  await digitar(perdido);
+  await pagina.waitForTimeout(700);
+  await fecharEAbrir();
+  const depoisDeFechar = await textoDoCampo();
+  conferir(depoisDeFechar.includes(metade1 + metade2) && !depoisDeFechar.includes(perdido.trim()),
+    `navegador fechado na queda: volta o que tinha chegado ("…${depoisDeFechar.slice(-60)}")`);
+  conferir(await esperarTexto(aviso, mensagem, 5000), 'navegador fechado na queda: a folha avisa que o fim pode não ter chegado');
+  await digitar(' Reescrito.');
+  await pagina.waitForTimeout(1500);
+  const marcas = await pagina.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('clinica.evolucao')));
+  conferir(marcas.length === 0, `com a conexão de volta, a marca sai do navegador (${JSON.stringify(marcas)})`);
+
   // 2. A QUEDA do circuito segundos depois de digitar. O fim do texto some no buraco; a conexão cai e volta.
   const fim = ` FIM-QUEDA-${marca}`;
   await digitar(' Parte digitada antes da queda.');
@@ -112,7 +152,8 @@ try {
   conferir(naTela.endsWith(fim.trim()), `depois da queda, a tela ainda mostra o texto inteiro ("…${naTela.slice(-60)}")`);
 
   await pagina.getByRole('button', { name: /^Salvar( e concluir)? sessão$/ }).click();
-  conferir(await esperarTexto('salva', mensagem, 30000), `o Salvar depois da volta grava ("${(await mensagem.innerText().catch(() => '')).slice(0, 160)}")`);
+  // "Sessão salva", e não "salva": o aviso do fim que não chegou diz "antes de salvar" e passaria pela gravação.
+  conferir(await esperarTexto('Sessão salva', mensagem, 30000), `o Salvar depois da volta grava ("${(await mensagem.innerText().catch(() => '')).slice(0, 160)}")`);
 
   // O que o SERVIDOR gravou: o Histórico relê o prontuário.
   await pagina.getByRole('button', { name: 'Consultar histórico' }).click();
