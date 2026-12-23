@@ -684,8 +684,10 @@ td .selo{margin-left:0}
   .filtros-acoes > .botao{flex:1 1 auto;justify-content:center}
 
   /* Segmentado e seletor de mês ocupam a linha e não cortam opção. */
-  .segmentado{display:flex;width:auto;max-width:100%;overflow-x:auto;scrollbar-width:none} /* bloco: ocupa a linha sem somar a margem a 100% */
-  .segmentado button{flex:1 0 auto}
+  /* bloco: ocupa a linha sem somar a margem a 100%. As opções que não cabem descem de linha (D263, homologação do
+     PR 112): a fileira rolava de lado sem barra e a última opção ficava escondida. */
+  .segmentado{display:flex;flex-wrap:wrap;width:auto;max-width:100%}
+  .segmentado button{flex:1 0 auto;max-width:100%}
   .seletor-mes{display:flex;width:100%;justify-content:space-between}
   .seletor-mes-rotulo{min-width:0;flex:1}
 
