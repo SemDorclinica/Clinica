@@ -119,6 +119,37 @@ public sealed class EvolucaoQueNaoSePerdeTests : IClassFixture<BancoDasTelas>, I
     }
 
     /// <summary>
+    /// O Voltar com a rede caída (CI de 23/12/2026): a página velha segue viva no servidor com o texto pela metade, a
+    /// nova recupera o inteiro da aba e o guarda. A velha não o troca pela metade — é o editor que marca a vez.
+    /// </summary>
+    [Fact]
+    public async Task A_pagina_que_o_navegador_largou_nao_troca_o_texto_recuperado_pela_metade()
+    {
+        var (paciente, agendamento) = Semear();
+        using var ctx = Contexto();
+        var modulo = Modulo(ctx);
+        var telaVelha = new TelaFalsa();
+        var velha = Renderizar(ctx, ContextoDe(paciente, agendamento), telaVelha);
+        Digitar(velha, new TrechoTexto("Dor lombar"));
+
+        modulo.Setup<EditorTextoClinico.CopiaDoNavegador?>("ligar", _ => true)
+            .SetResult(new([new TrechoTexto("Dor lombar, melhora de noite.")], DateTimeOffset.Now.ToUnixTimeMilliseconds(), Confirmado: false));
+        var telaNova = new TelaFalsa();
+        var nova = Renderizar(ctx, ContextoDe(paciente, agendamento), telaNova);
+        var folhaNova = telaNova.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
+        Esperar(() => folhaNova.Rascunho.TextoEvolucao == "Dor lombar, melhora de noite.");
+
+        await nova.InvokeAsync(() => folhaNova.ConferirRascunhoAsync(forcar: true));
+        Esperar(() => folhaNova.RascunhoGuardadoEm is not null);
+        var folhaVelha = telaVelha.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
+        await velha.InvokeAsync(() => folhaVelha.ConferirRascunhoAsync(forcar: true));
+
+        using var db = Db();
+        var guardado = db.RascunhosEvolucao.Single(r => r.PacienteId == paciente.Id && r.EncerradoEm == null);
+        Assert.Equal("Dor lombar, melhora de noite.", ConteudoDoRascunho.Ler(guardado.Conteudo)!.TextoEvolucao);
+    }
+
+    /// <summary>
     /// A queda do circuito segundos depois de digitar (F11.4): o último aviso que chegou ao servidor tem o texto
     /// cortado, o campo tem o inteiro. O Salvar relê o campo e grava o inteiro — e apaga a cópia local.
     /// </summary>

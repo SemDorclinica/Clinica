@@ -134,7 +134,7 @@
 
                         <div class="at-editor">
                             @* D155: a cópia local da aba (por usuário e sessão) até salvar; a mais nova que a do servidor volta. *@
-                            <EditorTextoClinico @ref="_editor" @bind-Texto="r.TextoEvolucao" @bind-Formato="r.TextoEvolucaoFormatado"
+                            <EditorTextoClinico @ref="_editor" @bind-Texto="r.TextoEvolucao" @bind-Texto:after="f.TextoEscrito" @bind-Formato="r.TextoEvolucaoFormatado"
                                                 ChaveDaCopia="@(PodeEditar ? f.ChaveDaCopiaLocal : null)" GravadoNoServidorEm="@f.TextoDoServidorEm"
                                                 AoRecuperarCopia="f.CopiaLocalRecuperada" AoFaltarOFim="f.FimDoTextoNaoChegou"
                                                 Desabilitado="@(!PodeEditar)" Linhas="20" Rotulo="Evolução da sessão"
