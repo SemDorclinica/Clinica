@@ -232,20 +232,29 @@ public static class ExportacaoLoteTiss
         => $"nº {numero} — {operadora}, {guias} {(guias == 1 ? "guia" : "guias")}";
 
     /// <summary>
-    /// D37: o destino como a pessoa o entende. Na web, gravar é baixar: o host devolve
-    /// "download:&lt;nome&gt;", marca interna que não vai para a tela.
+    /// D269: onde sai o XML de UM lote quando a exportação gera vários. No aplicativo, dentro da pasta
+    /// escolhida; na web não há pasta para escolher, e cada lote baixa o seu arquivo.
     /// </summary>
-    public static string DestinoNaTela(string destino)
-        => destino.StartsWith("download:", StringComparison.Ordinal) ? $"{destino["download:".Length..]} baixado" : destino;
+    public static string DestinoDoLote(string? pasta, string nomeDoArquivo)
+        => pasta is null ? DestinoDeArquivo.MarcaDeDownload + nomeDoArquivo : Path.Combine(pasta, nomeDoArquivo);
 
-    /// <summary>A frase depois de gerar, com ONDE foi gravado (o arquivo ou a pasta), como no WPF.</summary>
+    /// <summary>D37: o destino como a pessoa o entende — a marca do download é interna e não vai para a tela.</summary>
+    public static string DestinoNaTela(string destino)
+        => DestinoDeArquivo.NaTela(destino) + (DestinoDeArquivo.EhDownload(destino) ? " baixado" : string.Empty);
+
+    /// <summary>
+    /// A frase depois de gerar, com ONDE foi gravado (o arquivo ou a pasta), como no WPF. Com vários
+    /// downloads ela não afirma que todos chegaram (D269): o navegador pode perguntar antes do segundo
+    /// ou barrar, e a tela não fica sabendo. O lote já existe, então a frase diz como pegar o arquivo.
+    /// </summary>
     public static string MensagemDeGerados(IReadOnlyList<string> gerados, string destino)
         => gerados.Count switch
         {
             0 => "Nenhum lote gerado — outra máquina exportou as guias no meio-tempo.",
             1 => $"Lote {gerados[0]}: {DestinoNaTela(destino)}",
-            _ => destino.StartsWith("download:", StringComparison.Ordinal)
-                ? $"{gerados.Count} lotes gerados e baixados: " + string.Join(" · ", gerados)
+            _ => DestinoDeArquivo.EhDownload(destino)
+                ? $"{gerados.Count} lotes gerados: {string.Join(" · ", gerados)}. Cada lote baixa o seu arquivo XML; se o navegador perguntar, permita os downloads. " +
+                  $"Se algum arquivo não baixar, use \"{RotuloDaSegundaVia}\" (o ícone de download na linha do lote)."
                 : $"{gerados.Count} lotes gerados em {destino}: " + string.Join(" · ", gerados)
         };
 
