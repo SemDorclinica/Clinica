@@ -411,7 +411,7 @@
 
                 var foraDoPadrao = TissXsdEmbutido.Validar(xml);
                 if (foraDoPadrao.Count > 0 && !await Dialogos.ConfirmarAsync("Este XML não passa no padrão TISS",
-                        "O arquivo de recurso não passou na conferência do padrão TISS 4.01:\n\n• " +
+                        $"O arquivo de recurso não passou na conferência do padrão TISS {TissXsdEmbutido.VersaoCurta(TissXsdEmbutido.VersaoDaConferencia(xml))}:\n\n• " +
                         string.Join("\n• ", foraDoPadrao.Take(8)) + "\n\nSalvar mesmo assim, só para conferência?",
                         confirmar: "Salvar para conferência", perigoso: true)) continue;
 
