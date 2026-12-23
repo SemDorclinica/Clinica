@@ -87,6 +87,52 @@ public class LoteTissServiceTests : IDisposable
         (await _lotes.CandidatasAsync(inicio, fim)).Should().ContainSingle();
     }
 
+    /// <summary>
+    /// D281 (23/12/2026): a consulta das candidatas não trazia a guia ANS conferida na baixa. A tela dizia que faltava conferir, os
+    /// dois modelos da Petrobras caíam num lote só e o primeiro XML saía sem os dados conferidos. Lido por um contexto novo, como na tela:
+    /// no mesmo contexto da baixa o EF já conhece a guia e esconde o defeito.
+    /// </summary>
+    [Fact]
+    public async Task D281_a_guia_conferida_na_baixa_decide_o_lote_e_sai_no_primeiro_XML()
+    {
+        var dia = new DateOnly(2026, 7, 10);
+        foreach (var (guia, modelo) in new[] { ("9001", (string?)null), ("9002", GuiaAnsNaBaixa.ModeloGuiaSpSadt) })
+        {
+            // As duas são de acupuntura: quem diz o modelo é a conferência, não o tipo.
+            var codigo = await CriarCodigoBaixadoAsync(guia, Convenio.Petrobras, "Petrobras");
+            codigo.GuiaAns = new GuiaTissConsulta
+            {
+                ModeloGuia = modelo, RegistroAns = "422631", NumeroCarteira = "000000000001", NomeBeneficiario = "Fictício",
+                CodigoPrestadorNaOperadora = "12345678000190", Cnes = "9999999", NomeProfissional = "Dra. Fictícia " + guia,
+                ConselhoProfissional = "06", NumeroConselho = "521234", UfConselho = "33", Cbos = "225105", IndicacaoAcidente = "9",
+                RegimeAtendimento = "01", DataAtendimento = dia, CodigoTabela = "22", TipoConsulta = "1", CodigoProcedimento = "10101012",
+                ValorProcedimento = 139m, DescricaoProcedimento = "Procedimento fictício", TipoAtendimento = "03", CaraterAtendimento = "1"
+            };
+        }
+        await _db.SaveChangesAsync();
+
+        using var db = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conn).Options);
+        var repo = new ClinicaRepositorio(db);
+        var lotes = new LoteTissService(repo, new ParametrosService(repo));
+        var inicio = new DateOnly(2026, 7, 1);
+        var fim = new DateOnly(2026, 7, 31);
+
+        var candidatas = await lotes.CandidatasAsync(inicio, fim);
+        ExportacaoLoteTiss.AvisoDeGuiasSemConferencia(candidatas).Should().BeNull("as duas foram conferidas na baixa");
+        var grupos = ExportacaoLoteTiss.Agrupar(candidatas);
+        grupos.Select(g => g.Modelo).Should().BeEquivalentTo(
+            new ModeloDaGuiaTiss?[] { ModeloDaGuiaTiss.Consulta, ModeloDaGuiaTiss.SpSadt });
+
+        foreach (var grupo in grupos)
+        {
+            var lote = await lotes.CriarAsync(inicio, fim, "422631", convenioCodigo: grupo.ConvenioCodigo,
+                somenteCodigos: grupo.Guias.Select(g => g.Id).ToHashSet());
+            var xml = new TissExportService().GerarLoteXml(lote!.Codigos.ToList(), new DadosPrestador(), "1");
+            xml.Should().Contain(grupo.Modelo == ModeloDaGuiaTiss.Consulta ? "guiaConsulta" : "guiaSP-SADT")
+                .And.Contain("Dra. Fictícia " + grupo.Guias.Single().NumeroGuiaReal, "o XML leva o que foi conferido na baixa");
+        }
+    }
+
     [Fact]
     public async Task CriarLote_PorOperadora_SeparaAsGuias_ENaoPrendeAsDasOutras()
     {
