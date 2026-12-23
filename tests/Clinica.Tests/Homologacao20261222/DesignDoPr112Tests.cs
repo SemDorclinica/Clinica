@@ -25,6 +25,16 @@ public class DesignDoPr112Tests
     }
 
     [Fact]
+    public void D233_o_que_ja_saiu_mostra_a_segunda_via_e_o_menu_inteiros_na_janela_media()
+    {
+        File.ReadAllText(Path.Combine(Raiz(), "src/Clinica.Ui.Blazor/Telas/Recepcao/DocumentosDaRecepcao.razor"))
+            .Should().Contain("<div class=\"tabela-rolagem tabela-media so-estreita dc-saidas\">");
+        Css("telas/rec-documentos.css").Should().Contain(
+            ".pagina.rec-docs .dc-saidas > table.lista > tbody > tr > td:nth-child(2){grid-area:1 / 1 / auto / span 6}",
+            "o papel fica em cima, ao lado das ações, e a data desce");
+    }
+
+    [Fact]
     public void D222_a_reserva_da_bolinha_na_pagina_so_vale_na_janela_larga()
         => Css("telas/gestao-v2.css").Should().Contain(
             "@media (min-width:1025px){body:has(.navegacao-v2):has(.chat-flutuante) .pagina{padding-right:calc(48px + var(--space-4))}}");
