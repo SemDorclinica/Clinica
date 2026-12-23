@@ -199,11 +199,28 @@ const parteB = async () => {
       await form.getByLabel('E-mail').focus();
       await esperar(1200);
     };
-    const cadastrados = async () => (await vistos('Paciente cadastrado')).length;
+    const novoNome = () => 'Teste Mudo ' + Math.floor(100000 + Math.random() * 899999);
+    // Quem diz se gravou é a lista, numa página nova: o aviso "Paciente cadastrado" dura 4 s no servidor e vence
+    // com a resposta presa.
+    mkdirSync(fotos, { recursive: true });
+    const cadastrados = async nome => {
+      await entrar();
+      await pagina.getByLabel('Buscar paciente por nome, CPF ou telefone').fill(nome);
+      const linhas = pagina.locator('.quem-linha', { hasText: nome });
+      await linhas.first().waitFor({ timeout: 10000 }).catch(() => {});
+      await esperar(1000);
+      return linhas.count();
+    };
+    // O que a pessoa vê depois: a janela fecha e a ficha de quem foi cadastrado abre.
+    const abriuAFicha = async nome => {
+      await form.waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
+      return await form.count() === 0 && await pagina.getByRole('button', { name: 'Editar cadastro' }).first().waitFor({ timeout: 10000 })
+        .then(() => pagina.getByText(nome).first().isVisible(), () => false);
+    };
 
     // 1. Demora normal: três vezes, a resposta leva 4 s.
     await entrar();
-    await abrirFicha('Teste Mudo ' + Math.floor(Math.random() * 1e6));
+    await abrirFicha(novoNome());
     for (let i = 1; i <= 3; i++) {
       prender('volta');
       await form.getByLabel('E-mail').fill(`teste${i}@example.com`);
@@ -216,8 +233,9 @@ const parteB = async () => {
 
     // 2 e 3. A ida presa e a volta presa, com o Salvar no meio.
     for (const modo of ['ida', 'volta']) {
+      const nome = novoNome();
       await entrar();
-      await abrirFicha('Teste Mudo ' + Math.floor(Math.random() * 1e6));
+      await abrirFicha(nome);
       prender(modo);
       const inicio = await agora();
       const observacao = 'Digitado com a rede presa (' + modo + ')';
@@ -226,37 +244,44 @@ const parteB = async () => {
       await aviso.waitFor({ timeout: 16000 }).catch(() => {});
       const visto = (await vistos(FRASE))[0];
       const levou = visto ? ((visto.em - inicio) / 1000).toFixed(1) : null;
-      conferir(levou !== null && levou >= 9.5 && levou <= 12.5, `B (${modo}): o aviso aparece em até 12 s (${levou ?? 'não apareceu'})`);
+      // Os 10 s contam do último sinal do servidor, que pode ser de antes do clique (a janela aberta é um evento em
+      // curso). A demora que não avisa está na parte 1.
+      conferir(levou !== null && levou <= 12.5, `B (${modo}): o aviso aparece em até 12 s (${levou ?? 'não apareceu'})`);
       if (visto) {
-        mkdirSync(fotos, { recursive: true });
         await pagina.screenshot({ path: path.join(fotos, `servidor-mudo-${modo}-${largura}.png`) });
         const folga = await aviso.evaluate(n => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && n.scrollWidth <= n.clientWidth; });
         conferir(folga, `B (${modo}): o aviso cabe na tela`);
+        const fundo = await aviso.locator('.acao').evaluate(n => getComputedStyle(n).backgroundColor);
+        conferir(fundo === 'rgba(0, 0, 0, 0)', `B (${modo}): o Recarregar é lido sobre o vermelho do aviso (fundo ${fundo})`);
       }
       const salvar = form.getByRole('button', { name: /Salvar cadastro|Gravando|Salvando/ });
       for (let i = 0; i < 2; i++) await salvar.click({ timeout: 1500, force: true }).catch(() => {});
       soltar();
       await aviso.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
       conferir(await aviso.count() === 0, `B (${modo}): a resposta chegou e o aviso some`);
-      await pagina.getByText('Paciente cadastrado').first().waitFor({ timeout: 10000 }).catch(() => {});
-      await esperar(3000);
-      conferir(await cadastrados() === 1, `B (${modo}): o Salvar cadastra uma vez só (${await cadastrados()} de 1)`);
+      conferir(await abriuAFicha(nome), `B (${modo}): a janela fecha e a ficha de quem foi cadastrado abre`);
+      if (falhas.length) await pagina.screenshot({ path: path.join(fotos, `servidor-mudo-${modo}-depois-${largura}.png`) });
       conferir((await vistos('clique não chegou')).length === 0, `B (${modo}): o Salvar que chegou não pede outro clique`);
+      const gravados = await cadastrados(nome);
+      conferir(gravados === 1, `B (${modo}): o Salvar cadastra uma vez só (${gravados} de 1)`);
     }
 
     // 4. A resposta se perde de vez, com o resto da rede bom: aos 30 s a conexão fecha e a tela se refaz.
+    const nome = novoNome();
     await entrar();
-    await abrirFicha('Teste Mudo ' + Math.floor(Math.random() * 1e6));
+    await abrirFicha(nome);
     rede = 'perdida';
     await form.getByLabel('Observações do cadastro').fill('Digitado antes de a conexão fechar');
     await form.getByRole('button', { name: 'Salvar cadastro' }).click();
     await esperar(1000);
     rede = 'normal';
-    await pagina.getByText('Paciente cadastrado').nth(0).waitFor({ timeout: 60000 }).catch(() => {});
-    await esperar(3000);
-    conferir(await cadastrados() === 1 && await aviso.count() === 0, `B (perdida): a tela volta sozinha e o cadastro aparece uma vez (${await cadastrados()} de 1)`);
+    await form.waitFor({ state: 'hidden', timeout: 60000 }).catch(() => {});
+    conferir(await abriuAFicha(nome) && await aviso.count() === 0, 'B (perdida): a tela volta sozinha, sem o aviso, com a ficha aberta');
+    if (falhas.length) await pagina.screenshot({ path: path.join(fotos, `servidor-mudo-perdida-depois-${largura}.png`) });
     await pagina.getByRole('button', { name: 'Editar cadastro' }).first().click().catch(() => {});
     conferir(await form.waitFor({ timeout: 10000 }).then(() => true, () => false), 'B (perdida): a tela responde ao clique seguinte');
+    const gravados = await cadastrados(nome);
+    conferir(gravados === 1, `B (perdida): o cadastro fica gravado uma vez só (${gravados} de 1)`);
   } catch (erro) {
     conferir(false, 'B: ' + erro.message.split('\n')[0]);
     mkdirSync(fotos, { recursive: true });

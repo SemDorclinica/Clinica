@@ -7,7 +7,7 @@
 //      volta; o "Salvar e concluir sessão" depois da volta grava o texto INTEIRO — conferido no Histórico,
 //      que lê o que o servidor gravou (a tela, sozinha, mostrava o inteiro com o gravado cortado);
 //   3. o NAVEGADOR FECHADO no meio da queda (reteste de 23/12/2026): a cópia da aba morre com ele. Reaberta, a
-//      folha traz o que chegou e AVISA que o fim pode não ter chegado — e, sem queda, não avisa à toa.
+//      folha traz o que chegou e AVISA que o fim pode faltar — e, sem queda, não avisa à toa.
 // Uso: node tools/responsivo/evolucao-na-queda.mjs http://127.0.0.1:5199 [pasta da foto da falha]
 //      (MOTOR=webkit|chromium, padrão chromium). Precisa da prévia no ar, como o reconexao-da-gestao.mjs.
 import { mkdirSync } from 'node:fs';
@@ -125,7 +125,7 @@ try {
   const depoisDeFechar = await textoDoCampo();
   conferir(depoisDeFechar.includes(metade1 + metade2) && !depoisDeFechar.includes(perdido.trim()),
     `navegador fechado na queda: volta o que tinha chegado ("…${depoisDeFechar.slice(-60)}")`);
-  conferir(await esperarTexto(aviso, mensagem, 5000), 'navegador fechado na queda: a folha avisa que o fim pode não ter chegado');
+  conferir(await esperarTexto(aviso, mensagem, 5000), 'navegador fechado na queda: a folha avisa que o fim pode faltar');
   await digitar(' Reescrito.');
   await pagina.waitForTimeout(1500);
   const marcas = await pagina.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('clinica.evolucao')));
