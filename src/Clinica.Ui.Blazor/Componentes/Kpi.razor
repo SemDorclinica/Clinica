@@ -36,7 +36,7 @@
     <div class="kpi-valor @ClasseDoTamanho(Valor) @ClasseValor" title="@Valor">@Valor</div>
     @if (!string.IsNullOrWhiteSpace(Nota))
     {
-        <div class="kpi-nota">@Nota</div>
+        <div class="kpi-nota">@Formato.SemPartirDinheiro(Nota)</div>
     }
     @ChildContent
 </div>

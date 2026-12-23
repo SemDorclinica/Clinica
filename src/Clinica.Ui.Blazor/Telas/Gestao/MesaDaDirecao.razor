@@ -148,7 +148,7 @@
                                 <span class="mesa-ponto @Tom(item.Gravidade)"></span>
                                 <div class="mesa-pauta-texto">
                                     <b>@item.Titulo</b>
-                                    <span><em>@item.Modulo</em>@item.Detalhe</span>
+                                    <span><em>@item.Modulo</em>@Formato.SemPartirDinheiro(item.Detalhe)</span>
                                 </div>
                                 <div class="mesa-pauta-acoes">
                                     <button type="button" class="botao mini" @onclick="() => IrAsync(este.ChaveDestino)">@item.Acao</button>

@@ -21,6 +21,19 @@
 /* A célula "sem movimento" cobre cinco colunas: o .secundario (display:block) a tirava da tabela. */
 .pagina table.lista td.secundario{display:table-cell}
 @media (max-width:1180px){.resultado-grade{grid-template-columns:1fr}}
+/* Janela média (D236, homologação do PR 112): o valor fica numa linha só, e quem cede é o título da coluna. A conta aberta por
+   quem paga tem oito colunas e não cabe: usa a linha em dois andares (`tabela-media so-estreita`, clinica.css), sem ações. */
+@media (min-width:641px) and (max-width:900px){
+  .pagina table.lista.dre-tabela :is(th,td){padding-left:var(--space-2);padding-right:var(--space-2)}
+  .pagina table.lista.dre-tabela tr > :first-child{padding-left:var(--space-6)}
+  .pagina table.lista.dre-tabela thead th{white-space:normal;vertical-align:bottom}
+}
+@media (min-width:641px){@container tabela (max-width:1000px){
+  .pagina .tabela-media.resultado-pagadores > table.lista > tbody > tr > td:is(:nth-child(2),:nth-child(3),:nth-child(4)){grid-column:span 3}
+  .pagina .tabela-media.resultado-pagadores > table.lista > tbody > tr > td:nth-child(7){grid-column:span 2}
+  .pagina .tabela-media.resultado-pagadores > table.lista > tbody > tr > td:last-child{grid-area:auto / span 3;text-align:left}
+  .pagina .tabela-media.resultado-pagadores > table.lista > tbody > tr > td:last-child::before{content:attr(data-rotulo)}
+}}
 /* No celular o rótulo da linha é o título do cartão; o realce do subtotal e do total vai para o cartão inteiro. */
 @media (max-width:640px){
   .pagina table.lista.dre-tabela tbody th,.pagina table.lista.dre-tabela tbody tr.resultado-categoria th{display:block;width:100%;min-width:0;

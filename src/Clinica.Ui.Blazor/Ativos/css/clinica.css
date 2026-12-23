@@ -390,9 +390,12 @@ table.lista th.direita,table.lista td.direita{text-align:right}
 table.lista th.centro,table.lista td.centro{text-align:center}
 table.lista th{background:var(--cinza-50);text-transform:none}
 table.lista td{white-space:normal;vertical-align:middle}
-/* Dinheiro não quebra entre o "R$" e o número (Demonstrativos em 1024 mostrava "R$ / 1.890,00"):
-   a regra de cima vence o .numero por especificidade. Só nas telas de convênio, por enquanto. */
-.demonstrativos table.lista td.numero{white-space:nowrap}
+/* Dinheiro não quebra entre o "R$" e o número, em toda lista (D236, homologação do PR 112): a regra de cima vence o .numero
+   por especificidade. A nota embaixo do número continua quebrando; no celular vale a regra do cartão. */
+@media (min-width:641px){
+  table.lista td.numero{white-space:nowrap}
+  table.lista td.numero:not(.nao-quebra) :is(.secundario,.suave){white-space:normal}
+}
 table.lista td.nao-quebra{white-space:nowrap}
 table.lista th:first-child,table.lista td:first-child{padding-left:var(--space-6)}
 table.lista th:last-child,table.lista td:last-child{padding-right:var(--space-6)}
