@@ -138,6 +138,17 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     }
 
     /// <summary>
+    /// O navegador foi fechado antes de o fim do texto chegar (D155): não há o que recuperar, e o aviso vence o
+    /// "Recuperamos…" da carga, que sozinho dava a entender que o texto tinha voltado inteiro.
+    /// </summary>
+    public void FimDoTextoNaoChegou(DateTime escritoEm)
+    {
+        Mensagem = RascunhoAutomatico.FimNaoChegou(escritoEm);
+        MensagemEhErro = true;
+        Avisar();
+    }
+
+    /// <summary>
     /// ANTES DE GRAVAR (D155): o texto da evolução é o que está NA TELA, relido pelo editor — e o
     /// vazio não vai por cima de um rascunho com texto. Nulo = pode gravar; senão, a frase da recusa.
     /// </summary>
