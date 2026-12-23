@@ -251,36 +251,70 @@ window.gestaoWeb = {
   // D146 (homologação do PR 108, F8.2): o botão que abriu pode sumir com o que o formulário gravou (o "Fechar
   // sessão" sai da linha quando a sessão fecha), às vezes no desenho seguinte ao que fecha o formulário. Aí o foco
   // fica na MESMA linha da lista, no último controle dela (o "⋯"), e o próximo Tab segue para a linha seguinte.
+  // D267 (homologação do PR 112): o botão da Agenda se desliga enquanto a leitura corre, ANTES de a janela abrir. O foco
+  // já caiu no vazio e a janela não sabe de onde veio: vale o último controle usado fora dela. Na volta, se ele ainda
+  // está desligado, o foco espera no "⋯" da linha e volta a ele quando liga; se a linha saiu da lista, vai à seguinte.
   const focaveis = 'button:not([disabled]), a[href], input:not([disabled]):not([type=hidden]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-  const semFoco = () => document.activeElement === document.body || !document.activeElement;
-  let origem = null; // { modal, botao, linha }
-  let devolvido = null; // { botao, linha, ate }: o foco devolvido, vigiado por um instante
+  const semFoco = () => {
+    const atual = document.activeElement;
+    return !atual || atual === document.body || atual.disabled === true;
+  };
+  const podeFocar = controle => controle.isConnected && !controle.disabled;
+  const flutuante = el => el.closest('.modal, .menu-contexto, .rd-menu-lista, .kpi-menu-lista');
+  const registrar = botao => {
+    const linha = botao.closest('tr, li, [role=row]');
+    return { botao, linha, seguinte: linha && linha.nextElementSibling };
+  };
+  let ultimo = null; // { botao, linha, seguinte }: o último controle usado na página
+  let origem = null; // o mesmo, e a janela que ele abriu
+  let devolvido = null; // o mesmo, vigiado por um instante; `espera` é o "⋯" que segura o foco enquanto o botão não liga
   const naLinha = linha => {
     const opcoes = linha && linha.isConnected ? [...linha.querySelectorAll(focaveis)] : [];
-    const ultimo = opcoes[opcoes.length - 1];
-    if (ultimo) ultimo.focus();
+    const fim = opcoes[opcoes.length - 1] || null;
+    if (fim) fim.focus();
+    return fim;
   };
+  let devolvendo = false;
+  const devolver = de => {
+    de.espera = null;
+    devolvendo = true;
+    if (podeFocar(de.botao)) de.botao.focus();
+    else de.espera = naLinha(de.linha) || naLinha(de.seguinte);
+    devolvendo = false;
+  };
+  document.addEventListener('click', e => {
+    if (!e.target || !e.target.closest || flutuante(e.target)) return;
+    const controle = e.target.closest(focaveis);
+    ultimo = controle ? registrar(controle) : null;
+    devolvido = null;
+  }, true);
   document.addEventListener('focusin', e => {
-    const modal = e.target && e.target.closest ? e.target.closest('.modal') : null;
-    if (!modal || (origem && origem.modal === modal)) return;
+    if (!e.target || !e.target.closest) return;
+    if (!devolvendo) devolvido = null; // a pessoa andou: ninguém puxa o foco de volta
+    const modal = e.target.closest('.modal');
+    if (!modal) {
+      if (!flutuante(e.target)) ultimo = registrar(e.target);
+      return;
+    }
+    if (origem && origem.modal === modal) return;
     const antes = e.relatedTarget;
-    if (antes && !antes.closest('.modal')) origem = { modal, botao: antes, linha: antes.closest('tr, li, [role=row]') };
+    if (antes && antes.closest('.modal')) return;
+    if (antes && !flutuante(antes)) origem = { modal, ...registrar(antes) };
+    else if (ultimo && document.querySelectorAll('.modal').length === 1) origem = { modal, ...ultimo };
   });
   new MutationObserver(() => {
-    if (devolvido && !devolvido.botao.isConnected) {
-      const { linha, ate } = devolvido;
-      devolvido = null;
-      if (Date.now() < ate && semFoco()) naLinha(linha);
+    if (devolvido && Date.now() > devolvido.ate) devolvido = null;
+    if (devolvido) {
+      const esperando = devolvido.espera && devolvido.espera === document.activeElement && podeFocar(devolvido.botao);
+      if (esperando || semFoco()) devolver(devolvido);
     }
     if (!origem || origem.modal.isConnected) return;
-    const { botao, linha } = origem;
+    const de = origem;
     origem = null;
     if (!semFoco()) return;
-    if (botao.isConnected) {
-      botao.focus();
-      devolvido = { botao, linha, ate: Date.now() + 3000 };
-    } else naLinha(linha);
-  }).observe(document.body, { childList: true, subtree: true });
+    devolvido = { ...de, ate: Date.now() + 5000 };
+    devolver(devolvido);
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
 })();
 
 // Limite de texto (G1-D2/G14-D2/G1-D5): o campo com maxlength cortava em silêncio o que passava (um
