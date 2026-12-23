@@ -2,15 +2,26 @@
 //
 // 1) A posição: o menu nasce no ponto do clique e, se passar da borda da janela, é puxado para dentro (para a
 //    esquerda e para cima) — perto da borda direita ou de baixo ele abriria cortado. Medir o menu só dá depois
-//    de desenhado, então é aqui, não no C#.
+//    de desenhado, então é aqui, não no C#. Aberto pelo teclado não há ponto do clique (o navegador diz 0,0): o
+//    menu nasce embaixo do botão que o abriu (D268).
 // 2) O foco: o primeiro item habilitado recebe o foco, e as setas, Home e End andam entre os habilitados (o Enter
 //    é o clique nativo do botão). A decisão é na hora da tecla, como no conversa-do-whatsapp.js.
+//    Esc, Tab e a escolha devolvem o foco a quem abriu (D268, homologação do PR 112), como o ⋯ dos cartões (D168): sem
+//    isso o foco caía no começo da página.
 // 3) A seleção: o texto selecionado DENTRO do balão no instante do clique ("Copiar a seleção").
 
-const MARGEM = 8;
+const MARGEM = 8, RESPIRO = 4;
+let quemAbriu = null;
 
 export function posicionar(menu, x, y) {
     if (!menu) return;
+    const antes = document.activeElement;
+    if (!menu.contains(antes)) quemAbriu = antes && antes !== document.body ? antes : null;
+    if (x === 0 && y === 0 && quemAbriu) {
+        const botao = quemAbriu.getBoundingClientRect();
+        x = botao.left;
+        y = botao.bottom + RESPIRO;
+    }
     const largura = menu.offsetWidth, altura = menu.offsetHeight;
     const esquerda = Math.max(MARGEM, Math.min(x, window.innerWidth - largura - MARGEM));
     const topo = Math.max(MARGEM, Math.min(y, window.innerHeight - altura - MARGEM));
@@ -21,7 +32,16 @@ export function posicionar(menu, x, y) {
     if (!menu.dataset.ligado) {
         menu.dataset.ligado = '1';
         menu.addEventListener('keydown', andar);
+        menu.addEventListener('click', e => { if (e.target.closest('[role=menuitem]:not([aria-disabled=true])')) devolver(); });
     }
+}
+
+function devolver() {
+    const alvo = quemAbriu;
+    quemAbriu = null;
+    if (!alvo || !alvo.isConnected) return false;
+    alvo.focus();
+    return true;
 }
 
 function itens(menu) {
@@ -29,6 +49,10 @@ function itens(menu) {
 }
 
 function andar(e) {
+    if (e.key === 'Escape' || e.key === 'Tab') {
+        if (devolver()) e.preventDefault();
+        return;
+    }
     const lista = itens(e.currentTarget);
     if (lista.length === 0) return;
     const atual = lista.indexOf(document.activeElement);

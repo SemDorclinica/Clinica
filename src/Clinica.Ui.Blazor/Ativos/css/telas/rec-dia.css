@@ -129,10 +129,10 @@
   .rd-tabela.lista td.rd-col-acoes .botao{min-width:var(--space-12);min-height:var(--space-12)}
 }}
 
-/* ---------- O menu "⋯" da linha ---------- */
+/* ---------- O menu "⋯" da linha de Documentos (o da Agenda é o MenuDeContexto desde o D268) ---------- */
 .rd-menu{position:relative;display:inline-flex}
 /* FIXO, e não absoluto: a tabela rola por dentro (.tabela-rolagem) e cortava o menu, que virava
-   uma janelinha com rolagem própria (out/2026). A posição vem do clique (EstiloDoMenu). */
+   uma janelinha com rolagem própria (out/2026). A posição vem do clique. */
 .rd-menu-lista{position:fixed;z-index:30;display:flex;flex-direction:column;width:260px;max-height:calc(100vh - 16px);overflow-y:auto;
   background:var(--superficie);border:1px solid var(--borda);border-radius:var(--radius-control);
   box-shadow:var(--sombra-popup);padding:var(--space-1);text-align:left}
