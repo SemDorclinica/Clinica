@@ -8,7 +8,7 @@
 @using Clinica.Domain.Medidas
 @inherits TelaBase
 
-<Modal Titulo="Registrar medida" Subtitulo="@Paciente" Largura="pequeno" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="Registrar medida" Subtitulo="@Paciente" Largura="pequeno" AoFechar="AoFechar">
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="O que" Classe="largo">
@@ -30,12 +30,14 @@
         <Aviso Texto="@_erro" Tom="erro" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@_salvando" @onclick="RegistrarAsync">Registrar</button>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int PacienteId { get; set; }
     [Parameter] public string Paciente { get; set; } = string.Empty;
     [Parameter] public string? TipoInicial { get; set; }

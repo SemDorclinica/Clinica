@@ -13,7 +13,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(EhNova ? "Conta fixa nova" : "Editar conta fixa")"
+<Modal @ref="_modal" Titulo="@(EhNova ? "Conta fixa nova" : "Editar conta fixa")"
        Subtitulo="Aluguel, luz, contador, mensalidade de software. O molde não entra em total nenhum: quem entra é a conta prevista que ele gera."
        Largura="medio" AoFechar="AoFechar">
     <ChildContent>
@@ -75,7 +75,7 @@
         }
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || _carregando || _falha is not null || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite cadastrar conta fixa.")">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar conta fixa")
@@ -84,6 +84,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>0 = conta fixa nova.</summary>
     [Parameter] public int RecorrenteId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }

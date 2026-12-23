@@ -4,3 +4,8 @@
 .precos-particular-tabela td.numero{white-space:nowrap}
 /* Fora de vigência fica legível, mas recua: a pergunta da tela é "quanto cobra HOJE". */
 .precos-particular-tabela tr.precos-fora td:not(:last-child){color:var(--texto-secundario)}
+/* D265 (homologação do PR 112): até 900 px a linha fica em dois andares (`tabela-media so-estreita`, clinica.css), com
+   Editar e a lixeira à vista. A vigência com duas datas leva uma coluna a mais, que sai da situação. */
+@media (min-width:641px) and (max-width:900px){
+  .pagina .tabela-media > table.lista.precos-particular-tabela > tbody > tr > td:is(:nth-child(4),:nth-child(6)){grid-column:span 3}
+}

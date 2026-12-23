@@ -18,7 +18,7 @@
 @inject IServiceScopeFactory Escopos
 @inject IHostDaTela Host
 
-<Modal Titulo="@($"Registrar retorno do lote nº {NumeroLote}")"
+<Modal @ref="_modal" Titulo="@($"Registrar retorno do lote nº {NumeroLote}")"
        Subtitulo="Conforme o demonstrativo de análise da operadora, marque as guias GLOSADAS e informe o motivo. As demais serão consideradas aceitas. As glosas entram no Controle de glosas com o prazo de recurso correndo; a que já estava registrada mantém a data e o prazo, a não ser que a data deste retorno seja mais antiga."
        Largura="largo" AoFechar="AoFechar">
     <ChildContent>
@@ -105,7 +105,7 @@
     </ChildContent>
     <Rodape>
         <span class="fat-tiss-contagem">@(_linhas is null ? null : $"{_linhas.Count(l => l.Glosada)} de {Plural.Contar(_linhas.Count, "guia", "guias")} {Plural.Palavra(_linhas.Count(l => l.Glosada), "marcada como glosada", "marcadas como glosadas")}")</span>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="ConfirmarAsync" disabled="@(_linhas is null || _ocupado || !PodeGerenciar)"
                 title="@(PodeGerenciar ? null : "Seu acesso não permite registrar o retorno do lote.")">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Registrar retorno")
@@ -114,6 +114,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int LoteId { get; set; }
     [Parameter, EditorRequired] public int NumeroLote { get; set; }
     /// <summary>Gravou: devolve a frase do desfecho (quantas glosadas) para a tela confirmar.</summary>

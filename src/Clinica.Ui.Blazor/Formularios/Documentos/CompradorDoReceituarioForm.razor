@@ -12,7 +12,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<Modal Titulo="@(Tipo == TipoDocumentoClinico.ReceituarioControleEspecial ? "Dados do comprador" : "Dados do paciente")" Subtitulo="@Paciente.Nome" Largura="medio" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="@(Tipo == TipoDocumentoClinico.ReceituarioControleEspecial ? "Dados do comprador" : "Dados do paciente")" Subtitulo="@Paciente.Nome" Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         <p class="secundario">
             @DadosDoPacienteNoDocumento.Motivo(Tipo) fica gravado e a emissão continua.
@@ -65,13 +65,15 @@
         <Aviso Tom="erro" Texto="@_erro" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" disabled="@_gravando" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal" disabled="@_gravando">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@(_gravando || Falta(ReceituarioControleEspecialRegras.Nome))"
                 @onclick="GravarAsync">@(_gravando ? "Gravando…" : "Gravar na ficha e emitir")</button>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public Paciente Paciente { get; set; } = default!;
     /// <summary>O papel que está sendo emitido: decide o que a ficha precisa ter (DadosDoPacienteNoDocumento).</summary>
     [Parameter] public TipoDocumentoClinico Tipo { get; set; } = TipoDocumentoClinico.ReceituarioControleEspecial;

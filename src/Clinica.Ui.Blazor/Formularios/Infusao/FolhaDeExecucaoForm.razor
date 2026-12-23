@@ -16,7 +16,7 @@
 @inject IAssinaturaNaTela Assinatura
 @inject JanelasNaTela Janelas
 
-<Modal Titulo="@($"Folha de execução {_folha.Numero}")" Subtitulo="@_folha.Paciente" Largura="largo" AoFechar="FecharAsync">
+<Modal Titulo="@($"Folha de execução {_folha.Numero}")" Subtitulo="@_folha.Paciente" Largura="largo" AoFechar="FecharAsync" Alterado="false">
     <ChildContent>
         @if (_operacao is not null)
         {

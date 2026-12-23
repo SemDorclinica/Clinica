@@ -17,7 +17,7 @@
 @using Clinica.Application.Abstracoes
 @inherits TelaBase
 
-<Modal Titulo="Receber no balcão" Subtitulo="@Paciente" Largura="grande" AoFechar="FecharAsync">
+<Modal Titulo="Receber no balcão" Subtitulo="@Paciente" Largura="grande" AoFechar="FecharAsync" Alterado="false">
     <ChildContent>
         <p class="secundario">As contas vencidas deste paciente. Receber aqui grava no caixa pelo mesmo caminho do Financeiro — com a forma de pagamento que o paciente está usando agora.</p>
         @if (_naoVerificado)

@@ -16,7 +16,7 @@
 @inject IJSRuntime JS
 
 <Modal Titulo="Foto do paciente" Subtitulo="@(string.IsNullOrWhiteSpace(NomePaciente) ? "Novo cadastro" : NomePaciente)"
-       Largura="medio" AoFechar="AoFechar">
+       Largura="medio" AoFechar="AoFechar" Alterado="false">
     <ChildContent>
         <p class="campo-dica">Enquadre o rosto no círculo, com o paciente de frente e boa luz. A área mostrada é exatamente a que será gravada.</p>
 

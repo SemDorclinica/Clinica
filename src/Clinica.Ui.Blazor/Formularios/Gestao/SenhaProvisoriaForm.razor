@@ -13,7 +13,7 @@
 @namespace Clinica.Ui.Blazor.Formularios
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="Redefinir senha" Subtitulo="@($"Senha provisória para {Nome}. A troca é feita no programa da clínica, no computador: o portal só aceita a senha depois de trocada.")"
+<Modal @ref="_modal" Titulo="Redefinir senha" Subtitulo="@($"Senha provisória para {Nome}. A troca é feita no programa da clínica, no computador: o portal só aceita a senha depois de trocada.")"
        Largura="pequeno" AoFechar="AoFechar">
     <ChildContent>
         <div class="campos ac-senha">
@@ -29,7 +29,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="DefinirAsync" disabled="@(_salvando || !PodeGerenciar)"
                 title="@(PodeGerenciar ? null : "Seu acesso não permite gerenciar usuários.")">
             <Icone Nome="cadeado" />@(_salvando ? "Gravando…" : "Definir senha provisória")
@@ -38,6 +38,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int UsuarioId { get; set; }
     [Parameter, EditorRequired] public string Nome { get; set; } = string.Empty;
     /// <summary>A pessoa lê prontuário: a senha provisória pede o mínimo maior (R5-D1).</summary>

@@ -15,7 +15,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="Registrar glosa da guia" Subtitulo="@Descricao" Largura="@(_guiaAberto ? "largo" : "medio")" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="Registrar glosa da guia" Subtitulo="@Descricao" Largura="@(_guiaAberto ? "largo" : "medio")" AoFechar="AoFechar">
     <ChildContent>
         @if (_glosaEmAberto is { } emAberto)
         {
@@ -89,7 +89,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao perigo" @onclick="RegistrarAsync" disabled="@(_ocupado || !PodeGlosar || (_glosaEmAberto is not null && !_trocar))"
                 title="@(!PodeGlosar ? "Seu acesso não permite registrar glosa." : _glosaEmAberto is not null && !_trocar ? "Marque \"Trocar a glosa em aberto por esta\" para trocar." : null)">
             <Icone Nome="alerta" />@(_ocupado ? "Gravando…" : _glosaEmAberto is null ? "Registrar glosa" : "Trocar a glosa")
@@ -98,6 +98,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int CodigoId { get; set; }
     [Parameter, EditorRequired] public string Descricao { get; set; } = string.Empty;
     [Parameter] public EventCallback AoConcluir { get; set; }

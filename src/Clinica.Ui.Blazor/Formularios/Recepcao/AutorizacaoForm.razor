@@ -11,7 +11,7 @@
 @using Clinica.Domain.Regras
 @inherits TelaBase
 
-<Modal Titulo="@(AutorizacaoId is null ? "Nova autorização" : "Editar autorização")" Largura="medio" AoFechar="AoFechar"
+<Modal @ref="_modal" Titulo="@(AutorizacaoId is null ? "Nova autorização" : "Editar autorização")" Largura="medio" AoFechar="AoFechar"
        Subtitulo="As sessões que o convênio autorizou. O consumo é contado sozinho pelos atendimentos dentro da vigência.">
     <ChildContent>
         @if (_carregando)
@@ -47,12 +47,14 @@
         <Aviso Texto="@_erro" Tom="erro" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@(_salvando || _carregando || !Pode(Permissao.EditarPaciente))" @onclick="SalvarAsync">Gravar</button>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int PacienteId { get; set; }
     /// <summary>Nula = nova senha.</summary>
     [Parameter] public int? AutorizacaoId { get; set; }

@@ -15,7 +15,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="Quais materiais foram usados?" Subtitulo="@_contexto" Largura="grande" AoFechar="Fechar">
+<Modal @ref="_modal" Titulo="Quais materiais foram usados?" Subtitulo="@_contexto" Largura="grande" AoFechar="Fechar">
     <ChildContent>
         @if (_falha is not null)
         {
@@ -29,7 +29,8 @@
         {
             <p class="texto-secundario">Informe as quantidades na unidade de consumo e os lotes utilizados. Materiais já registrados aparecem preenchidos para conferência.</p>
             <Campo Rotulo="Buscar produto por nome ou código" Dica="O filtro mantém as quantidades preenchidas. Use Outro lote quando o mesmo produto veio de mais de um lote.">
-                <div class="busca"><Icone Nome="busca" /><input class="campo" @bind="_busca" @bind:event="oninput" maxlength="120" /></div>
+                @* procurar na lista não é digitar no formulário: não conta para a pergunta de fechar *@
+                <div class="busca" @oninput:stopPropagation="true" @onchange:stopPropagation="true"><Icone Nome="busca" /><input class="campo" @bind="_busca" @bind:event="oninput" maxlength="120" /></div>
             </Campo>
             @if (Filtradas.Count == 0)
             {
@@ -64,7 +65,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="Fechar">Fechar</button>
+        <FecharDoFormulario Janela="_modal">Fechar</FecharDoFormulario>
         @if (_falha is null && _rotuloConfirmar is not null)
         {
             <button type="button" class="botao primario" @onclick="ConfirmarAsync" disabled="@(_carregando || _salvando || !_podeConfirmar)">
@@ -75,6 +76,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int AgendamentoId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
@@ -168,6 +171,7 @@
                 .RegistrarMateriaisAsync(AgendamentoId, SessaoUsuario.Atual.UsuarioId, _pedido!);
             MostrarRegistro(registro);
             _gravou = true;
+            _modal?.MarcarGravado();
             await RelerDepoisDeGravarAsync();
         }
         catch (Exception ex)

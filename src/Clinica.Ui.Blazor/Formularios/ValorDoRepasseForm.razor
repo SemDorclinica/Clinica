@@ -23,7 +23,7 @@
 @inject IServiceScopeFactory Escopos
 @inject IJSRuntime Js
 
-<Modal Titulo="@Titulo"
+<Modal @ref="_modal" Titulo="@Titulo"
        Subtitulo="@($"Valor por atendimento a partir de {Formato.MesNaFrase(Mes)}. Os meses anteriores não mudam.")" Largura="gaveta" AoFechar="AoFechar">
     <ChildContent>
         @if (_carregando)
@@ -138,7 +138,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || _carregando || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite mexer nos repasses.")">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar")
@@ -147,6 +147,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int ProfissionalId { get; set; }
     [Parameter, EditorRequired] public string Profissional { get; set; } = string.Empty;
     /// <summary>A coluna clicada. Na coluna Consulta o formulário deixa escolher a consulta de especialidade.</summary>

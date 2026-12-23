@@ -7,7 +7,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<Modal Titulo="Registrar infusão realizada" Subtitulo="@Paciente" Largura="grande" AoFechar="FecharAsync">
+<Modal @ref="_modal" Titulo="Registrar infusão realizada" Subtitulo="@Paciente" Largura="grande" AoFechar="FecharAsync">
     <ChildContent>
         @if (_salvando)
         {
@@ -62,12 +62,14 @@
         <Aviso Texto="@_estado.Mensagem" Tom="atencao" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" disabled="@_salvando" @onclick="FecharAsync">Cancelar</button>
+        <FecharDoFormulario Janela="_modal" disabled="@_salvando">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@(_salvando || _estado.Carregando)" @onclick="SalvarAsync">Salvar registro e revisar assinatura</button>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int PacienteId { get; set; }
     [Parameter, EditorRequired] public string Paciente { get; set; } = string.Empty;
     [Parameter] public int? AgendamentoId { get; set; }

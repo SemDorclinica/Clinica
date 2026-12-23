@@ -232,7 +232,7 @@
 
 @if (_adiando is { } adiar)
 {
-    <Modal Titulo="Adiar" Subtitulo="@adiar.Titulo" Largura="pequeno" AoFechar="FecharDecisao">
+    <Modal @ref="_modalDeAdiar" Titulo="Adiar" Subtitulo="@adiar.Titulo" Largura="pequeno" AoFechar="FecharDecisao">
         <ChildContent>
             <div class="mesa-prazos" role="group" aria-label="Voltar em">
                 @foreach (var (rotulo, dias) in Prazos)
@@ -248,14 +248,14 @@
             <p class="campo-dica">Vale para todos que abrem a Visão geral.</p>
         </ChildContent>
         <Rodape>
-            <button type="button" class="botao" @onclick="FecharDecisao">Cancelar</button>
+            <FecharDoFormulario Janela="_modalDeAdiar">Cancelar</FecharDoFormulario>
             <button type="button" class="botao primario" @onclick="AdiarAsync" disabled="@_ocupado"><Icone Nome="check" />@(_ocupado ? "Gravando…" : "Adiar o item")</button>
         </Rodape>
     </Modal>
 }
 @if (_dispensando is { } dispensar)
 {
-    <Modal Titulo="Dispensar" Subtitulo="@dispensar.Titulo" Largura="pequeno" AoFechar="FecharDecisao">
+    <Modal @ref="_modalDeDispensar" Titulo="Dispensar" Subtitulo="@dispensar.Titulo" Largura="pequeno" AoFechar="FecharDecisao">
         <ChildContent>
             <Campo Rotulo="Motivo" Obrigatorio="true" Erro="@_erroDecisao" Dica="@($"O item volta se o problema mudar, ou em {RegraDaPauta.DiasDaDispensa} dias.")">
                 <textarea class="campo" rows="3" maxlength="@RegraDaPauta.MotivoMaximo" @bind="_motivo" @bind:event="oninput"></textarea>
@@ -263,7 +263,7 @@
             <p class="campo-dica">Vale para todos que abrem a Visão geral. Seu nome e o motivo ficam na auditoria.</p>
         </ChildContent>
         <Rodape>
-            <button type="button" class="botao" @onclick="FecharDecisao">Cancelar</button>
+            <FecharDoFormulario Janela="_modalDeDispensar">Cancelar</FecharDoFormulario>
             <button type="button" class="botao primario" @onclick="DispensarAsync" disabled="@_ocupado"><Icone Nome="check" />@(_ocupado ? "Gravando…" : "Dispensar o item")</button>
         </Rodape>
     </Modal>
@@ -274,6 +274,9 @@
 }
 
 @code {
+    private Modal? _modalDeDispensar;
+    private Modal? _modalDeAdiar;
+
     [Inject] private Clinica.Application.Abstracoes.ILeituraParalela Paralela { get; set; } = default!;
 
     private const int PautaVisivel = 6;
