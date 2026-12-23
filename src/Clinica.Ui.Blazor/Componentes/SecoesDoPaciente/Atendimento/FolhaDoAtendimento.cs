@@ -97,6 +97,25 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     /// rascunho automático continua guardando; a pergunta evita a saída sem querer.
     /// </summary>
     public bool TemAlteracaoNaoGravada => Carregada && PodeEditarProntuario && _semAlteracao is not null && ConteudoAtual() != _semAlteracao;
+
+    // D256: a evolução e o mapa como estão NO PRONTUÁRIO (nulo = ainda não há evolução gravada).
+    private string? _noProntuario;
+    private string? _mapaNoProntuario;
+
+    /// <summary>
+    /// D256 (homologação 23/12): há o que gravar E é diferente do que já está no prontuário — conta o rascunho
+    /// recuperado e o mapa. Perguntar só <see cref="TemAlgoParaGravar"/> tratava a sessão já escrita por outro como
+    /// texto novo: quem concluía sem tocar em nada gravava de novo, e o registro passava para o nome dele.
+    /// </summary>
+    public bool TemMudancaParaGravar => TemAlgoParaGravar
+        && (_noProntuario is null || Comparavel(ConteudoAtual()) != _noProntuario
+            || (Mapa is { } mapa && mapa.Fotografia() != _mapaNoProntuario));
+
+    // Sem formatação é "" quando vem do editor e nulo quando vem do banco: a mesma coisa.
+    private static string Comparavel(string conteudo) => ConteudoDoRascunho.Ler(conteudo) is { } c
+        ? (c with { TextoEvolucaoFormatado = string.IsNullOrEmpty(c.TextoEvolucaoFormatado) ? null : c.TextoEvolucaoFormatado }).Serializar()
+        : conteudo;
+
     private string? _conferenciaAnterior;
     // D145: a folha como estava quando o Salvar recusou; mudou o que está nela, a frase da recusa sai.
     private string? _conteudoDaRecusa;
@@ -427,6 +446,9 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
                 Rascunho.Limpar(ctx.DataDoHorario, DateOnly.FromDateTime(DateTime.Today));
                 UltimaGravacao = string.Empty;
             }
+            // D256: lido ANTES de o rascunho recuperado entrar — é com o prontuário que o Concluir compara.
+            _noProntuario = doHorario is null ? null : Comparavel(ConteudoAtual());
+            _mapaNoProntuario = mapa?.Fotografia();
             // O rascunho só vence o que está salvo quando é MAIS NOVO que a última gravação.
             RascunhoGuardadoEm = null;
             var recuperado = false;
@@ -674,6 +696,8 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             _horarioDaEvolucao = salva.AgendamentoId;
             GravouNaUltimaTentativa = true;
             _semAlteracao = ConteudoAtual();
+            _noProntuario = Comparavel(_enviadoAoSalvar);
+            _mapaNoProntuario = Mapa?.Fotografia();
             UltimaGravacao = $"Última gravação às {DateTime.Now:HH':'mm}";
             // No prontuário: a cópia local da aba sai (só se ainda for o texto salvo).
             if (Editor is { } editorSalvo) await editorSalvo.ApagarCopiaAsync(salva.TextoEvolucao);

@@ -273,6 +273,116 @@ public sealed class FinalizarDoMedicoGerenteTests : IClassFixture<BancoDasTelas>
         }
     }
 
+    // D256 (homologação 23/12): a sessão que o Prof. A já escreveu e o gerente B conclui sem tocar em nada era tratada
+    // como texto novo: gravava de novo, o registro passava para o nome do gerente e nascia uma "correção".
+    [Theory(Timeout = 120_000)]
+    [InlineData(false)]
+    [InlineData(true)] // o mapa e a formatação também não são "texto novo"
+    public async Task D256_gerente_conclui_a_sessao_ja_escrita_por_outro_sem_virar_o_autor(bool comMapaEFormatacao)
+    {
+        var (paciente, agendamento, autor) = Semear();
+        await EscreverAsync(paciente, agendamento, autor, comMapaEFormatacao);
+        new SessaoUsuario().Entrar(Usuario(PerfilAcesso.Gerente, OutroProfissional()));
+        using var ctx = Contexto();
+        var tela = Abrir(ctx, paciente, agendamento);
+        var dialogos = ctx.Services.GetRequiredService<Dialogos>();
+
+        tela.WaitForAssertion(() => Assert.True(Botao(tela, "Concluir sessão") is { } b && !b.HasAttribute("disabled")), Prazo);
+        tela.WaitForAssertion(() => Assert.NotEmpty(tela.FindComponents<EditorTextoClinico>()), Prazo);
+        Botao(tela, "Concluir sessão")!.Click();
+        await PerguntaAsync(dialogos);
+        Assert.Equal(FinalizacaoDaSessao.PerguntaGerenteTitulo, dialogos.Atual!.Titulo);
+        await tela.InvokeAsync(() => dialogos.Responder(dialogos.Atual!, true));
+
+        tela.WaitForAssertion(() => Assert.Contains("Sessão concluída", tela.Markup), Prazo);
+        using var db = Db();
+        Assert.NotNull(db.Agendamentos.AsNoTracking().Single(a => a.Id == agendamento.Id).FimAtendimentoEm);
+        var evolucao = db.Evolucoes.AsNoTracking().Single(e => e.PacienteId == paciente.Id);
+        Assert.Equal(autor, evolucao.ProfissionalId);
+        Assert.Equal(TextoDoAutor, evolucao.TextoEvolucao);
+        Assert.Empty(db.VersoesEvolucao.AsNoTracking().Where(v => v.EvolucaoId == evolucao.Id));
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task D256_com_texto_novo_o_gerente_grava_no_nome_dele_e_a_versao_do_autor_fica()
+    {
+        var (paciente, agendamento, autor) = Semear();
+        await EscreverAsync(paciente, agendamento, autor, comMapaEFormatacao: false);
+        var direcao = OutroProfissional();
+        new SessaoUsuario().Entrar(Usuario(PerfilAcesso.Gerente, direcao));
+        using var ctx = Contexto();
+        var tela = Abrir(ctx, paciente, agendamento);
+        var dialogos = ctx.Services.GetRequiredService<Dialogos>();
+
+        tela.WaitForAssertion(() => Assert.True(Botao(tela, "Concluir sessão") is { } b && !b.HasAttribute("disabled")), Prazo);
+        await DigitarAsync(tela, TextoDoAutor + " Complemento da direção.");
+        Botao(tela, "Concluir sessão")!.Click();
+        await PerguntaAsync(dialogos);
+        Assert.Equal(FinalizacaoDaSessao.PerguntaGerenteSalvaTitulo, dialogos.Atual!.Titulo);
+        await tela.InvokeAsync(() => dialogos.Responder(dialogos.Atual!, true));
+
+        tela.WaitForAssertion(() => Assert.Contains("Sessão concluída", tela.Markup), Prazo);
+        using var db = Db();
+        var evolucao = db.Evolucoes.AsNoTracking().Single(e => e.PacienteId == paciente.Id);
+        Assert.Equal(direcao, evolucao.ProfissionalId);
+        Assert.Equal(TextoDoAutor + " Complemento da direção.", evolucao.TextoEvolucao);
+        Assert.Equal(autor, db.VersoesEvolucao.AsNoTracking().Single(v => v.EvolucaoId == evolucao.Id).ProfissionalId);
+    }
+
+    // A trava do serviço: por qualquer porta, gravar o mesmo conteúdo não troca o autor. O mapa é conteúdo.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task D256_o_servico_so_troca_o_autor_quando_o_conteudo_muda(bool mudaOTexto, bool mudaOMapa)
+    {
+        var (paciente, agendamento, autor) = Semear();
+        var id = await EscreverAsync(paciente, agendamento, autor, comMapaEFormatacao: true);
+        var direcao = OutroProfissional();
+
+        using (var db = Db())
+            await new ProntuarioService(new ClinicaRepositorio(db)).SalvarAsync(
+                Escrita(paciente, agendamento, direcao, id, mudaOTexto ? TextoDoAutor + " Mudou." : TextoDoAutor),
+                "direcao", mapa: MapaEscrito(mudaOMapa ? .5 : .4));
+
+        using var conferencia = Db();
+        var evolucao = conferencia.Evolucoes.AsNoTracking().Single(e => e.Id == id);
+        var mudou = mudaOTexto || mudaOMapa;
+        Assert.Equal(mudou ? direcao : autor, evolucao.ProfissionalId);
+        Assert.Equal(mudou ? 1 : 0, conferencia.VersoesEvolucao.AsNoTracking().Count(v => v.EvolucaoId == id));
+    }
+
+    private const string TextoDoAutor = "Sessão escrita pelo profissional que atendeu.";
+
+    private static Evolucao Escrita(Paciente paciente, Agendamento agendamento, int profissionalId, int id, string texto) => new()
+    {
+        Id = id, PacienteId = paciente.Id, AgendamentoId = agendamento.Id, ProfissionalId = profissionalId,
+        Data = DateOnly.FromDateTime(agendamento.DataHora), TextoEvolucao = texto
+    };
+
+    private static MapaCorporal MapaEscrito(double x) => new()
+    {
+        Observacoes = "Pontos da sessão",
+        Pontos = [new PontoMapa { Face = FaceCorpo.Frente, X = x, Y = .6, Nome = "VB34", Ordem = 1 }]
+    };
+
+    private async Task<int> EscreverAsync(Paciente paciente, Agendamento agendamento, int autor, bool comMapaEFormatacao)
+    {
+        using var db = Db();
+        var dados = Escrita(paciente, agendamento, autor, 0, TextoDoAutor);
+        if (comMapaEFormatacao)
+            dados.TextoEvolucaoFormatado = TextoFormatado.Guardar([new TrechoTexto("Sessão", Negrito: true), new TrechoTexto(TextoDoAutor["Sessão".Length..])]);
+        return (await new ProntuarioService(new ClinicaRepositorio(db)).SalvarAsync(dados, "autor",
+            mapa: comMapaEFormatacao ? MapaEscrito(.4) : null)).Id;
+    }
+
+    /// <summary>A pergunta mora em OUTRO componente: abrir não redesenha esta tela, então se confere de tempo em tempo.</summary>
+    private static async Task PerguntaAsync(Dialogos dialogos)
+    {
+        for (var ate = DateTime.UtcNow + Prazo; dialogos.Atual is null && DateTime.UtcNow < ate;) await Task.Delay(50);
+        Assert.NotNull(dialogos.Atual);
+    }
+
     private int OutroProfissional()
     {
         using var db = Db();
