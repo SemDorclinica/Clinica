@@ -55,6 +55,24 @@ public class RodapeDoAtendimentoLivreDaBolinhaTests
         bloco.Should().Contain(FolgaCelular);
     }
 
+    /// <summary>
+    /// D262: em janela larga a folha do atendimento termina acima da faixa da bolinha e o rodapé já fica livre. Erguer a
+    /// bolinha e somar a folga (D190) tirava 120 px do texto da evolução. A posição arrastada não sai da faixa.
+    /// </summary>
+    [Fact]
+    public void Na_folha_em_janela_larga_a_bolinha_volta_ao_canto_e_a_evolucao_recupera_a_altura()
+    {
+        var chat = Css("chat-equipe.css");
+        const string medida = "@media (min-width:901px) and (min-height:500px){";
+        var inicio = chat.IndexOf(medida, StringComparison.Ordinal);
+        inicio.Should().BeGreaterThan(chat.IndexOf(FolgaLarga, StringComparison.Ordinal), "a regra da folha só vence vindo depois");
+        var bloco = chat[inicio..chat.IndexOf("\n}", inicio, StringComparison.Ordinal)];
+        // Com um formulário aberto por cima, o rodapé dele continua mandando.
+        bloco.Should().Contain("body:has(.na-folha .at-rodape):not(:has(.modal-rodape)){--chat-piso:0px}");
+        bloco.Should().Contain("body:has(.chat-flutuante):has(.at-rodape) .pagina.na-folha{padding-bottom:calc(var(--space-6) + 56px + var(--space-4))}");
+        bloco.Should().Contain("body:has(.na-folha .at-rodape) .chat-flutuante{--chat-teto:var(--space-6)}");
+    }
+
     [Fact]
     public void O_rodape_que_ergue_a_bolinha_e_o_preso_da_secao_atendimento()
     {
