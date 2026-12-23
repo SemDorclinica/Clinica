@@ -273,10 +273,17 @@ public sealed class CampanhaService
 
     private static void Responder(ContatoCampanha contato, string? comentario)
     {
+        var dito = string.IsNullOrWhiteSpace(comentario) ? null : comentario.Trim();
+        // D253: a MESMA resposta outra vez (o clique duplo) não é resposta nova — a hora continua sendo a da primeira.
+        if (contato is { Status: StatusContato.Respondido, RespondidoEm: not null } && (dito is null || dito == contato.Comentario)) return;
+        // D253: sem aviso nenhum, o EnviadoEm é só a cópia da hora da resposta (D85) e acompanha a resposta nova. Parado na
+        // primeira, a linha passava a dizer "WhatsApp enviado" de um aviso que nunca saiu.
+        var nuncaAvisado = string.IsNullOrWhiteSpace(contato.EnviadoPor)
+            && (contato.EnviadoEm is null || contato.EnviadoEm == contato.RespondidoEm);
         contato.Status = StatusContato.Respondido;
         contato.RespondidoEm = DateTime.Now;
-        contato.EnviadoEm ??= contato.RespondidoEm;
-        if (!string.IsNullOrWhiteSpace(comentario)) contato.Comentario = comentario.Trim();
+        if (nuncaAvisado) contato.EnviadoEm = contato.RespondidoEm;
+        if (dito is not null) contato.Comentario = dito;
     }
 
     // ==================== A confirmação de UM horário, sem depender da rodada (25/10) ====================

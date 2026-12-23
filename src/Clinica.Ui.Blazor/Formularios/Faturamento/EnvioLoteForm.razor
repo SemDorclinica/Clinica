@@ -12,7 +12,7 @@
 @namespace Clinica.Ui.Blazor.Formularios
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(SoProtocolo ? $"Corrigir o protocolo do lote nº {NumeroLote}" : $"Marcar lote nº {NumeroLote} como enviado")"
+<Modal @ref="_modal" Titulo="@(SoProtocolo ? $"Corrigir o protocolo do lote nº {NumeroLote}" : $"Marcar lote nº {NumeroLote} como enviado")"
        Subtitulo="@(SoProtocolo ? "O protocolo é o número que a operadora deu ao receber o lote. A data do envio não muda." : "Registre quando o lote foi entregue à operadora (portal/webservice) e o protocolo devolvido por ela.")"
        Largura="pequeno" AoFechar="AoFechar">
     <ChildContent>
@@ -32,7 +32,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="ConfirmarAsync" disabled="@(_ocupado || !PodeGerenciar)"
                 title="@(PodeGerenciar ? null : "Seu acesso não permite registrar o envio do lote.")">
             <Icone Nome="@(SoProtocolo ? "editar" : "enviar")" />@(_ocupado ? "Gravando…" : SoProtocolo ? "Corrigir protocolo" : "Marcar enviado")
@@ -41,6 +41,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int LoteId { get; set; }
     [Parameter, EditorRequired] public int NumeroLote { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }

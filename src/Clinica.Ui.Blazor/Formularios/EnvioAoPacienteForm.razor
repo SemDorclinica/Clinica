@@ -21,7 +21,7 @@
 @if (_destinos is { } d)
 {
     <Modal Titulo="@(AposEmitir ? "Enviar agora ao paciente?" : "Enviar ao paciente")" Subtitulo="@($"{d.Documento} · {d.Paciente}")"
-           Largura="medio" AoFechar="AoFechar">
+           Largura="medio" AoFechar="AoFechar" Alterado="false">
         <ChildContent>
             <div class="con-envio">
                 @foreach (var o in d.Opcoes)

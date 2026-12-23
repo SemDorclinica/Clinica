@@ -24,6 +24,15 @@ body:has(.chat-flutuante) .pagina{padding-bottom:calc(var(--space-6) + 56px + va
 /* D190: com a bolinha erguida pelo rodapé da evolução, a folga cresce junto. No fim da rolagem o rodapé deixa de
    ficar preso e sobe com a página: assim ele para acima da bolinha, e não embaixo dela. */
 body:has(.chat-flutuante):has(.at-rodape) .pagina{padding-bottom:calc(var(--chat-piso) + 56px + var(--space-4))}
+/* D262 (homologação do PR 112): na folha do atendimento em janela larga (tela-paciente.css, mesma medida) a página
+   não rola: ela termina acima da faixa da bolinha e o rodapé da evolução já fica livre. Erguer a bolinha e somar a
+   folga tirava 120 px do texto da evolução. Ela volta ao canto, a folga volta à geral, e a posição arrastada não
+   sai da faixa (--chat-teto) para não parar em cima de um botão da folha. */
+@media (min-width:901px) and (min-height:500px){
+  body:has(.na-folha .at-rodape):not(:has(.modal-rodape)){--chat-piso:0px}
+  body:has(.chat-flutuante):has(.at-rodape) .pagina.na-folha{padding-bottom:calc(var(--space-6) + 56px + var(--space-4))}
+  body:has(.na-folha .at-rodape) .chat-flutuante{--chat-teto:var(--space-6)}
+}
 /* D9 (homologação 18/12, Agenda sem o menu v2 a 1280): o ⋯ de cada linha da Agenda do dia fica na borda direita,
    e a linha parada no canto de baixo ficava sob a bolinha antes de rolar. A página da agenda reserva a coluna da
    bolinha (a borda dela, o tamanho e um respiro), como a v2 reserva em toda página. Só onde a linha é uma linha de

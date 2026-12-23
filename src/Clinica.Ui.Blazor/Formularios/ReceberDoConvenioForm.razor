@@ -6,8 +6,8 @@
 @using Clinica.Application.Modelos
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@($"Registrar pagamento · {Linha.Convenio}")" Largura="medio" AoFechar="FecharAsync"
-       Subtitulo="@($"Atendimentos de {Formato.MesNaFrase(Linha.Mes)}{(Linha.VenceEm is { } v ? $" · vence em {Formato.Data(v)}" : null)} ({Linha.Prazo})")">
+<Modal @ref="_modal" Titulo="@($"Registrar pagamento · {Linha.Convenio}")" Largura="medio" AoFechar="FecharAsync"
+       Subtitulo="@($"Atendimentos de {Formato.MesNaFrase(Linha.Mes)}{(Linha.VenceEm is { } v ? $" · vence em {Formato.Data(v)}" : null)} ({Linha.Prazo})")" Alterado="@(_pago ? false : null)">
     <ChildContent>
         <div class="receber-previsto">
             <span>Produzido pela tabela</span>
@@ -35,7 +35,7 @@
         <Aviso Tom="@(_pago ? "atencao" : "erro")" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="FecharAsync">@(_pago ? "Fechar" : "Cancelar")</button>
+        <FecharDoFormulario Janela="_modal">@(_pago ? "Fechar" : "Cancelar")</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || _pago || !PodeEditar)" title="@(PodeEditar ? null : "Seu acesso não permite lançar no caixa.")">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Registrar pagamento")
         </button>
@@ -43,6 +43,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public LinhaDoAReceber Linha { get; set; } = default!;
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }

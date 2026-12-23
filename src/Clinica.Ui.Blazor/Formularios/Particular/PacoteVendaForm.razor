@@ -22,7 +22,7 @@
 @inject Dialogos Dialogos
 @inject FormulariosDoPaciente Formularios
 
-<Modal Titulo="Vender pacote" Largura="grande" AoFechar="AoFechar"
+<Modal @ref="_modal" Titulo="Vender pacote" Largura="grande" AoFechar="AoFechar"
        Subtitulo="O valor vem do catálogo e continua editável: desconto no balcão é regra, não exceção. Sessões e validade são copiadas do pacote escolhido.">
     <ChildContent>
         <div class="campos">
@@ -64,7 +64,7 @@
 
         <div class="campos">
             <Campo Rotulo="Data da compra">
-                <input type="date" class="campo" @bind="_dataCompra" />
+                <CampoDeData @bind-Valor="_dataCompra" />
             </Campo>
             <Campo Rotulo="Valor cobrado" Dica="@PacotesNaTela.DicaDoValor(_valorCobrado, _pacote?.Valor)">
                 <input class="campo valor" @bind="_valorCobrado" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="Ex.: 1.500,00" />
@@ -96,7 +96,7 @@
                 <Campo Rotulo="Parcelas · 1º vencimento">
                     <div class="venda-parcelas">
                         <input class="campo" @bind="_parcelas" @bind:event="oninput" maxlength="2" inputmode="numeric" aria-label="Parcelas" />
-                        <input type="date" class="campo" @bind="_primeiroVencimento" aria-label="Primeiro vencimento" />
+                        <CampoDeData @bind-Valor="_primeiroVencimento" aria-label="Primeiro vencimento" />
                     </div>
                 </Campo>
             }
@@ -131,7 +131,7 @@
         <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@(MensagemAindaVale ? _mensagem : null)" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="VenderAsync" disabled="@(_ocupado || _lendoCatalogo || !PodeVender)"
                 title="@(PodeVender ? null : "Seu acesso não permite vender pacote.")">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Vender")
@@ -145,6 +145,8 @@
 }
 
 @code {
+    private Modal? _modal;
+
     /// <summary>O paciente JÁ ESCOLHIDO quando a venda começa numa tela que sabe quem é (o Lançar atendimento).</summary>
     [Parameter] public Paciente? Paciente { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }

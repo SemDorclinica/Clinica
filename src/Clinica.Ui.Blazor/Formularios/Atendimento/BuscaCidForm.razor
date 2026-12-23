@@ -8,7 +8,7 @@
 @using Clinica.Domain
 
 <Modal Titulo="Buscar o CID" Largura="medio" AoFechar="AoFechar"
-       Subtitulo="Os códigos desta clínica. O campo aceita qualquer código — a lista é atalho, não limite.">
+       Subtitulo="Os códigos desta clínica. O campo aceita qualquer código — a lista é atalho, não limite." Alterado="false">
     <ChildContent>
         <Campo Rotulo="Código ou descrição">
             <div class="busca"><Icone Nome="busca" /><input class="campo" @bind:get="_termo" @bind:set="Filtrar" @bind:event="oninput" maxlength="60"

@@ -733,12 +733,13 @@ else
     /// <summary>
     /// A posição como CSS: a distância guardada, mas nunca para fora da janela do app (a janela
     /// pode ter ficado menor desde que a pessoa arrastou), e nunca por cima do rodapé de um
-    /// formulário aberto (--chat-piso, posto pelo CSS quando há um).
+    /// formulário aberto (--chat-piso, posto pelo CSS quando há um) nem fora da faixa livre embaixo
+    /// da folha do atendimento (--chat-teto, D262).
     /// </summary>
     private static string? EstiloDaPosicao((int Direita, int Base)? pos, int largura, int altura)
         => pos is not { } p ? null
             : $"right:max(0px, min({p.Direita}px, calc(100vw - {largura}px)));"
-              + $"bottom:max(var(--chat-piso, 0px), min({p.Base}px, calc(100vh - {altura}px)))";
+              + $"bottom:max(var(--chat-piso, 0px), min({p.Base}px, var(--chat-teto, 100vh), calc(100vh - {altura}px)))";
 
     private async Task GuardarAsync()
     {

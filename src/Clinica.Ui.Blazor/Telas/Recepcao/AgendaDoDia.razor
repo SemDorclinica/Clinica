@@ -205,21 +205,18 @@
                                             <span class="principal">@l.Paciente</span>
                                             @if (l.EhEncaixe) { <Selo Tom="aviso" Dica="Marcado por cima de um horário ocupado">Encaixe</Selo> }
                                             <span class="secundario">@l.Contexto</span>
+                                            @if (l.SeloDaInfertilidade is { } classificado) { <span class="secundario" title="@l.DicaDaInfertilidade">@classificado</span> }
                                             <span class="secundario rd-so-compacto">@(l.TemSala ? $"{l.Profissional} · sala {l.Sala}" : l.Profissional)</span>
                                             @if (!string.IsNullOrWhiteSpace(l.Observacoes))
                                             {
                                                 <span class="secundario rd-obs" title="@l.Observacoes">Obs.: @l.Observacoes</span>
                                             }
-                                            @if (l.Confirmacao.Length > 0 || l.Selos.Count > 0 || l.SeloDaInfertilidade is not null || l.SeloDoCasal is not null)
+                                            @if (l.Confirmacao.Length > 0 || l.Selos.Count > 0 || l.SeloDoCasal is not null)
                                             {
                                                 <span class="rd-selos">
                                                     @if (l.SeloDoCasal is { } seloCasal)
                                                     {
                                                         <Selo Tom="info" Dica="@l.DicaDoCasal">@seloCasal</Selo>
-                                                    }
-                                                    @if (l.SeloDaInfertilidade is { } seloInfertilidade)
-                                                    {
-                                                        <Selo Tom="info" Dica="@($"{seloInfertilidade}. {l.DicaDaInfertilidade}")">@seloInfertilidade</Selo>
                                                     }
                                                     @if (l.Confirmacao.Length > 0)
                                                     {
@@ -281,25 +278,8 @@
                                                     aria-label="Editar o horário de @l.Paciente"><Icone Nome="editar" /></button>
                                         }
                                         <BotaoDaConversaAoLado PacienteId="l.PacienteId" Nome="@l.Paciente" Telefone="@l.Telefone" />
-                                        <span class="rd-menu" @onkeydown="TeclaNoMenu">
-                                            <button type="button" class="botao mini icone" aria-haspopup="menu" aria-expanded="@Bool(_menu == l.AgendamentoId)"
-                                                    title="Mais ações" aria-label="Mais ações de @l.Paciente" @onclick="e => AlternarMenu(l, e)">⋯</button>
-                                            @if (_menu == l.AgendamentoId)
-                                            {
-                                                var acoes = AgendaDoDiaNaTela.Menu(l, Permissoes);
-                                                <span class="rd-menu-lista" role="menu" style="@AgendaDoDiaNaTela.EstiloDoMenu(_menuX, _menuY, acoes, _alturaJanela)">
-                                                    @foreach (var a in acoes)
-                                                    {
-                                                        if (a == AcaoDaLinhaAgenda.Separador) { <hr /> }
-                                                        else
-                                                        {
-                                                            <button type="button" role="menuitem" class="@(a is AcaoDaLinhaAgenda.MarcarFalta or AcaoDaLinhaAgenda.Cancelar ? "rd-perigo" : null)"
-                                                                    @onclick="() => AgirAsync(a, l)">@AgendaDoDiaNaTela.Rotulo(a, l)</button>
-                                                        }
-                                                    }
-                                                </span>
-                                            }
-                                        </span>
+                                        <button type="button" class="botao mini icone" aria-haspopup="menu" aria-expanded="@Bool(_menu == l.AgendamentoId)"
+                                                title="Mais ações" aria-label="Mais ações de @l.Paciente" @onclick="e => AbrirMenu(l, e)">⋯</button>
                                     </span>
                                 </td>
                             </tr>
@@ -342,11 +322,10 @@
     <ElegibilidadeDaAgendaForm Dia="_dia" AoFechar="() => _elegibilidadeAberta = false" />
 }
 
-@if (_menu is not null)
-{
-    @* Clicar fora fecha o "⋯" — sem isso o menu ficaria aberto por cima da linha seguinte. *@
-    <div class="rd-menu-fundo" @onclick="() => _menu = null"></div>
-}
+@* O "⋯" da linha é o menu da casa (D268, homologação do PR 112): Enter abre junto do botão, as setas andam, e Esc, Tab
+   e a escolha devolvem o foco a ele. O menu próprio abria sem foco e, pelo teclado, no canto da tela. *@
+<MenuDeContexto TAcao="AcaoDaLinhaAgenda" Itens="@(_menu is null ? null : _itensDoMenu)" X="_menuX" Y="_menuY" Rotulo="@($"Ações de {_linhaDoMenu?.Paciente}")"
+                AoEscolher="EscolherNoMenuAsync" AoFechar="() => _menu = null" />
 
 @code {
     private DateOnly _dia = DateOnly.FromDateTime(DateTime.Today);
@@ -406,6 +385,8 @@
     private int _geracao;
     private DateTime? _ultimaLeitura;
     private int? _menu;
+    private LinhaAgendaDoDia? _linhaDoMenu;
+    private IReadOnlyList<ItemDeMenu<AcaoDaLinhaAgenda>> _itensDoMenu = [];
     private bool _ocupado;
     private Timer? _relogio;
     private FechamentoDaSessao _fechamento = default!;
@@ -608,7 +589,12 @@
         _profissionais = AgendaDoDiaNaTela.Profissionais(_linhas);
         _filtro = AgendaDoDiaNaTela.Ajustar(_filtro, _profissionais);
         _recorte = AgendaDoDiaNaTela.Recortar(_linhas, _filtro);
-        if (_menu is { } m && _recorte.Visiveis.All(l => l.AgendamentoId != m)) _menu = null;
+        // A releitura do minuto não mexe no menu aberto, a não ser que a linha tenha saído ou as ações dela mudado.
+        if (_menu is not { } m) return;
+        if (_recorte.Visiveis.FirstOrDefault(l => l.AgendamentoId == m) is not { } doMenu) { _menu = null; return; }
+        _linhaDoMenu = doMenu;
+        var itens = AgendaDoDiaNaTela.ItensDoMenu(doMenu, Permissoes);
+        if (!itens.SequenceEqual(_itensDoMenu)) _itensDoMenu = itens;
     }
 
     // ==================== dia e filtros ====================
@@ -656,28 +642,16 @@
     private void AlternarVencidos() { _filtro = _filtro with { SoVencidos = !_filtro.SoVencidos }; Remontar(); }
 
     private double _menuX, _menuY;
-    private double? _alturaJanela;
-    [Inject] private Microsoft.JSInterop.IJSRuntime Js { get; set; } = default!;
 
-    /// <summary>
-    /// O menu abre onde a pessoa clicou: ele é FIXO, para a rolagem da tabela não o cortar. A
-    /// altura da janela decide se ele cabe embaixo ou abre para cima; sem ela (a prévia sem o
-    /// script, os testes), a conta do CSS o mantém inteiro na janela.
-    /// </summary>
-    /// <summary>Esc fecha o "⋯" (homologação dez/2026, D17), como em todo menu.</summary>
-    private void TeclaNoMenu(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape") _menu = null;
-    }
-
-    private async Task AlternarMenu(LinhaAgendaDoDia l, MouseEventArgs e)
+    private void AbrirMenu(LinhaAgendaDoDia l, MouseEventArgs e)
     {
         (_menuX, _menuY) = (e.ClientX, e.ClientY);
-        _menu = _menu == l.AgendamentoId ? null : l.AgendamentoId;
-        if (_menu is null) return;
-        try { _alturaJanela = await Js.InvokeAsync<double>("clinicaJanela.altura", Array.Empty<object>()); }
-        catch (Exception) { _alturaJanela = null; }
+        _linhaDoMenu = l;
+        _itensDoMenu = AgendaDoDiaNaTela.ItensDoMenu(l, Permissoes);
+        _menu = l.AgendamentoId;
     }
+
+    private Task EscolherNoMenuAsync(AcaoDaLinhaAgenda acao) => _linhaDoMenu is { } l ? AgirAsync(acao, l) : Task.CompletedTask;
 
     // ==================== o passo da linha ====================
 
@@ -901,13 +875,10 @@
         return Task.CompletedTask;
     }
 
-    private async Task EdicaoConcluidaAsync(IReadOnlyList<string> avisos)
+    private async Task EdicaoConcluidaAsync(HorarioGravado gravado)
     {
-        var paciente = _editando?.Paciente;
         _editando = null;
-        Notificacoes.Sucesso(avisos.Count == 0
-            ? $"Horário de {paciente} atualizado."
-            : $"Horário de {paciente} atualizado — {string.Join(" ", avisos)}");
+        Notificacoes.Sucesso(AgendamentoNaTela.AvisoDoHorario(gravado));
         await CarregarAsync();
     }
 

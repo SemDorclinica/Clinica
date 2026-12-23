@@ -6,7 +6,7 @@
   mostra a recusa INLINE.
 *@
 
-<Modal Titulo="Guardar na ficha" Subtitulo="@($"Vai para os arquivos da ficha de {Paciente}, onde quem atende vê.")" Largura="pequeno" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="Guardar na ficha" Subtitulo="@($"Vai para os arquivos da ficha de {Paciente}, onde quem atende vê.")" Largura="pequeno" AoFechar="AoFechar">
     <ChildContent>
         <div class="wa-guardar-arquivo">
             @if (Endereco is { } foto)
@@ -43,13 +43,15 @@
         <Aviso Tom="erro" Texto="@_erro" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@(_ocupado || Impedimento is not null)" title="@Impedimento" @onclick="ConfirmarAsync">
             <Icone Nome="ficha" />@(_ocupado ? "Guardando…" : "Guardar na ficha")</button>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>O nome da ficha conferida da conversa.</summary>
     [Parameter, EditorRequired] public string Paciente { get; set; } = "";
     /// <summary>"Foto recebida", "PDF recebido".</summary>

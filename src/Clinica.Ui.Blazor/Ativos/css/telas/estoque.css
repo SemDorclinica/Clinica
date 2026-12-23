@@ -83,11 +83,17 @@
 .extrato-resumo{margin:0}
 .extrato-tabela,.materiais-tabela{border:1px solid var(--borda);border-radius:var(--radius-control);max-height:52vh;overflow-y:auto}
 .extrato-tabela table.lista th,.materiais-tabela table.lista th{position:sticky;top:0;z-index:1}
+/* O título comprido do Detalhe quebra: numa linha só, empurrava a coluna Quem para fora da janela a 768 (D243). */
+.extrato-tabela table.lista th{white-space:normal}
 table.lista tr.linha-perda td{background:var(--erro-suave)}
 table.lista tr.linha-perda:hover td{background:var(--erro-suave)}
 table.lista td.tipo-perda{color:var(--erro-texto);font-weight:600}
-table.lista.compacta th,table.lista.compacta td{padding:8px 10px}
-table.lista.compacta th:first-child,table.lista.compacta td:first-child{padding-left:var(--space-4)}
-table.lista.compacta th:last-child,table.lista.compacta td:last-child{padding-right:var(--space-4)}
-table.lista.compacta .campo{min-height:32px;padding:5px 8px}
+/* A tabela compacta só existe na janela larga: no celular a linha vira cartão, e este respiro apagava o nome da coluna
+   (Quantidade, Lote) e baixava o campo do toque (D243, homologação do PR 112). */
+@media (min-width:641px){
+  table.lista.compacta th,table.lista.compacta td{padding:8px 10px}
+  table.lista.compacta th:first-child,table.lista.compacta td:first-child{padding-left:var(--space-4)}
+  table.lista.compacta th:last-child,table.lista.compacta td:last-child{padding-right:var(--space-4)}
+  table.lista.compacta .campo{min-height:32px;padding:5px 8px}
+}
 .materiais-situacao{margin:0;color:var(--cinza-700);line-height:1.5}

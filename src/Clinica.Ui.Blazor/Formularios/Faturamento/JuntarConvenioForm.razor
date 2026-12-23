@@ -11,7 +11,7 @@
 @using Clinica.Application.Servicos
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@($"Juntar \"{Origem.Nome}\" em outro convênio")"
+<Modal @ref="_modal" Titulo="@($"Juntar \"{Origem.Nome}\" em outro convênio")"
        Subtitulo="Os pacientes deste convênio passam para o escolhido abaixo, e este sai das listas de escolha. Use quando houver dois cadastros para a mesma operadora (ou dois “Particular”)."
        Largura="medio" AoFechar="AoFechar">
     <ChildContent>
@@ -42,7 +42,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao perigo" @onclick="JuntarAsync"
                 disabled="@(_ocupado || DestinoEscolhido is null || _usoOrigem is null || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite alterar as configurações do faturamento.")">
@@ -52,6 +52,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>O convênio que SAI.</summary>
     [Parameter, EditorRequired] public ConvenioCadastro Origem { get; set; } = default!;
     /// <summary>O catálogo da tela (os destinos possíveis saem dele).</summary>

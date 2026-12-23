@@ -206,4 +206,79 @@ public sealed class CatalogoEstoqueProfissionalTests : IDisposable
         await gravar.Should().ThrowAsync<InvalidOperationException>().WithMessage("*lote*");
         (await _estoque.SaldosAsync()).Single().Saldo.Should().Be(10);
     }
+
+    // ------------------------------------------------------------- D241: o relato de materiais com o lote errado
+
+    private async Task<ItemEstoque> AgulhaAsync()
+    {
+        var item = await _estoque.SalvarItemAsync(new ItemEstoque { Nome = "Agulha", ExigirLote = true });
+        await _estoque.EntrarAsync(item.Id, 10, 2, _dia, lote: "A", validade: _dia.AddDays(400));
+        await _estoque.EntrarAsync(item.Id, 3, 2, _dia, lote: "B", validade: _dia.AddDays(-1));
+        return item;
+    }
+
+    private Task<ConferenciaConsumoProcedimento> RegistrarAsync(Atendimento atendimento, ItemEstoque item, decimal quantidade, string lote, string quem = "Médico")
+        => _estoque.ConfirmarConsumoProcedimentoAsync(atendimento.Id, new([new(item.Id, quantidade, lote)]), quem);
+
+    [Fact]
+    public async Task D241_lote_que_nao_existe_no_item_e_recusado_antes_de_gravar_e_a_recusa_diz_os_lotes()
+    {
+        var atendimento = await AtendimentoAsync();
+        var item = await AgulhaAsync();
+
+        var gravar = () => RegistrarAsync(atendimento, item, 2, "X9");
+
+        (await gravar.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should()
+            .StartWith("O lote X9 não existe em Agulha.").And.Contain("A (10 un").And.Contain("registre a entrada antes");
+        (await _estoque.ConferenciaDoProcedimentoAsync(atendimento.Id)).Should().BeNull("nada pode ficar preso ao lote errado");
+        (await _estoque.SaldosAsync()).Single().Saldo.Should().Be(13);
+
+        // Com o lote certo, a mesma sessão registra e baixa.
+        (await RegistrarAsync(atendimento, item, 2, "A")).BaixadoEm.Should().NotBeNull();
+        (await _estoque.SaldosAsync()).Single().Saldo.Should().Be(11);
+    }
+
+    [Theory]
+    [InlineData("B", 2, "o lote vencido")]
+    [InlineData("A", 12, "mais do que o lote tem")]
+    public async Task D241_com_a_baixa_pendente_o_relato_se_corrige_e_a_baixa_sai_uma_vez(string lote, int quantidade, string porque)
+    {
+        var atendimento = await AtendimentoAsync();
+        var item = await AgulhaAsync();
+        var pendente = await RegistrarAsync(atendimento, item, quantidade, lote);
+        pendente.BaixadoEm.Should().BeNull(porque);
+        pendente.MotivoPendencia.Should().NotBeNullOrWhiteSpace();
+        (await _estoque.SaldosAsync()).Single().Saldo.Should().Be(13);
+
+        var corrigido = await RegistrarAsync(atendimento, item, 2, "A", "Gestão");
+
+        corrigido.Id.Should().Be(pendente.Id, "a sessão tem um registro só");
+        _db.ChangeTracker.Clear();
+        var gravado = (await _estoque.ConferenciaDoProcedimentoAsync(atendimento.Id))!;
+        gravado.BaixadoEm.Should().NotBeNull();
+        gravado.MotivoPendencia.Should().BeNull();
+        gravado.ConferidoPor.Should().Be("Gestão");
+        EstoqueService.MateriaisRegistrados(gravado).Should().Equal(new MaterialConsumidoProcedimento(item.Id, 2, "A"));
+        (await _estoque.MovimentosAsync(item.Id)).Where(m => m.Tipo == TipoMovimentoEstoque.Saida)
+            .Select(m => (m.Quantidade, m.Lote)).Should().Equal((2m, "A"));
+
+        // O que valia antes fica na auditoria, com quem registrou.
+        var evento = await _db.Set<EventoAuditoria>().SingleAsync(e => e.Acao == "MateriaisProcedimentoCorrigidos");
+        evento.Operador.Should().Be("Gestão");
+        evento.Detalhe.Should().Contain("registrado por Médico").And.Contain($"item #{item.Id}, {quantidade}, lote {lote}");
+    }
+
+    [Fact]
+    public async Task D241_depois_da_baixa_o_relato_nao_muda()
+    {
+        var atendimento = await AtendimentoAsync();
+        var item = await AgulhaAsync();
+        await RegistrarAsync(atendimento, item, 2, "A");
+
+        var trocar = () => RegistrarAsync(atendimento, item, 3, "A");
+
+        await trocar.Should().ThrowAsync<InvalidOperationException>().WithMessage("*já foram baixados*Movimentações*");
+        (await _estoque.SaldosAsync()).Single().Saldo.Should().Be(11);
+        EstoqueService.MateriaisRegistrados((await _estoque.ConferenciaDoProcedimentoAsync(atendimento.Id))!).Single().Quantidade.Should().Be(2);
+    }
 }

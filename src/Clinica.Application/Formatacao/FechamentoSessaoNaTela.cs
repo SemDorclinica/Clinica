@@ -1,6 +1,7 @@
 using System.Globalization;
 using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Formatacao;
 
@@ -309,6 +310,13 @@ public static class FechamentoSessaoNaTela
                     : "Diga como o paciente pagou (Pix, cartão, dinheiro…) — ou marque \"fica a receber\".";
                 return null;
             }
+
+            // D259: a data apagada chega como 01/01/0001. A tela pede a data; não grava outra no lugar.
+            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            erro = e.FicaAReceber
+                ? DatasDigitadas.Conferir(e.Vencimento, "a data em que a cobrança vence", hoje, aceitaFuturo: true)
+                : DatasDigitadas.Conferir(e.DataPagamento, "a data do pagamento", hoje);
+            if (erro is not null) return null;
         }
 
         var cartao = EhCartao(e.Forma);

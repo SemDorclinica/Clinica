@@ -32,7 +32,7 @@
                    só: cada linha a menos aqui é altura a mais para escrever no notebook. *@
                 <div class="cartao-corpo at-cabecalho">
                     <label class="at-consulta">Consulta de
-                        <input type="date" class="campo" disabled="@(!PodeEditar)" @bind="r.Data" aria-label="Data da sessão" /></label>
+                        <CampoDeData @bind-Valor="r.Data" disabled="@(!PodeEditar)" aria-label="Data da sessão" /></label>
                     @if (!string.IsNullOrWhiteSpace(f.LinhaDeContexto))
                     {
                         <p class="at-contexto">@f.LinhaDeContexto</p>
@@ -134,9 +134,9 @@
 
                         <div class="at-editor">
                             @* D155: a cópia local da aba (por usuário e sessão) até salvar; a mais nova que a do servidor volta. *@
-                            <EditorTextoClinico @ref="_editor" @bind-Texto="r.TextoEvolucao" @bind-Formato="r.TextoEvolucaoFormatado"
+                            <EditorTextoClinico @ref="_editor" @bind-Texto="r.TextoEvolucao" @bind-Texto:after="f.TextoEscrito" @bind-Formato="r.TextoEvolucaoFormatado"
                                                 ChaveDaCopia="@(PodeEditar ? f.ChaveDaCopiaLocal : null)" GravadoNoServidorEm="@f.TextoDoServidorEm"
-                                                AoRecuperarCopia="f.CopiaLocalRecuperada"
+                                                AoRecuperarCopia="f.CopiaLocalRecuperada" AoFaltarOFim="f.FimDoTextoNaoChegou"
                                                 Desabilitado="@(!PodeEditar)" Linhas="20" Rotulo="Evolução da sessão"
                                                 TextoDeAjuda="Escreva a sessão como você escreveria no papel. É esta a evolução que entra no prontuário, na ficha impressa e na busca." />
                         </div>

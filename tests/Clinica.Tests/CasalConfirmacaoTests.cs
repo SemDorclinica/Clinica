@@ -60,6 +60,24 @@ public sealed class CasalConfirmacaoTests : IDisposable
     private static ClinicDecision Comando(Agendamento a, string decisao)
         => new(Guid.NewGuid().ToString("N"), a.Id, ClinicAgendaBridge.Revision(a), ClinicAgendaBridge.Phone(a.Paciente!.Telefone), decisao, "teste-casal");
 
+    // D253: o par recebe a mesma resposta pelo mesmo caminho — o segundo clique também não vira "WhatsApp enviado" nele.
+    [Fact]
+    public async Task D253_responder_duas_vezes_sem_aviso_deixa_os_dois_do_casal_sem_aviso()
+    {
+        var (t, p) = await CasalAsync();
+        var campanhas = new CampanhaService(_repo);
+        await campanhas.RegistrarRespostaDoHorarioAsync(t.Id, "confirmou");
+        await Task.Delay(20);
+        await campanhas.RegistrarRespostaDoHorarioAsync(t.Id, RodadaDeConfirmacao.RespostaRemarcar);
+
+        foreach (var id in new[] { t.Id, p.Id })
+        {
+            var contato = (await _repo.ContatoDeConfirmacaoDoAgendamentoAsync(id))!;
+            contato.Comentario.Should().Be(RodadaDeConfirmacao.RespostaRemarcar);
+            ConfirmacoesNaTela.RespondeuSemAviso(contato).Should().BeTrue();
+        }
+    }
+
     // ==================== A ponte do CRM ====================
 
     [Fact]

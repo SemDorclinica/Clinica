@@ -5,7 +5,7 @@
 *@
 @inherits TelaBase
 
-<Modal Titulo="Escolher paciente" Subtitulo="@Assunto" Largura="medio" AoFechar="AoFechar">
+<Modal Titulo="Escolher paciente" Subtitulo="@Assunto" Largura="medio" AoFechar="AoFechar" Alterado="false">
     <ChildContent>
         <p class="secundario">Busque por nome ou CPF — a lista filtra enquanto você digita.</p>
         <SeletorDePaciente Selecionado="_paciente" SelecionadoChanged="p => _paciente = p" />

@@ -262,7 +262,7 @@ public sealed class ChatDaEquipeBlazorTests : IDisposable
         using var ctx = Contexto("fechado||1|1|1|0|30,40|");
         var tela = ctx.RenderComponent<ChatDaEquipe>();
         Esperar(() => ctx.JSInterop.Invocations.Any(i => i.Identifier == "clinicaChat.ligarCampo"), "a ligação das teclas");
-        tela.Find(".chat-flutuante").GetAttribute("style").Should().Contain("min(30px").And.Contain("min(40px").And.Contain("--chat-piso");
+        tela.Find(".chat-flutuante").GetAttribute("style").Should().Contain("min(30px").And.Contain("min(40px").And.Contain("--chat-piso").And.Contain("--chat-teto");
 
         // A página avisa onde a pessoa soltou: o componente desenha e guarda.
         await tela.InvokeAsync(() => tela.Instance.Posicionar("bola", 120, 300));

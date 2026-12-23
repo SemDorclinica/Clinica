@@ -72,11 +72,16 @@ public static class ContaDoPrecoERepasse
         return PrecoConvenioService.Escolher(dosConvenios, pagador, tipo, dia, embutida)?.Valor;
     }
 
-    /// <summary>A regra do profissional que paga aquele atendimento, a mesma escolha do repasse do mês.</summary>
+    /// <summary>
+    /// A regra do profissional que paga aquele atendimento, a mesma escolha do repasse do mês. A consulta particular é sempre do
+    /// tipo Consulta, com ou sem especialidade (D239): perguntada como consulta de especialidade, a gaveta mostrava o valor de
+    /// "Qualquer especialidade" (90,00) e a sessão pagava o da Consulta (60,00).
+    /// </summary>
     public static RegraRepasse? Regra(string pagador, TipoCodigo tipo, string? especialidade, DateOnly dia,
         IReadOnlyList<RegraRepasse> regras, int profissionalId)
         => EhParticular(pagador)
-            ? RegraDoRepasse.EscolherRegraParticular(regras, profissionalId, dia, [RegraDoRepasse.CodigoParticular], tipo, null, especialidade)
+            ? RegraDoRepasse.EscolherRegraParticular(regras, profissionalId, dia, [RegraDoRepasse.CodigoParticular],
+                tipo == TipoCodigo.ConsultaEspecialidade ? TipoCodigo.Consulta : tipo, null, especialidade)
             : RegraDoRepasse.EscolherRegra(regras, profissionalId, dia, [pagador], tipo, null, especialidade);
 
     /// <summary>

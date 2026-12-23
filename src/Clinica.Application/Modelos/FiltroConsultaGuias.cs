@@ -23,6 +23,13 @@ public sealed class FiltroConsultaGuias
     public Convenio? Convenio { get; set; }
 
     /// <summary>
+    /// Só as sessões que o PACIENTE paga (D248): a marcada como particular, mesmo com plano na ficha, e a da
+    /// ficha particular. O <see cref="Convenio"/> é o par dela e não traz nenhuma das duas: os dois filtros
+    /// perguntam quem paga a sessão, a mesma resposta da coluna.
+    /// </summary>
+    public bool Particular { get; set; }
+
+    /// <summary>
     /// O que foi realizado no atendimento (parcela 45): acupuntura, eletro, BSV, consulta.
     ///
     /// É o enum e não o código do catálogo, pela mesma razão do <see cref="Convenio"/> logo

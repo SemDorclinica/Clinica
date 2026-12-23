@@ -14,13 +14,14 @@
   número da sequência TISS, e desistir da janela de salvar não pode ter gastado o número.
   Uma operadora: a janela de salvar de sempre. Mais de uma: uma PASTA, e cada XML sai com
   o nome da operadora — N janelas de salvar em sequência fariam o terceiro ser gravado por
-  cima do segundo sem ninguém notar.
+  cima do segundo sem ninguém notar. No NAVEGADOR não há pasta para escolher (D269): cada
+  lote baixa o seu XML, com o mesmo nome, e desistir é cancelar uma das perguntas.
 *@
 @inherits TelaBase
 
 <div class="pagina @(Carregando && _lotes.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Faturamento · TISS" Titulo="Guias TISS — lotes"
-                     Subtitulo="@($"Gere o lote (XML padrão TISS 4.01) com as guias baixadas ainda não exportadas, marque o envio à operadora (protocolo) e registre o retorno do demonstrativo — glosas entram no Controle de glosas com prazo de recurso. Dados do prestador e códigos TUSS ficam em {ParametrosService.OndeFicamPrestadorECodigosTuss}; o TUSS da eletroacupuntura, na Tabela de preço do convênio.")">
+                     Subtitulo="@($"Gere o lote (XML padrão TISS) com as guias baixadas ainda não exportadas, marque o envio à operadora (protocolo) e registre o retorno do demonstrativo — glosas entram no Controle de glosas com prazo de recurso. Dados do prestador e códigos TUSS ficam em {ParametrosService.OndeFicamPrestadorECodigosTuss}; o TUSS da eletroacupuntura, na Tabela de preço do convênio.")">
         <button type="button" class="botao" title="Ler os lotes de novo (F5)" @onclick="() => CarregarAsync()">
             <Icone Nome="atualizar" />Atualizar</button>
     </CabecalhoPagina>
@@ -330,7 +331,7 @@
                     ExportacaoLoteTiss.NomeDoArquivo(numeroPrevisto, null), "Arquivo TISS (*.xml)|*.xml", ".xml");
                 if (arquivoUnico is null) { Mensagem("Exportação cancelada — nenhum lote foi criado.", "info"); return; }
             }
-            else
+            else if (!Host.NoNavegador) // D269: na web não há pasta — um XML baixado por lote
             {
                 pastaDestino = await Host.PerguntarPastaAsync("Onde gravar os XML dos lotes (um por operadora)");
                 if (pastaDestino is null) { Mensagem("Exportação cancelada — nenhum lote foi criado.", "info"); return; }
@@ -339,6 +340,7 @@
             var gerados = new List<string>();
             var avisos = new List<string>();
             var pastaTiss = ExportacaoLoteTiss.PastaTiss();
+            var destino = arquivoUnico ?? pastaDestino;
 
             foreach (var grupo in grupos)
             {
@@ -349,11 +351,12 @@
                 if (lote is null) continue; // outra máquina exportou estas guias no meio-tempo
 
                 var xml = tiss.GerarLoteXml(lote.Codigos.ToList(), dados.ComRegistroAns(registro), lote.Numero.ToString());
-                var caminho = arquivoUnico ?? Path.Combine(pastaDestino!, ExportacaoLoteTiss.NomeDoArquivo(lote.Numero, grupo.Nome));
+                var caminho = arquivoUnico ?? ExportacaoLoteTiss.DestinoDoLote(pastaDestino, ExportacaoLoteTiss.NomeDoArquivo(lote.Numero, grupo.Nome));
+                destino ??= caminho;
                 // Os lotes JÁ existem daqui para a frente: falha de gravar é de arquivo, não de
-                // lote — e a frase diz como pegar o arquivo de novo (o botão XML da linha).
+                // lote — e a frase diz como pegar o arquivo de novo (o botão da 2ª via na linha).
                 if (await Host.GravarArquivoAsync(caminho, ExportacaoLoteTiss.Bytes(xml)) is { } erroArquivo)
-                    avisos.Add($"{erroArquivo} Use \"XML\" na linha do lote nº {lote.Numero} para gravar de novo.");
+                    avisos.Add($"{erroArquivo} Use \"{ExportacaoLoteTiss.RotuloDaSegundaVia}\" na linha do lote nº {lote.Numero}.");
 
                 // A cópia de histórico mora na máquina da clínica (%APPDATA%); a prévia e os
                 // testes, fora do Windows, não deixam arquivo pelo caminho.
@@ -367,7 +370,7 @@
                 gerados.Add(ExportacaoLoteTiss.LoteGerado(lote.Numero, grupo.Nome, lote.Codigos.Count));
             }
 
-            Mensagem(ExportacaoLoteTiss.MensagemDeGerados(gerados, arquivoUnico ?? pastaDestino!),
+            Mensagem(ExportacaoLoteTiss.MensagemDeGerados(gerados, destino ?? string.Empty),
                 gerados.Count == 0 ? "atencao" : "sucesso");
 
             if (avisos.Count > 0)

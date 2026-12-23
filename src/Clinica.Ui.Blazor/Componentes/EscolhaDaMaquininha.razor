@@ -7,10 +7,10 @@
 @if (Catalogo is null)
 {
     <Campo Rotulo="Maquininha / adquirente">
-        <input class="campo" maxlength="60" @bind:get="Adquirente" @bind:set="TrocarAdquirenteAsync" @bind:event="oninput" disabled="@Desabilitado" />
+        <input class="campo" maxlength="60" @bind:get="_adquirente.Valor" @bind:set="TrocarAdquirenteAsync" @bind:event="oninput" disabled="@Desabilitado" />
     </Campo>
     <Campo Rotulo="Bandeira">
-        <input class="campo" maxlength="40" @bind:get="Bandeira" @bind:set="TrocarBandeiraAsync" @bind:event="oninput" disabled="@Desabilitado" />
+        <input class="campo" maxlength="40" @bind:get="_bandeira.Valor" @bind:set="TrocarBandeiraAsync" @bind:event="oninput" disabled="@Desabilitado" />
     </Campo>
 }
 else
@@ -50,8 +50,27 @@ else
     [Parameter] public bool Desabilitado { get; set; }
 
     // D15: os campos de texto ligados por @bind:get/@bind:set; o select continua mandando o ChangeEventArgs.Value.
-    private Task TrocarAdquirenteAsync(string? valor) => MudarAdquirenteAsync(valor);
-    private Task TrocarBandeiraAsync(string? valor) => BandeiraChanged.InvokeAsync(MaquininhasNaTela.Escolha(valor));
+    // D238: cada campo guarda o próprio texto; a tela recebe a escolha sem o espaço da ponta e não reescreve o campo.
+    private readonly TextoDoCampo _adquirente = new(), _bandeira = new();
+
+    protected override void OnParametersSet()
+    {
+        _adquirente.Receber(Adquirente);
+        _bandeira.Receber(Bandeira);
+    }
+
+    private Task TrocarAdquirenteAsync(string? valor)
+    {
+        _adquirente.Digitar(valor, MaquininhasNaTela.Escolha(valor));
+        return MudarAdquirenteAsync(valor);
+    }
+
+    private Task TrocarBandeiraAsync(string? valor)
+    {
+        var escolha = MaquininhasNaTela.Escolha(valor);
+        _bandeira.Digitar(valor, escolha);
+        return BandeiraChanged.InvokeAsync(escolha);
+    }
 
     private async Task MudarAdquirenteAsync(object? valor)
     {

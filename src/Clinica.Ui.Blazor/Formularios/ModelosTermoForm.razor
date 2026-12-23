@@ -18,7 +18,7 @@
 @inject Notificacoes Notificacoes
 @using Clinica.Domain.Regras
 
-<Modal Titulo="Termos do procedimento" Largura="largo" AoFechar="AoFechar" Alterado="@NaoGravado"
+<Modal @ref="_modal" Titulo="Termos do procedimento" Largura="largo" AoFechar="AoFechar" Alterado="@NaoGravado"
        Subtitulo="Escreva o texto que o paciente vai ler e assinar, e as declarações que ele responde (jejum, medicações, alergias). Depois diga qual procedimento passa a exigi-lo. Por padrão o termo vale a partir da assinatura; a validade por sessão é escolha de cada amarração.">
     <ChildContent>
         <div class="cfg-termos">
@@ -142,7 +142,7 @@
         <Aviso Tom="@(_mensagemEhErro ? "erro" : "sucesso")" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Fechar</button>
+        <FecharDoFormulario Janela="_modal">Fechar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(!PodeConfigurar || _ocupado)"
                 title="@(PodeConfigurar ? null : "Seu acesso não permite configurar os termos.")">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar termo")
@@ -151,6 +151,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter] public EventCallback AoFechar { get; set; }
 
     /// <summary>Uma declaração sendo escrita: o detalhe vem do modelo e volta intacto (não se edita aqui).</summary>

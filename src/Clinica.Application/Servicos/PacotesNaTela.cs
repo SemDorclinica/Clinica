@@ -487,6 +487,9 @@ public static class PacotesNaTela
             throw new InvalidOperationException("Diga em quantas parcelas (um número inteiro).");
         if (n < 1)
             throw new InvalidOperationException(ParcelasZeroAPrazo);
+        // D259: o campo apagado chega como 01/01/0001, e a 1ª parcela nascia vencida há dois mil anos.
+        Domain.Regras.DatasDigitadas.Exigir(e.PrimeiroVencimento, "a data do 1º vencimento",
+            DateOnly.FromDateTime(DateTime.Today), aceitaFuturo: true);
 
         return PagamentoDaVenda.APrazo(
             n, e.PrimeiroVencimento, entrada, formaDaEntrada: entrada > 0m ? e.Forma : null) with

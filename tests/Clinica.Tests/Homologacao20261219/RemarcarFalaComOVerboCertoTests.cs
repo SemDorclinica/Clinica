@@ -19,7 +19,7 @@ public class RemarcarFalaComOVerboCertoTests
         Ler("src/Clinica.Ui.Blazor/Formularios/Recepcao/HorarioDaAgendaForm.razor").Should()
             .Contain("@onclick=\"Reabrir\"")
             .And.Contain("TituloDaEdicao=\"@(_reabrindo ? AgendamentoNaTela.TituloReabrir : null)\"")
-            .And.Contain("AgendamentoNaTela.AvisoRemarcado(")
+            .And.Contain("AgendamentoNaTela.AvisoDoHorario(")
             .And.NotContain("\"Agenda atualizada.\"");
     }
 
@@ -38,7 +38,7 @@ public class RemarcarFalaComOVerboCertoTests
         AgendamentoNaTela.AvisoRemarcado("Ana Teste", new DateTime(2026, 12, 22, 10, 0, 0), [], reaberto: true)
             .Should().Be("Horário de Ana Teste reaberto para 22/12/2026 às 10:00.");
         Ler("src/Clinica.Ui.Blazor/Formularios/Recepcao/HorarioDaAgendaForm.razor").Should()
-            .Contain("AvisoRemarcado(_cartao?.Paciente, novo, avisos, _reabrindo)");
+            .Contain("AvisoDoHorario(gravado, _reabrindo)");
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using Clinica.Application.Modelos;
+using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using FluentAssertions;
@@ -67,7 +68,7 @@ public class ValorDoRepasseNoFormularioTests
     public void D225_a_dica_diz_de_onde_vem_o_valor_quando_nao_e_da_consulta()
     {
         EmBranco(Regra(TipoCodigo.Consulta, 40m), Regra(TipoCodigo.ConsultaEspecialidade, 50m)).Aviso
-            .Should().Be(Comeco + "o valor de Qualquer especialidade (50,00).");
+            .Should().Contain("segue o valor de Qualquer especialidade (50,00).");
         EmBranco(Regra(null, 30m, percentual: true)).Aviso.Should().Be(Comeco + "a regra antiga (30%).");
     }
 
@@ -84,11 +85,74 @@ public class ValorDoRepasseNoFormularioTests
             Regra(TipoCodigo.ConsultaEspecialidade, 50m), Regra(TipoCodigo.ConsultaEspecialidade, 90m, "Amil")
         ];
         var dica = EmBranco(regras).Aviso;
-        foreach (var (codigo, nome) in Convenios)
+        var corte = dica.IndexOf(OsOutros, StringComparison.Ordinal);
+        Confere(dica[dica.IndexOf(" segue ", StringComparison.Ordinal)..corte], TipoCodigo.ConsultaEspecialidade, 50m);
+        Confere(dica[corte..], TipoCodigo.Consulta, 40m);
+
+        void Confere(string frase, TipoCodigo tipo, decimal padrao)
         {
-            var paga = ContaDoPrecoERepasse.Regra(codigo, TipoCodigo.ConsultaEspecialidade, "Psiquiatria", Dia, regras, 7)!.ValorPorAtendimento!.Value;
-            if (paga == 50m) dica.Should().NotContain(nome);
-            else dica.Should().Contain($"{nome} {paga:N2}".Replace('.', ','));
+            foreach (var (codigo, nome) in Convenios)
+            {
+                var paga = ContaDoPrecoERepasse.Regra(codigo, tipo, "Psiquiatria", Dia, regras, 7)!.ValorPorAtendimento!.Value;
+                if (paga == padrao) frase.Should().NotContain(nome);
+                else frase.Should().Contain($"{nome} {paga:N2}".Replace('.', ','));
+            }
         }
+    }
+
+    // ------------------------------------------------------------- D239: a quem vale a "Qualquer especialidade"
+
+    private const string AcupunturaDaPetrobras = "Um valor por especialidade, para todos os convênios e o particular. Em branco, a acupuntura "
+        + "que o convênio paga como consulta de especialidade (a da Petrobras) segue ";
+    private const string OsOutros = "A consulta com a especialidade, de convênio ou particular, segue ";
+
+    /// <summary>
+    /// O caso do Dr. Marcos: Consulta 60,00 e a regra antiga de 90,00. A janela prometia 90,00 para "todos os convênios e o
+    /// particular", e a consulta particular de Geriatria saía por 60,00.
+    /// </summary>
+    [Fact]
+    public void D239_a_dica_diz_a_quem_a_qualquer_especialidade_vale_e_o_que_paga_as_outras()
+    {
+        EmBranco(Regra(TipoCodigo.Consulta, 60m), Regra(TipoCodigo.ConsultaEspecialidade, 90m)).Should().Be(new EspecialidadeEmBranco(
+            AcupunturaDaPetrobras + "o valor de Qualquer especialidade (90,00). " + OsOutros + "o valor padrão da consulta (60,00).",
+            "por convênio"));
+
+        // A exceção do particular é da consulta, e só aparece na frase dela.
+        EmBranco(Regra(TipoCodigo.Consulta, 60m), Regra(TipoCodigo.Consulta, 75m, RegraDoRepasse.CodigoParticular),
+                Regra(TipoCodigo.ConsultaEspecialidade, 90m)).Aviso
+            .Should().Be(AcupunturaDaPetrobras + "o valor de Qualquer especialidade (90,00). " + OsOutros
+                         + $"o valor padrão da consulta (60,00), menos nos convênios com valor próprio: {RegraDoRepasse.NomeParticular} 75,00.");
+
+        // Os dois iguais: o campo pode prometer um valor só.
+        EmBranco(Regra(TipoCodigo.Consulta, 60m), Regra(TipoCodigo.ConsultaEspecialidade, 60m)).NoCampo.Should().Be("segue 60,00");
+    }
+
+    [Fact]
+    public void D239_a_qualquer_especialidade_que_ja_acabou_nao_muda_a_dica()
+    {
+        var acabou = Regra(TipoCodigo.ConsultaEspecialidade, 90m);
+        acabou.VigenteAte = Dia.AddDays(-1);
+        EmBranco(Regra(TipoCodigo.Consulta, 60m), acabou).Should().Be(
+            new EspecialidadeEmBranco(Comeco + "o valor padrão da consulta (60,00).", "segue 60,00"));
+    }
+
+    /// <summary>A conta da gaveta, "O que fica para a clínica": o particular com o valor que a sessão dele paga.</summary>
+    [Fact]
+    public void D239_a_conta_da_gaveta_mostra_o_particular_pelo_valor_da_consulta()
+    {
+        RegraRepasse[] regras = [Regra(TipoCodigo.Consulta, 60m), Regra(TipoCodigo.ConsultaEspecialidade, 90m)];
+        PrecoParticular[] particular = [new() { ModalidadeCodigo = nameof(ModalidadeAtendimento.Consulta), Valor = 300m }];
+        PrecoConvenio[] precos = [new() { ConvenioCodigo = "Petrobras", Tipo = TipoCodigo.ConsultaEspecialidade, Valor = 200m }];
+
+        var conta = ContaDoPrecoERepasse.PorPagador(7, TipoCodigo.ConsultaEspecialidade, "Geriatria", Dia, regras, precos, particular, Convenios);
+
+        conta.Single(l => l.Rotulo == RegraDoRepasse.NomeParticular).Repasse.Should().Be(60m);
+        conta.Single(l => l.Rotulo == "Petrobras").Repasse.Should().Be(90m);
+
+        // O valor da própria especialidade continua valendo para os dois.
+        regras = [.. regras, new RegraRepasse { ProfissionalId = 7, TipoGuia = TipoCodigo.ConsultaEspecialidade, EspecialidadeCodigo = "Geriatria",
+            Ativa = true, Base = BaseRepasse.ValorPorAtendimento, ValorPorAtendimento = 85m }];
+        ContaDoPrecoERepasse.PorPagador(7, TipoCodigo.ConsultaEspecialidade, "Geriatria", Dia, regras, precos, particular, Convenios)
+            .Should().OnlyContain(l => l.Repasse == 85m);
     }
 }

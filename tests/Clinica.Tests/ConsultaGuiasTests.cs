@@ -192,6 +192,87 @@ public class ConsultaGuiasTests : IDisposable
         r.Should().BeEmpty();
     }
 
+    // ---- D248 (homologação 23/12/2026): a coluna, o filtro e a capa dizem quem PAGA a sessão ----
+
+    private async Task<Paciente> SemearParticularesAsync()
+    {
+        await SemearAsync();
+        var marta = new Paciente { Nome = "Marta Plano", Convenio = Convenio.UnimedPadrao, Sexo = Sexo.Feminino };
+        var rita = new Paciente { Nome = "Rita Paga", Convenio = Convenio.Personalizado, ConvenioCodigo = ConvenioCadastro.CodigoParticular, Sexo = Sexo.Feminino };
+        var social = new ConvenioCadastro { Codigo = "Social", Nome = "Preço social", Familia = Convenio.Personalizado, Ativo = true, GeraGuia = false };
+        var sonia = new Paciente { Nome = "Sônia Social", Convenio = Convenio.Personalizado, ConvenioCodigo = social.Codigo, Sexo = Sexo.Feminino };
+        var porto = new ConvenioCadastro { Codigo = "Porto", Nome = "Porto Saúde", Familia = Convenio.Personalizado, Ativo = true };
+        var paulo = new Paciente { Nome = "Paulo Porto", Convenio = Convenio.Personalizado, ConvenioCodigo = porto.Codigo, Sexo = Sexo.Masculino };
+        var ivo = new Paciente { Nome = "Ivo Importado", Convenio = Convenio.Personalizado, ConvenioCodigo = ConvenioCadastro.CodigoADefinir, Sexo = Sexo.Masculino };
+        _db.AddRange(ConvenioCadastro.ADefinir(), social, porto, marta, rita, sonia, paulo, ivo);
+        await _db.SaveChangesAsync();
+
+        // A mesma Marta: uma sessão pelo plano, outra que ela pagou.
+        Sessao(marta, new DateOnly(2026, 7, 13), particular: false);
+        Sessao(marta, new DateOnly(2026, 7, 20), particular: true);
+        foreach (var p in new[] { rita, sonia, paulo, ivo }) Sessao(p, new DateOnly(2026, 7, 14), particular: false);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        return marta;
+    }
+
+    private void Sessao(Paciente p, DateOnly dia, bool particular)
+        => _db.Add(new Atendimento
+        {
+            PacienteId = p.Id, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples, Particular = particular,
+            Codigos = { new CodigoFaturamento { Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Primeiro, DataPrevistaFaturamento = dia,
+                Status = particular ? StatusCodigo.NaoAplicavel : StatusCodigo.Aberto } }
+        });
+
+    private async Task<List<string>> AchadasAsync(FiltroConsultaGuias f)
+        => (await _repo.ConsultarCodigosAsync(f)).Select(c => $"{c.Atendimento!.Paciente!.Nome} {c.Atendimento.Data:dd/MM}").Order().ToList();
+
+    [Fact]
+    public async Task D248_a_coluna_e_a_capa_dizem_Particular_na_sessao_particular_de_quem_tem_plano()
+    {
+        var marta = await SemearParticularesAsync();
+        var linhas = await _repo.ConsultarCodigosAsync(new FiltroConsultaGuias { TermoPaciente = "Marta" });
+
+        var paga = linhas.Single(c => c.Atendimento!.Particular);
+        ConsultaDeGuiasNaTela.Convenio(paga).Should().Be("Particular");
+        CapaFaturamentoService.ConvenioNaCapa(paga.Atendimento!).Should().Be("Particular");
+        var peloPlano = linhas.Single(c => !c.Atendimento!.Particular);
+        ConsultaDeGuiasNaTela.Convenio(peloPlano).Should().Be(marta.ConvenioNome);
+        CapaFaturamentoService.ConvenioNaCapa(peloPlano.Atendimento!).Should().Be(marta.ConvenioNome);
+    }
+
+    [Fact]
+    public async Task D248_o_filtro_Particular_traz_so_a_sessao_que_o_paciente_paga()
+    {
+        await SemearParticularesAsync();
+        (await AchadasAsync(new FiltroConsultaGuias { Particular = true }))
+            .Should().Equal("Marta Plano 20/07", "Rita Paga 14/07", "Sônia Social 14/07");
+    }
+
+    [Fact]
+    public async Task D248_o_filtro_do_plano_nao_traz_a_sessao_particular_nem_a_ficha_particular()
+    {
+        await SemearParticularesAsync();
+        (await AchadasAsync(new FiltroConsultaGuias { Convenio = Convenio.UnimedPadrao })).Should().Equal("Marta Plano 13/07");
+        // A família genérica é dividida com o particular da ficha: fica só a operadora, e a ficha que ninguém definiu.
+        (await AchadasAsync(new FiltroConsultaGuias { Convenio = Convenio.Personalizado }))
+            .Should().Equal("Ivo Importado 14/07", "Paulo Porto 14/07");
+        // Ninguém some: o que sai do plano está em Particular, e a soma das opções é a lista inteira.
+        var todas = (await AchadasAsync(new FiltroConsultaGuias())).Count;
+        var soma = (await AchadasAsync(new FiltroConsultaGuias { Particular = true })).Count;
+        foreach (var familia in Enum.GetValues<Convenio>())
+            soma += (await AchadasAsync(new FiltroConsultaGuias { Convenio = familia })).Count;
+        soma.Should().Be(todas);
+    }
+
+    [Fact]
+    public void D248_o_resumo_diz_o_filtro_Particular_e_o_Limpar_acende()
+    {
+        var f = new FiltroConsultaGuias { Particular = true };
+        ConsultaDeGuiasNaTela.FiltroAtivo(f).Should().BeTrue();
+        ConsultaDeGuiasNaTela.Resumo(f, 3).Should().Be("3 guias encontradas — Particular");
+    }
+
     public void Dispose()
     {
         _db.Dispose();

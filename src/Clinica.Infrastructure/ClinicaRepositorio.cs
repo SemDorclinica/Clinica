@@ -359,6 +359,10 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<CodigoFaturamento>> ConsultarCodigosAsync(Clinica.Application.Modelos.FiltroConsultaGuias filtro, CancellationToken ct = default)
+        => await ConsultaDeGuias(filtro).ToListAsync(ct);
+
+    /// <summary>A consulta central de guias, exposta para <c>TraducaoNoNpgsqlTests</c>.</summary>
+    internal IQueryable<CodigoFaturamento> ConsultaDeGuias(Clinica.Application.Modelos.FiltroConsultaGuias filtro)
     {
         // R8-A4 (homologação 11/12/2026): a guia conferida traz o valor e o profissional
         // executante; sem o Include, a tela não tinha de onde mostrá-los.
@@ -395,8 +399,12 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         if (filtro.Fim is { } fim)
             q = q.Where(c => c.Atendimento!.Data <= fim);
 
+        // D248: o filtro pergunta quem PAGA a sessão, como a coluna. A particular de quem tem plano sai do plano
+        // da ficha, e a ficha particular sai da família genérica que ela divide com as operadoras cadastradas.
         if (filtro.Convenio is { } conv)
-            q = q.Where(c => c.Atendimento!.Paciente!.Convenio == conv);
+            q = q.Where(c => c.Atendimento!.Paciente!.Convenio == conv).Where(PagaPeloPaciente(sim: false));
+        if (filtro.Particular)
+            q = q.Where(PagaPeloPaciente(sim: true));
 
         if (filtro.Modalidade is { } modalidade)
             q = q.Where(c => c.Atendimento!.Modalidade == modalidade);
@@ -420,7 +428,25 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             _ => q
         };
 
-        return await q.OrderByDescending(c => c.Atendimento!.Data).Take(500).ToListAsync(ct);
+        return q.OrderByDescending(c => c.Atendimento!.Data).Take(500);
+    }
+
+    /// <summary>
+    /// A guia da sessão que o PACIENTE paga (D248): marcada como particular, ou da ficha particular. É a
+    /// <see cref="SessaoParticular"/> dita em COLUNAS, porque ela lê o catálogo em memória e não traduz. A ficha
+    /// "a definir" fica de fora: também não gera guia, mas ninguém escolheu particular para ela.
+    /// </summary>
+    private System.Linq.Expressions.Expression<Func<CodigoFaturamento, bool>> PagaPeloPaciente(bool sim)
+    {
+        var semGuia = _db.Convenios.Where(k => !k.GeraGuia && k.Codigo != ConvenioCadastro.CodigoADefinir).Select(k => k.Codigo);
+        System.Linq.Expressions.Expression<Func<CodigoFaturamento, bool>> doPaciente = c =>
+            c.Atendimento!.Particular
+            || (c.Atendimento!.Paciente!.ConvenioCodigo != null
+                && (c.Atendimento!.Paciente!.ConvenioCodigo == ConvenioCadastro.CodigoParticular
+                    || semGuia.Contains(c.Atendimento!.Paciente!.ConvenioCodigo!)));
+        return sim ? doPaciente
+            : System.Linq.Expressions.Expression.Lambda<Func<CodigoFaturamento, bool>>(
+                System.Linq.Expressions.Expression.Not(doPaciente.Body), doPaciente.Parameters);
     }
 
     // ---- Lotes TISS ----
@@ -453,6 +479,9 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<CodigoFaturamento>> CodigosBaixadosSemLoteAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
         => await _db.Codigos
             .Include(c => c.Atendimento!).ThenInclude(a => a.Paciente!)
+            // A guia ANS conferida na baixa é quem diz o modelo (D56), o aviso de "sem conferência" e os dados do XML.
+            // Sem ela carregada, o lote nascia como se ninguém tivesse conferido nada, e só a 2ª via saía certa.
+            .Include(c => c.GuiaAns)
             .Where(c => c.DataBaixa != null && c.LoteTissId == null
                         && c.Atendimento!.Data >= inicio && c.Atendimento!.Data <= fim)
             .OrderBy(c => c.Atendimento!.Data)
@@ -3187,6 +3216,20 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<int>> SessoesForaDoRepasseAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await ConsultaSessoesForaDoRepasse(inicio, fim).ToListAsync(ct);
+
+    // As COLUNAS `CanceladoEm` e `EstornadoEm`, não as derivadas. O item é procurado pelo atendimento, que tem índice.
+    internal IQueryable<int> ConsultaSessoesForaDoRepasse(DateOnly inicio, DateOnly fim)
+        => _db.Atendimentos.AsNoTracking()
+            .Where(a => a.Data >= inicio && a.Data <= fim && a.RealizadoEm != null && a.EstornadoEm == null)
+            .Where(a => _db.Codigos.Any(c => c.AtendimentoId == a.Id && c.Status != StatusCodigo.NaoAplicavel
+                                             && !_db.ItensRepasseApurado.Any(i => i.AtendimentoId == a.Id && i.CodigoFaturamentoId == c.Id && i.CanceladoEm == null))
+                        || (_db.ConsumosPacote.Any(p => p.AtendimentoId == a.Id && p.CanceladoEm == null)
+                            && !_db.ItensRepasseApurado.Any(i => i.AtendimentoId == a.Id && i.CanceladoEm == null)))
+            .OrderBy(a => a.Id)
+            .Select(a => a.Id);
+
     // ---- Repasse por profissional ----
 
     public async Task<IReadOnlyList<RegraRepasse>> RegrasRepasseAsync(
@@ -4255,11 +4298,16 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task AdicionarConferenciaConsumoAsync(ConferenciaConsumoProcedimento conferencia, CancellationToken ct = default)
         => await _db.Set<ConferenciaConsumoProcedimento>().AddAsync(conferencia, ct);
 
-    public async Task AtualizarBaixaConferenciaAsync(int id, DateTime? baixadoEm, string? motivo, CancellationToken ct = default)
+    public async Task AtualizarConferenciaConsumoAsync(ConferenciaConsumoProcedimento conferencia, CancellationToken ct = default)
     {
-        var atual = await _db.Set<ConferenciaConsumoProcedimento>().SingleAsync(c => c.Id == id, ct);
-        atual.BaixadoEm = baixadoEm;
-        atual.MotivoPendencia = motivo;
+        var atual = await _db.Set<ConferenciaConsumoProcedimento>().SingleAsync(c => c.Id == conferencia.Id, ct);
+        atual.SemConsumo = conferencia.SemConsumo;
+        atual.Pedido = conferencia.Pedido;
+        atual.MateriaisJson = conferencia.MateriaisJson;
+        atual.ConferidoEm = conferencia.ConferidoEm;
+        atual.ConferidoPor = conferencia.ConferidoPor;
+        atual.BaixadoEm = conferencia.BaixadoEm;
+        atual.MotivoPendencia = conferencia.MotivoPendencia;
     }
 
     public async Task<IReadOnlyList<ConferenciaConsumoProcedimento>> ConferenciasDosAtendimentosAsync(IReadOnlyCollection<int> atendimentos, CancellationToken ct = default)

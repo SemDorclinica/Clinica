@@ -16,7 +16,8 @@ const recarregarAGestao = async () => {
   let vezes = 0;
   try { vezes = Number(sessionStorage.getItem(recargas) || '0') + 1; sessionStorage.setItem(recargas, String(vezes)); } catch { /* sem armazenamento */ }
   try {
-    const r = await fetch(location.href, { headers: { Accept: 'text/html' }, redirect: 'manual', cache: 'no-store', credentials: 'same-origin' });
+    // Com a rede presa (D260) a pergunta não teria resposta e o botão não faria nada: em 5 s recarrega assim mesmo.
+    const r = await fetch(location.href, { headers: { Accept: 'text/html' }, redirect: 'manual', cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout?.(5000) });
     if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 403 || vezes > 2) {
       try { sessionStorage.removeItem(recargas); } catch { /* sem armazenamento */ }
       location.replace('/profissional/?gestao=entrar'); // o mesmo destino de quem chega sem sessão (RaizDaGestao.DestinoSemSessao)
@@ -250,36 +251,70 @@ window.gestaoWeb = {
   // D146 (homologação do PR 108, F8.2): o botão que abriu pode sumir com o que o formulário gravou (o "Fechar
   // sessão" sai da linha quando a sessão fecha), às vezes no desenho seguinte ao que fecha o formulário. Aí o foco
   // fica na MESMA linha da lista, no último controle dela (o "⋯"), e o próximo Tab segue para a linha seguinte.
+  // D267 (homologação do PR 112): o botão da Agenda se desliga enquanto a leitura corre, ANTES de a janela abrir. O foco
+  // já caiu no vazio e a janela não sabe de onde veio: vale o último controle usado fora dela. Na volta, se ele ainda
+  // está desligado, o foco espera no "⋯" da linha e volta a ele quando liga; se a linha saiu da lista, vai à seguinte.
   const focaveis = 'button:not([disabled]), a[href], input:not([disabled]):not([type=hidden]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-  const semFoco = () => document.activeElement === document.body || !document.activeElement;
-  let origem = null; // { modal, botao, linha }
-  let devolvido = null; // { botao, linha, ate }: o foco devolvido, vigiado por um instante
+  const semFoco = () => {
+    const atual = document.activeElement;
+    return !atual || atual === document.body || atual.disabled === true;
+  };
+  const podeFocar = controle => controle.isConnected && !controle.disabled;
+  const flutuante = el => el.closest('.modal, .menu-contexto, .rd-menu-lista, .kpi-menu-lista');
+  const registrar = botao => {
+    const linha = botao.closest('tr, li, [role=row]');
+    return { botao, linha, seguinte: linha && linha.nextElementSibling };
+  };
+  let ultimo = null; // { botao, linha, seguinte }: o último controle usado na página
+  let origem = null; // o mesmo, e a janela que ele abriu
+  let devolvido = null; // o mesmo, vigiado por um instante; `espera` é o "⋯" que segura o foco enquanto o botão não liga
   const naLinha = linha => {
     const opcoes = linha && linha.isConnected ? [...linha.querySelectorAll(focaveis)] : [];
-    const ultimo = opcoes[opcoes.length - 1];
-    if (ultimo) ultimo.focus();
+    const fim = opcoes[opcoes.length - 1] || null;
+    if (fim) fim.focus();
+    return fim;
   };
+  let devolvendo = false;
+  const devolver = de => {
+    de.espera = null;
+    devolvendo = true;
+    if (podeFocar(de.botao)) de.botao.focus();
+    else de.espera = naLinha(de.linha) || naLinha(de.seguinte);
+    devolvendo = false;
+  };
+  document.addEventListener('click', e => {
+    if (!e.target || !e.target.closest || flutuante(e.target)) return;
+    const controle = e.target.closest(focaveis);
+    ultimo = controle ? registrar(controle) : null;
+    devolvido = null;
+  }, true);
   document.addEventListener('focusin', e => {
-    const modal = e.target && e.target.closest ? e.target.closest('.modal') : null;
-    if (!modal || (origem && origem.modal === modal)) return;
+    if (!e.target || !e.target.closest) return;
+    if (!devolvendo) devolvido = null; // a pessoa andou: ninguém puxa o foco de volta
+    const modal = e.target.closest('.modal');
+    if (!modal) {
+      if (!flutuante(e.target)) ultimo = registrar(e.target);
+      return;
+    }
+    if (origem && origem.modal === modal) return;
     const antes = e.relatedTarget;
-    if (antes && !antes.closest('.modal')) origem = { modal, botao: antes, linha: antes.closest('tr, li, [role=row]') };
+    if (antes && antes.closest('.modal')) return;
+    if (antes && !flutuante(antes)) origem = { modal, ...registrar(antes) };
+    else if (ultimo && document.querySelectorAll('.modal').length === 1) origem = { modal, ...ultimo };
   });
   new MutationObserver(() => {
-    if (devolvido && !devolvido.botao.isConnected) {
-      const { linha, ate } = devolvido;
-      devolvido = null;
-      if (Date.now() < ate && semFoco()) naLinha(linha);
+    if (devolvido && Date.now() > devolvido.ate) devolvido = null;
+    if (devolvido) {
+      const esperando = devolvido.espera && devolvido.espera === document.activeElement && podeFocar(devolvido.botao);
+      if (esperando || semFoco()) devolver(devolvido);
     }
     if (!origem || origem.modal.isConnected) return;
-    const { botao, linha } = origem;
+    const de = origem;
     origem = null;
     if (!semFoco()) return;
-    if (botao.isConnected) {
-      botao.focus();
-      devolvido = { botao, linha, ate: Date.now() + 3000 };
-    } else naLinha(linha);
-  }).observe(document.body, { childList: true, subtree: true });
+    devolvido = { ...de, ate: Date.now() + 5000 };
+    devolver(devolvido);
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
 })();
 
 // Limite de texto (G1-D2/G14-D2/G1-D5): o campo com maxlength cortava em silêncio o que passava (um
@@ -355,7 +390,7 @@ window.gestaoWeb = {
     return !!(el && el.closest('#components-reconnect-modal, .aviso-da-queda, .limite-de-texto'));
   };
   let caido = false, rastreando = false, despachou = false, sequencia = 0;
-  let perdeuClique = false, mudouNaQueda = false, ultimaMudanca = 0;
+  let perdeuClique = false, barrouNoSilencio = false, mudouNaQueda = false, ultimaMudanca = 0;
   const pendentes = new Map(); // campo → { input: n, change: n }: o último envio de cada tipo ainda sem resposta
   const cliques = new Set(); // { alvo, lugar, mudou }: clique que saiu e o servidor ainda não respondeu
   const marcar = (el, tipo) => {
@@ -445,6 +480,7 @@ window.gestaoWeb = {
         };
       }
       const resposta = original.call(this, metodo, ...argumentos);
+      if (respondeu) contarSilencio(resposta);
       if (respondeu) Promise.resolve(resposta).then(respondeu, () => { if (!caido) recusou(); /* sem resposta na queda: a volta decide */ });
       return resposta;
     };
@@ -462,10 +498,13 @@ window.gestaoWeb = {
   window.addEventListener('change', mudanca, true);
   // Com o aviso na tela, o clique (o Enter num botão atrás dele, ou o Enter que salva o formulário) não sai.
   window.addEventListener('click', e => {
-    if (!caido || doAviso(e.target) || campo(e.target)) return;
+    if (!(caido || avisoDoSilencio) || doAviso(e.target) || campo(e.target)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    perdeuClique = true;
+    if (caido) perdeuClique = true;
+    // Com o servidor mudo (D260), um clique anterior pode estar a caminho e ainda valer: mandar clicar de novo
+    // faria a mesma coisa duas vezes. O aviso só vem quando não há nenhum esperando.
+    else if (!cliques.size) barrouNoSilencio = true;
   }, true);
 
   const reenviar = () => {
@@ -484,24 +523,109 @@ window.gestaoWeb = {
   };
 
   // O aviso tem a cara das notificações das telas (PilhaDeNotificacoes, tom de erro) e entra na mesma pilha.
-  const avisar = texto => {
+  const pilhaDeAvisos = () => {
     let pilha = document.querySelector('.notificacoes');
     if (!pilha) {
       pilha = document.createElement('div');
       pilha.className = 'notificacoes';
       document.body.append(pilha);
     }
-    if ([...pilha.querySelectorAll('.aviso-da-queda span')].some(s => s.textContent === texto)) return;
+    return pilha;
+  };
+  const criarAviso = (texto, botao) => {
     const aviso = document.createElement('div');
     aviso.className = 'notificacao erro aviso-da-queda';
     aviso.setAttribute('role', 'alert');
     aviso.innerHTML = '<svg class="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>'
-      + '<span></span><button type="button" class="fechar" aria-label="Fechar">×</button>';
+      + '<span></span>' + botao;
     aviso.querySelector('span').textContent = texto;
+    return aviso;
+  };
+  const avisar = texto => {
+    const pilha = pilhaDeAvisos();
+    if ([...pilha.querySelectorAll('.aviso-da-queda span')].some(s => s.textContent === texto)) return;
+    const aviso = criarAviso(texto, '<button type="button" class="fechar" aria-label="Fechar">×</button>');
     const fechar = () => aviso.remove();
     aviso.querySelector('.fechar').addEventListener('click', fechar);
     setTimeout(fechar, 8000); // o tempo da notificação de erro das telas (Notificacoes.Erro)
     pilha.append(aviso);
+  };
+
+  // D260 (homologação do PR 112, 23/12/2026): a rede às vezes prende a mensagem sem derrubar a conexão. No long
+  // polling (o túnel do D14) o SignalR não mede silêncio e um pedido preso espera até 100 s: a tela ficou 3 minutos
+  // sem responder a clique nenhum e sem aviso. Quem mede é a tela, a partir de cada evento que saiu:
+  //   - 5 s sem resposta: pergunta ao servidor (SinalDeVida.cs), pela mesma fila dos eventos. Se ele responde, o
+  //     que falta é uma gravação demorada, e não há aviso;
+  //   - 10 s: o aviso fica até a resposta chegar. Os cliques não saem, porque a fila presa entregaria todos depois;
+  //   - 30 s: fecha a conexão presa, uma vez, e a volta é a da queda: reenvia o que se digitou e redesenha a tela.
+  const PERGUNTAR = 5000, AVISAR = 10000, RECONECTAR = 30000, ACOMPANHAR = 60000;
+  const esperas = new Set(); // { saiu, desde }: evento sem resposta; `desde` recomeça a cada sinal de vida
+  let relogioDoSilencio = 0, ultimaBatida = 0, perguntou = false, fechouPresa = false, avisoDoSilencio = null;
+  const tirarAvisoDoSilencio = () => { avisoDoSilencio?.remove(); avisoDoSilencio = null; };
+  const servidorRespondeu = saiu => {
+    if (caido || fechouPresa) return; // resposta atrasada da conexão que já foi fechada: quem decide é a volta
+    const agora = Date.now();
+    // As mensagens chegam na ordem em que saíram: a resposta a uma mostra que as de antes também chegaram.
+    esperas.forEach(e => {
+      if (e.saiu > saiu) return;
+      if (agora - e.saiu > ACOMPANHAR) esperas.delete(e); else e.desde = agora;
+    });
+    perguntou = false;
+    if (!avisoDoSilencio) return;
+    tirarAvisoDoSilencio();
+    if (barrouNoSilencio) avisar('O clique não chegou. Clique de novo.');
+    barrouNoSilencio = false;
+  };
+  const perguntar = () => {
+    perguntou = true;
+    const saiu = Date.now();
+    const chegou = () => servidorRespondeu(saiu); // a recusa também vem do servidor: ele está vivo
+    try { window.DotNet.invokeMethodAsync('Clinica.Gestao.Web', 'Aqui').then(chegou, chegou); }
+    catch { esperas.clear(); /* sem como perguntar, uma gravação demorada passaria por silêncio */ }
+  };
+  const mostrarAvisoDoSilencio = () => {
+    if (!avisoDoSilencio) {
+      avisoDoSilencio = criarAviso('O servidor não está respondendo. Aguarde ou recarregue a página.', '<button type="button" class="acao">Recarregar</button>');
+      avisoDoSilencio.querySelector('.acao').addEventListener('click', recarregarAGestao);
+    }
+    if (!avisoDoSilencio.isConnected) pilhaDeAvisos().append(avisoDoSilencio);
+  };
+  const medirSilencio = () => {
+    const agora = Date.now(), pulou = agora - ultimaBatida > PERGUNTAR;
+    ultimaBatida = agora;
+    // O circuito que caiu por erro já tem a caixa dele, com o mesmo botão (blazor-error-ui, D110 e D144).
+    const parouPorErro = document.getElementById('blazor-error-ui')?.style.display === 'block';
+    if (caido || parouPorErro || !esperas.size) {
+      clearInterval(relogioDoSilencio);
+      relogioDoSilencio = 0;
+      esperas.clear();
+      tirarAvisoDoSilencio();
+      return;
+    }
+    // O computador dormiu ou a aba ficou em segundo plano: esse tempo ninguém mediu, a conta recomeça.
+    if (pulou) { esperas.forEach(e => { e.desde = agora; }); return; }
+    const calado = agora - Math.min(...[...esperas].map(e => e.desde));
+    if (calado >= PERGUNTAR && !perguntou) perguntar();
+    if (calado >= AVISAR) mostrarAvisoDoSilencio();
+    if (calado >= RECONECTAR && !fechouPresa) {
+      fechouPresa = true;
+      window.Blazor._internal?.forceCloseConnection?.();
+    }
+  };
+  const contarSilencio = resposta => {
+    const espera = { saiu: Date.now(), desde: Date.now() };
+    esperas.add(espera);
+    if (!relogioDoSilencio) {
+      ultimaBatida = Date.now();
+      relogioDoSilencio = setInterval(medirSilencio, 1000);
+    }
+    const chegou = () => { esperas.delete(espera); servidorRespondeu(espera.saiu); };
+    Promise.resolve(resposta).then(chegou, chegou);
+  };
+  const recomecarSilencio = () => {
+    esperas.clear();
+    perguntou = fechouPresa = false;
+    tirarAvisoDoSilencio();
   };
 
   // D17 (homologação do PR 108, #223): o Sair ficava em "Tentando reconectar…" com a tela à vista. No long
@@ -557,16 +681,17 @@ window.gestaoWeb = {
     return {
       onConnectionDown(opcoes, erro) {
         caido = true;
+        recomecarSilencio(); // a caixa de reconexão toma o lugar do aviso
         // Com o Sair a caminho, a queda é a própria sessão acabando: a aba já vai ao login, sem a caixa.
         if (saindo) { quedaAoSair = [opcoes, erro]; return; }
         return cair(opcoes, erro);
       },
       onConnectionUp() {
         // O veredito do clique vem ANTES do reenvio: o que o reenvio redesenha não é resposta ao clique.
-        const cliquePerdido = perdeuClique || [...cliques].some(c => !c.mudou && c.alvo.isConnected);
+        const cliquePerdido = perdeuClique || barrouNoSilencio || [...cliques].some(c => !c.mudou && c.alvo.isConnected);
         cliques.clear();
         observador.disconnect();
-        perdeuClique = false;
+        perdeuClique = barrouNoSilencio = false;
         caido = false;
         quedaAoSair = null;
         const enviados = reenviar();

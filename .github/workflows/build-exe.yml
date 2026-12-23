@@ -273,6 +273,11 @@ jobs:
       - name: Sair da gestão vai ao login sem a caixa de reconexão (Chromium)
         run: node tools/responsivo/sair-da-gestao.mjs
 
+      # D260 (dez/2026): a rede presa sem cair (a ida some, a resposta não chega) ganha o aviso "O servidor não
+      # está respondendo" e nenhum clique sai em dobro; a demora normal não avisa. Página mínima e, depois, a prévia.
+      - name: Servidor mudo ganha aviso (Chromium)
+        run: node tools/responsivo/servidor-mudo.mjs http://127.0.0.1:5199 artifacts/responsivo
+
       - name: Fotos das falhas
         if: failure()
         uses: actions/upload-artifact@v4

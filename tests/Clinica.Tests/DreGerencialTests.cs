@@ -43,6 +43,9 @@ public class DreGerencialTests
     {
         new DreGerencial(2026, 12, 0m, 0, 0, 0m, 0m).Vazio.Should().BeTrue();
         new DreGerencial(2026, 12, 0m, 0, 2, 0m, 0m).Vazio.Should().BeFalse("atendimento sem preço ainda é o que o mês tem para apurar");
+        new DreGerencial(2027, 1, 0m, 0, 0, 60m, 0m).Vazio.Should().BeFalse("o repasse de uma sessão de mês fechado também é resultado (D235)");
+        new DreGerencial(2027, 1, 0m, 0, 0, 0m, 0m) { Taxas = 5m }.Vazio.Should().BeFalse("a taxa também muda o resultado");
+        new DreGerencial(2027, 1, 0m, 0, 0, 0m, 0m) { Impostos = 5m }.Vazio.Should().BeFalse("o imposto também muda o resultado");
     }
 }
 

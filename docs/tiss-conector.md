@@ -859,7 +859,7 @@ token deixa de ser digitado na baixa (que acontece dias depois, com o paciente j
 1. **Chegou.** A recepção marca "Chegou" (aba Dia, Início ou o formulário do horário). Com a chave da Amil
    ligada, o sistema pede a autorização sozinho, pela fila do conector (`solicitacaoProcedimento` 4.03.00).
 2. **Autorizado.** A senha, a data e a validade ficam guardadas no atendimento (`AutorizacoesTiss`), e a
-   linha da agenda mostra o selo **"Autorizado · peça o token ao paciente"** com o campo do token.
+   linha da agenda mostra o selo **"Autorizado · peça o token"** com o campo do token.
 3. **Token.** O paciente abre o app Amil Clientes e mostra os 6 dígitos; a recepção digita e guarda
    (fica quem digitou e quando). O selo vira **"Autorizado · token ok"**. Sem token: **"Sem token…"** e o
    motivo da tabela TISS (sem celular, instabilidade, não quis informar), ali mesmo → selo "Não confirmou".
@@ -875,7 +875,7 @@ token deixa de ser digitado na baixa (que acontece dias depois, com o paciente j
 
 | Resposta | O que o sistema faz | O que a recepção vê |
 |---|---|---|
-| 1 autorizado / 7 parcial | guarda senha, data, validade (e o número na operadora) | "Autorizado · peça o token ao paciente" |
+| 1 autorizado / 7 parcial | guarda senha, data, validade (e o número na operadora) | "Autorizado · peça o token" |
 | 2 em análise / 4–5 aguardando | a MESMA transação volta à fila e pergunta a situação (`solicitacao-status-autorizacao`) a cada **30 min**, até **16 vezes** (8 h); passado o teto, para | "Autorização em análise"; depois do teto, o motivo manda conferir no portal |
 | 3 negado, ou `mensagemErro` | guarda o motivo (código e descrição) | "Autorização negada" + motivo, e "Pedir de novo" |
 | sem resposta, HTTP de erro, corpo que não é TISS | **não se sabe** — nunca "negado"; a mensagem que saiu não é repetida sozinha | "Autorização sem resposta — não é negativa. Confira antes de pedir de novo." |

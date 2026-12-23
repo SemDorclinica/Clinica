@@ -8,7 +8,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(SalaId == 0 ? "Nova sala" : "Editar sala")"
+<Modal @ref="_modal" Titulo="@(SalaId == 0 ? "Nova sala" : "Editar sala")"
        Subtitulo="Onde se atende. A sala é opcional na marcação — sem ela, a agenda funciona por profissional."
        Largura="medio" AoFechar="AoFechar">
     <ChildContent>
@@ -40,7 +40,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_salvando || _carregando || _cargaFalhou || !PodeSalvar)"
                 title="@(PodeSalvar ? null : "Seu acesso não permite mexer no cadastro da equipe.")">
             <Icone Nome="check" />@(_salvando ? "Gravando…" : "Salvar sala")
@@ -49,6 +49,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>Zero = sala nova.</summary>
     [Parameter] public int SalaId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }

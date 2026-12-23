@@ -15,6 +15,11 @@
     /// <summary>"info", "erro", "sucesso" ou "atencao".</summary>
     [Parameter] public string Tom { get; set; } = "info";
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>
+    /// D272: o aviso que RESPONDE a um botão do rodapé ("Rascunho salvo") também rola até a vista, como a recusa.
+    /// Quem liga é a janela alta em que ele nasce abaixo da dobra; nas outras, só o erro rola.
+    /// </summary>
+    [Parameter] public bool TrazerAVista { get; set; }
 
     private ElementReference _caixa;
     private string? _jaMostrado;
@@ -27,7 +32,7 @@
     /// </summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (Tom != "erro" || string.IsNullOrWhiteSpace(Texto))
+        if ((Tom != "erro" && !TrazerAVista) || string.IsNullOrWhiteSpace(Texto))
         {
             _jaMostrado = null;
             return;

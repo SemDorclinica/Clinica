@@ -256,7 +256,7 @@ public sealed class AutorizacaoTissService(IClinicaRepositorio repo, ParametrosS
             $"Token {AutorizacaoTiss.Mascarar(x.Token)} digitado por {x.TokenRegistradoPor}{(x.TokenRegistradoEm is { } e ? $" às {e:HH:mm}" : "")}.", PodePedir: false),
         { } x when x.ValidaEm(hoje) && !string.IsNullOrWhiteSpace(x.AusenciaToken) => new("Não confirmou", "aviso",
             DominiosTiss.Termo(GuiaAnsNaBaixa.MotivosSemToken, x.AusenciaToken), PodePedir: false),
-        { } x when x.ValidaEm(hoje) => new("Autorizado · peça o token ao paciente", "sucesso",
+        { } x when x.ValidaEm(hoje) => new("Autorizado · peça o token", "sucesso",
             $"Autorizado pela operadora{(x.DataAutorizacao is { } d ? $" em {d:dd/MM}" : "")}{(x.ValidadeSenha is { } v ? $", senha válida até {v:dd/MM}" : "")}.", PodePedir: false),
         { Situacao: SituacaoAutorizacaoTiss.Pedida } => new("Pedindo autorização…", "info", "O pedido está na fila do serviço de envio.", false),
         { Situacao: SituacaoAutorizacaoTiss.EmAnalise } => new("Autorização em análise", "aviso", "A operadora está analisando; o sistema pergunta de novo sozinho.", false),

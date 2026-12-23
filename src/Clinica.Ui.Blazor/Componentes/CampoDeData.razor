@@ -1,0 +1,23 @@
+@*
+  Campo de data que não pode ficar sem data (D259, homologação de 23/12/2026).
+
+  O @bind comum num DateOnly transforma o campo apagado em 01/01/0001 e escreve isso de volta na tela. Aqui o
+  vazio aparece vazio e chega à tela que o usa como default; quem grava recusa com DatasDigitadas.Conferir
+  ("Informe a data do pagamento."), a mesma regra dos serviços. Para data opcional, o @bind num DateOnly? basta.
+
+  O que segura a data pela metade enquanto a pessoa digita é o js/campo-de-data.js, em todo campo de data.
+  @bind:get/@bind:set, e não value/@onchange: só o @bind conta ao Blazor o que já está no campo, e sem isso a
+  resposta do servidor reescreve a data no meio da digitação.
+*@
+<input type="date" class="campo" @bind:get="Data" @bind:set="MudouAsync" @attributes="Outros" />
+
+@code {
+    [Parameter] public DateOnly Valor { get; set; }
+    [Parameter] public EventCallback<DateOnly> ValorChanged { get; set; }
+    /// <summary>aria-label, disabled, min, max.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Outros { get; set; }
+
+    private DateOnly? Data => Valor == default ? null : Valor;
+
+    private Task MudouAsync(DateOnly? data) => ValorChanged.InvokeAsync(data ?? default);
+}

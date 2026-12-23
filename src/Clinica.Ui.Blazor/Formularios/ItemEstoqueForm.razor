@@ -10,7 +10,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(ItemId == 0 ? "Item novo" : "Editar item")"
+<Modal @ref="_modal" Titulo="@(ItemId == 0 ? "Item novo" : "Editar item")"
        Subtitulo="Cadastre materiais assistenciais, medicamentos e produtos de rotina. O saldo é atualizado pelas entradas e consumos."
        Largura="grande" AoFechar="AoFechar">
     <ChildContent>
@@ -73,7 +73,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_salvando || _carregando || _cargaFalhou || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite editar o cadastro do estoque.")">
             <Icone Nome="check" />@(_salvando ? "Gravando…" : "Salvar item")
@@ -82,6 +82,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>Zero = item novo.</summary>
     [Parameter] public int ItemId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }

@@ -333,6 +333,17 @@ public static class PrevisaoPorOrigemNaTela
     public static readonly IReadOnlyList<OrigemDoRecebimento> Origens =
         [OrigemDoRecebimento.Particular, OrigemDoRecebimento.Cartao, OrigemDoRecebimento.Convenio];
 
+    /// <summary>
+    /// O nome da caixa de um mês: "Quanto entra em dezembro", "Quanto entrou em novembro". Quem manda a pessoa para lá
+    /// (Próximos 90 dias) escreve o MESMO nome que ela vai ler na tela (D258).
+    /// </summary>
+    public static string TituloDaCaixa(DateOnly mes, DateOnly hoje)
+        => $"{(mes < RegraDaPrevisao.PrimeiroDia(hoje) ? "Quanto entrou" : "Quanto entra")} em {NomeDoMes(mes, hoje)}";
+
+    /// <summary>"dezembro" no ano de hoje; "janeiro de 2027" fora dele.</summary>
+    public static string NomeDoMes(DateOnly mes, DateOnly hoje)
+        => mes.ToString(mes.Year == hoje.Year ? "MMMM" : "MMMM 'de' yyyy", CultureInfo.GetCultureInfo("pt-BR"));
+
     public static string Nome(OrigemDoRecebimento? o) => o switch
     {
         OrigemDoRecebimento.Particular => "Particular",

@@ -191,6 +191,12 @@
 @media (min-width:641px) and (max-width:1100px){
   .moldura-topo.navegacao-v2 .moldura-usuario-nome{max-width:120px}
 }
+/* Tablet em pé (D237): nome e busca não cabem os dois na linha, e o Sair passava da borda. Até 960 px a conta
+   é só o avatar (o nome inteiro segue no title do botão) e a busca encolhe até 80 px. */
+@media (min-width:641px) and (max-width:960px){
+  .moldura-topo.navegacao-v2 .moldura-usuario-nome{display:none}
+  .moldura-topo.navegacao-v2 .moldura-busca{min-width:80px}
+}
 
 @media (min-width:641px) and (max-width:960px){
   .moldura-submenu.em-colunas{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -210,8 +216,11 @@
     padding:var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom,0px));
     background:var(--superficie);border-top:1px solid var(--borda);box-shadow:var(--sombra-popup)}
   .moldura-nav > ul{flex-wrap:nowrap;width:100%;justify-content:space-around;gap:var(--space-1)}
-  .moldura-grupo{flex:1 1 0;min-width:0}
+  /* Cada coluna tem no mínimo a largura da sua palavra: em partes iguais, "Abrir o consultório" (D70) passava 31 px por
+     cima da vizinha a 390. A entrada direta é a única de várias palavras, e quebra em duas linhas. */
+  .moldura-grupo{flex:1 1 0;min-width:min-content}
   .moldura-grupo > button{width:100%;justify-content:center;height:48px;padding:0 var(--space-1);font-size:var(--text-small-size)}
+  .moldura-grupo > button.moldura-direto{white-space:normal;line-height:1.2;text-align:center}
   .moldura-grupo > button svg.icone{display:none}
   /* O submenu da área abre para CIMA, na largura da tela, sobre a barra. */
   .moldura-submenu{position:fixed;left:var(--space-2);right:var(--space-2);top:auto;

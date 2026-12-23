@@ -113,10 +113,10 @@
                                         <div class="con-paciente-texto">
                                             <span class="principal">@l.Paciente</span>
                                             @if (l.Encaixe) { <Selo Tom="info" Dica="Marcado por cima de um horário ocupado">Encaixe</Selo> }
-                                            @if (l.SeloDaInfertilidade is { } seloInfertilidade) { <Selo Tom="info" Dica="@l.DicaDaInfertilidade">@seloInfertilidade</Selo> }
                                             @if (l.SeloDaConsulta is { } seloConsulta) { <Selo Tom="@(l.ConsultaVencida ? "perigo" : "aviso")" Dica="@l.AvisoDaConsulta">@seloConsulta</Selo> }
                                             @if (l.ColetaPreventivo) { <Selo Tom="aviso" Dica="A consulta inclui a coleta de preventivo">Preventivo</Selo> }
                                             <span class="secundario">@l.Contexto</span>
+                                            @if (l.SeloDaInfertilidade is { } classificado) { <span class="secundario" title="@l.DicaDaInfertilidade">@classificado</span> }
                                             @if (l.Observacoes.Length > 0)
                                             {
                                                 <span class="secundario con-obs" title="Recado escrito pela recepção neste horário">@l.Observacoes</span>

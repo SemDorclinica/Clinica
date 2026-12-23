@@ -5,6 +5,16 @@ using Clinica.Domain.Entities;
 namespace Clinica.Application.Modelos;
 
 /// <summary>
+/// O que o formulário do horário acabou de GRAVAR (D251, homologação 23/12/2026): cada porta que o abre diz o
+/// desfecho sem adivinhar de quem é nem reler o banco. <see cref="Antes"/> nulo é horário que nasceu agora.
+/// </summary>
+public sealed record HorarioGravado(string Paciente, DateTime Quando, DateTime? Antes, IReadOnlyList<string> Avisos)
+{
+    /// <summary>A data ou a hora mudou. Os segundos não contam: o importado pode tê-los, e o formulário grava HH:mm.</summary>
+    public bool MudouDeHora => Antes is { } antes && (Quando - antes).Duration() >= TimeSpan.FromMinutes(1);
+}
+
+/// <summary>
 /// O que o FORMULÁRIO DO HORÁRIO da agenda (out/2026 — era o <c>AgendamentoEdicaoViewModel</c>
 /// do WPF, que saiu; hoje o <c>AgendamentoForm</c> Blazor) AFIRMA e DECIDE: o título por porta, a leitura da
 /// hora e da duração, a ordem das recusas do Salvar, o aviso de horário sem dono na edição e a
@@ -29,6 +39,18 @@ public static class AgendamentoNaTela
         var frase = $"Horário{(string.IsNullOrWhiteSpace(paciente) ? "" : $" de {paciente}")}"
             + (novo is { } q ? $" {(reaberto ? "reaberto" : "remarcado")} para {q:dd/MM/yyyy} às {q:HH:mm}" : reaberto ? " reaberto" : " atualizado");
         return avisos.Count == 0 ? frase + "." : $"{frase} — {string.Join(" ", avisos)}";
+    }
+
+    /// <summary>
+    /// A frase do fim do Salvar, a mesma em toda porta (lápis do Dia, janela do horário, Grade, lista de espera e
+    /// WhatsApp). D251: mudou a data ou a hora, "remarcado para"; mudou só quem atende, a sala ou a observação,
+    /// "atualizado"; horário que nasceu agora, "marcado para".
+    /// </summary>
+    public static string AvisoDoHorario(HorarioGravado g, bool reaberto = false)
+    {
+        if (g.Antes is not null) return AvisoRemarcado(g.Paciente, reaberto || g.MudouDeHora ? g.Quando : null, g.Avisos, reaberto);
+        var frase = $"Horário de {g.Paciente} marcado para {g.Quando:dd/MM/yyyy} às {g.Quando:HH:mm}";
+        return g.Avisos.Count == 0 ? frase + "." : $"{frase} — {string.Join(" ", g.Avisos)}";
     }
 
     /// <summary>
@@ -160,12 +182,6 @@ public static class AgendamentoNaTela
     public static string RotuloProfissional(Profissional p) => p.Ativo ? p.Rotulo : $"{p.Rotulo} (inativo)";
 
     public static string RotuloSala(Sala s) => s.Ativa ? s.Nome : $"{s.Nome} (inativa)";
-
-    /// <summary>O que dizer depois de gravar: o fato das GUIAS, quando o serviço o escreveu.</summary>
-    public static string Desfecho(IReadOnlyList<string> avisosDoSalvamento)
-        => avisosDoSalvamento.Count == 0
-            ? "Agenda atualizada."
-            : $"Agenda atualizada — {string.Join(" ", avisosDoSalvamento)}";
 }
 
 /// <summary>

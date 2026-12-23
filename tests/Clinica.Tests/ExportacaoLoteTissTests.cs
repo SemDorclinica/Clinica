@@ -148,10 +148,19 @@ public class ExportacaoLoteTissTests
         ExportacaoLoteTiss.MensagemDeGerados([ExportacaoLoteTiss.LoteGerado(14, "Unimed Costa do Sol (Padrão)", 1)], "download:TISS-Lote-000014.xml")
             .Should().Be("Lote nº 14 — Unimed Costa do Sol (Padrão), 1 guia: TISS-Lote-000014.xml baixado");
         ExportacaoLoteTiss.LoteGerado(5, "Amil", 2).Should().Be("nº 5 — Amil, 2 guias");
-        ExportacaoLoteTiss.MensagemDeGerados(["nº 5", "nº 6"], "download:TISS").Should().StartWith("2 lotes gerados e baixados:").And.NotContain("download:");
+        // D269: com vários downloads o navegador pode perguntar ou barrar, e a frase diz como pegar o que faltar.
+        ExportacaoLoteTiss.MensagemDeGerados(["nº 5", "nº 6"], "download:TISS").Should().StartWith("2 lotes gerados: nº 5 · nº 6.")
+            .And.Contain("Se algum arquivo não baixar").And.Contain(ExportacaoLoteTiss.RotuloDaSegundaVia).And.NotContain("download:");
 
         var aviso = ExportacaoLoteTiss.AvisoDeValidacao(["Lote nº 14: falta o CBO."]);
         aviso.Should().Contain("\"Baixar novamente o XML deste lote (2ª via)\"").And.NotContain("\"XML\"").And.NotContain("Configurações");
+    }
+
+    [Fact]
+    public void D269_sem_pasta_cada_lote_baixa_o_seu_arquivo()
+    {
+        ExportacaoLoteTiss.DestinoDoLote(null, "TISS-Lote-000005-Amil.xml").Should().Be("download:TISS-Lote-000005-Amil.xml");
+        ExportacaoLoteTiss.DestinoDoLote("tiss", "TISS-Lote-000005-Amil.xml").Should().Be(Path.Combine("tiss", "TISS-Lote-000005-Amil.xml"));
     }
 
     [Fact]

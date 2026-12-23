@@ -93,7 +93,7 @@ public sealed class TissAutorizacaoFluxoTests : IDisposable
         var gravada = await Banco().AutorizacoesTiss.SingleAsync(x => x.Id == a.Id);
         gravada.Situacao.Should().Be(SituacaoAutorizacaoTiss.Autorizada);
         (gravada.Senha, gravada.DataAutorizacao, gravada.ValidadeSenha).Should().Be(("SENHA0001", new DateOnly(2026, 11, 17), new DateOnly(2027, 1, 16)));
-        AutorizacaoTissService.Selo(gravada, new DateOnly(2026, 11, 17)).Rotulo.Should().Be("Autorizado · peça o token ao paciente");
+        AutorizacaoTissService.Selo(gravada, new DateOnly(2026, 11, 17)).Rotulo.Should().Be("Autorizado · peça o token");
         // A senha fica na autorização: nem a linha da fila nem a trilha a repetem.
         (await Banco().TransacoesTiss.SingleAsync()).Resultado.Should().NotContain("SENHA0001");
         (await Banco().Auditoria.AsNoTracking().ToListAsync()).Should().NotContain(e => (e.Detalhe ?? "").Contains("SENHA0001"));

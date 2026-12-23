@@ -88,6 +88,67 @@ public sealed class FormulariosDoEstoqueBlazorTests : IDisposable
         Assert.DoesNotContain(form.FindAll("button"), b => b.TextContent.Contains("Tentar baixa novamente"));
     }
 
+    /// <summary>
+    /// D241: com o lote errado a sessão ficava presa, sem ter onde corrigir. O lote que não existe é recusado na hora; o vencido
+    /// fica pendente, com os campos ligados, e a correção baixa.
+    /// </summary>
+    [Fact]
+    public async Task D241_o_lote_errado_se_corrige_na_propria_janela_e_a_baixa_sai()
+    {
+        int agendamentoId;
+        using (var db = Banco())
+        {
+            var repo = new ClinicaRepositorio(db);
+            await new PoliticaMateriaisService(repo).SalvarAsync(ModoMateriais.Gestao, _gerente.Id);
+            var inicio = (await new PoliticaMateriaisService(repo).ObterAsync()).AtivadaEm!.Value;
+            var dia = DateOnly.FromDateTime(inicio);
+            var estoque = new EstoqueService(repo);
+            var agulha = await estoque.SalvarItemAsync(new ItemEstoque { Nome = "Agulha fictícia", Uso = UsoEstoque.Procedimentos, ExigirLote = true });
+            await estoque.EntrarAsync(agulha.Id, 10m, custoUnitario: 0.2m, data: dia.AddDays(-1), lote: "BOM", validade: dia.AddDays(400));
+            await estoque.EntrarAsync(agulha.Id, 5m, custoUnitario: 0.2m, data: dia.AddDays(-1), lote: "VENCIDO", validade: dia.AddDays(-1));
+            var p = new Paciente { Nome = "Paciente fictício" };
+            var quando = inicio.AddSeconds(1);
+            var a = new Agendamento
+            {
+                Paciente = p, DataHora = quando, Status = StatusAgendamento.Realizado, FimAtendimentoEm = quando.AddMinutes(30),
+                Atendimento = new Atendimento { Paciente = p, Data = DateOnly.FromDateTime(quando) }
+            };
+            db.Add(a);
+            await db.SaveChangesAsync();
+            agendamentoId = a.Id;
+        }
+        const string quantidade = "input[aria-label='Quantidade utilizada de Agulha fictícia']", lote = "input[aria-label='Lote utilizado de Agulha fictícia']";
+
+        using var ctx = Contexto();
+        var form = ctx.RenderComponent<MateriaisAtendimentoForm>(p => p.Add(x => x.AgendamentoId, agendamentoId));
+        Esperar(() => form.FindAll(lote).Count == 1);
+
+        // O lote que não existe: recusa com os lotes, nada gravado e os campos continuam ligados.
+        form.Find(quantidade).Change("2");
+        form.Find(lote).Change("ERRADO");
+        Botao("Registrar materiais").Click();
+        Esperar(() => form.Markup.Contains("O lote ERRADO não existe em Agulha fictícia."));
+        Assert.Contains("BOM (10 un", form.Markup);
+        Assert.False(form.Find(lote).HasAttribute("disabled"));
+
+        // O vencido: o registro fica pendente e se corrige aqui.
+        form.Find(lote).Change("VENCIDO");
+        Botao("Registrar materiais").Click();
+        Esperar(() => form.FindAll("button").Any(b => b.TextContent.Trim() == "Tentar baixa novamente"));
+        Assert.False(form.Find(lote).HasAttribute("disabled"));
+        Assert.Contains("corrija na lista e tente a baixa de novo", form.Markup);
+
+        form.Find(lote).Change("BOM");
+        Botao("Tentar baixa novamente").Click();
+        Esperar(() => form.Markup.Contains("Materiais registrados e baixados do estoque."));
+        Assert.True(form.Find(lote).HasAttribute("disabled"));
+        using var conferir = Banco();
+        Assert.Equal(("BOM", 2m), conferir.Set<MovimentoEstoque>().AsNoTracking().Where(m => m.Tipo == TipoMovimentoEstoque.Saida)
+            .AsEnumerable().Select(m => (m.Lote!, m.Quantidade)).Single());
+
+        AngleSharp.Dom.IElement Botao(string rotulo) => form.FindAll("button").Single(b => b.TextContent.Trim() == rotulo);
+    }
+
     [Fact]
     public async Task D25_inventario_com_a_mesma_quantidade_e_sem_motivo_nao_registra_nada()
     {

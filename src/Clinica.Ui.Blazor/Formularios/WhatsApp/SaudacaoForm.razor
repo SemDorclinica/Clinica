@@ -6,7 +6,7 @@
   gestão). Quem lê e grava é a tela; aqui só se desenha. "Fora do horário" não existe: saiu em out/2026 (direção).
 *@
 
-<Modal Titulo="Mensagem de saudação" Subtitulo="A primeira mensagem que o paciente recebe quando escreve." Largura="pequeno" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="Mensagem de saudação" Subtitulo="A primeira mensagem que o paciente recebe quando escreve." Largura="pequeno" AoFechar="AoFechar">
     <ChildContent>
         <label class="wa-interruptor">
             <span><strong>Enviar a saudação</strong><small>@(_ligada ? "Ligada" : "Desligada")</small></span>
@@ -19,12 +19,14 @@
         <Aviso Tom="erro" Texto="@_erro" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@_ocupado" @onclick="SalvarAsync"><Icone Nome="check" />@(_ocupado ? "Salvando…" : "Salvar")</button>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public AppGreeting Saudacao { get; set; } = default!;
     [Parameter] public EventCallback AoFechar { get; set; }
 

@@ -161,6 +161,26 @@ public sealed partial class AtendimentoTabletTests : IDisposable
         Assert.Equal((await db.Evolucoes.SingleAsync()).Id,atual.Id);
         Assert.NotEqual(p.Evolucao.Versao,atual.Versao);
     }
+    // D255: concluída noutro acesso enquanto o posto escrevia (o Salvar da gestão conclui), a recusa é a de "já concluído",
+    // e também ela traz a versão gravada, com o mapa. A de outro profissional não sai.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task D255_ja_concluido_noutro_acesso_devolve_a_versao_gravada_so_ao_autor(bool deOutroProfissional)
+    {
+        await Preparar();var doPosto=await Pedido("Texto do posto, ainda não salvo");
+        var gravado=await Pedido("Texto gravado e concluído no outro acesso");
+        await svc.SalvarAsync(sessao,horario.Id,gravado with {Finalizar=true,HouveEnfermagem=false,
+            Evolucao=gravado.Evolucao with {Mapa=new([new(FaceCorpo.Frente,.4,.6,"IG4",TecnicaPonto.Agulha)],"Mapa fictício")}},default);
+        if(deOutroProfissional){(await db.Evolucoes.SingleAsync()).ProfissionalId=outro.ProfissionalId;await db.SaveChangesAsync();}
+        var erro=await Assert.ThrowsAsync<ConflitoClinicoTablet>(()=>svc.SalvarAsync(sessao,horario.Id,doPosto,default));
+        Assert.StartsWith("Este atendimento já foi concluído.",erro.Message);
+        if(deOutroProfissional){Assert.Null(erro.VersaoAtual);return;}
+        var atual=Assert.IsType<EvolucaoClinicaTablet>(erro.VersaoAtual);
+        Assert.Equal("Texto gravado e concluído no outro acesso",atual.TextoEvolucao);
+        Assert.Equal("IG4",Assert.Single(atual.Mapa!.Pontos).Nome);
+        Assert.Equal("Texto gravado e concluído no outro acesso",(await db.Evolucoes.AsNoTracking().SingleAsync()).TextoEvolucao);
+    }
     [Fact] public async Task Finalizacao_amarra_evolucao_atendimento_e_guias_sem_duplicar()
     {
         await Preparar();var p=(await Pedido()) with {Finalizar=true,HouveEnfermagem=false};

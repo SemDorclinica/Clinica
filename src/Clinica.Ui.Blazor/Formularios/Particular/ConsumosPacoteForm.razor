@@ -46,7 +46,7 @@
                                     <td class="nao-quebra">@c.Data</td>
                                     <td>@c.Origem</td>
                                     <td>@c.Situacao</td>
-                                    <td class="direita">
+                                    <td class="direita nao-quebra">
                                         @if (!c.Cancelado)
                                         {
                                             <button type="button" class="botao mini" disabled="@(!PacotesNaTela.PodeDevolver(c, SessaoUsuario.Atual))" @onclick="() => DevolverAsync(c)"

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -124,4 +125,34 @@ public static class GuardaDoProntuarioNaTela
 
     public static string ExportacaoGravada(string destino, int arquivos)
         => $"Exportação gravada em {destino} — {Plural.Contar(arquivos, "arquivo", "arquivos")}.";
+
+    // ---- Exportação pelo navegador (D278) ----
+
+    /// <summary>
+    /// Por que a clínica inteira não sai pelo navegador: a frase fica ao lado do botão desligado, ANTES do clique.
+    /// </summary>
+    public const string ClinicaInteiraSoNoAplicativo =
+        "A clínica inteira só é exportada pelo aplicativo do computador da clínica, nesta mesma tela: são vários arquivos "
+        + "gravados numa pasta, e o navegador não grava em pasta. Por aqui sai uma pessoa por vez, em \"Um paciente\".";
+
+    public const string FiltroDoZip = "Arquivo compactado (*.zip)|*.zip";
+
+    /// <summary>
+    /// Os mesmos arquivos da pasta, num .zip só: o navegador baixa UM arquivo por clique, e uma dúzia de CSV
+    /// baixados em fila deixaria a exportação pela metade sem ninguém notar.
+    /// </summary>
+    public static byte[] Zip(IReadOnlyList<ArquivoExportado> arquivos)
+    {
+        using var memoria = new MemoryStream();
+        using (var zip = new ZipArchive(memoria, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var arquivo in arquivos)
+            {
+                using var entrada = zip.CreateEntry(arquivo.Nome).Open();
+                entrada.Write(Bytes(arquivo.Conteudo));
+            }
+        return memoria.ToArray();
+    }
+
+    public static string ExportacaoBaixada(string destino, int arquivos)
+        => $"Exportação baixada em {DestinoDeArquivo.NaTela(destino)} — {Plural.Contar(arquivos, "arquivo", "arquivos")} dentro do .zip.";
 }

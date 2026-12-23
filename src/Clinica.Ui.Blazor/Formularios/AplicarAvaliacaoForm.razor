@@ -6,9 +6,10 @@
 *@
 @using Clinica.Application.Modelos
 @using Clinica.Domain.Avaliacoes
+@using Clinica.Domain.Regras
 @inherits TelaBase
 
-<Modal Titulo="@Instrumento.Nome" Subtitulo="@Instrumento.Janela" Largura="grande" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="@Instrumento.Nome" Subtitulo="@Instrumento.Janela" Largura="grande" AoFechar="AoFechar">
     <ChildContent>
         <p class="secundario">@Instrumento.Fonte</p>
         <ol class="aval-itens">
@@ -29,19 +30,21 @@
         </ol>
         <p class="aval-parcial"><b>@Parcial</b></p>
         <div class="campos">
-            <Campo Rotulo="Data da aplicação"><input class="campo" type="date" @bind="_data" /></Campo>
+            <Campo Rotulo="Data da aplicação"><CampoDeData @bind-Valor="_data" /></Campo>
             <Campo Rotulo="Observação (opcional)"><input class="campo" @bind="_observacoes" maxlength="500" /></Campo>
         </div>
         <p class="secundario">@AvaliacoesNaTela.Ressalva</p>
         <Aviso Texto="@_erro" Tom="erro" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@_salvando" @onclick="SalvarAsync">Registrar no prontuário</button>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public IInstrumentoAvaliacao Instrumento { get; set; } = default!;
     [Parameter, EditorRequired] public int PacienteId { get; set; }
     [Parameter] public string? EspecialidadeCodigo { get; set; }
@@ -61,6 +64,7 @@
     {
         if (!Exigir(Permissao.EditarProntuario, "escrever no prontuário")) return;
         _erro = null;
+        if (DatasDigitadas.ConferirClinica(_data, "a data da aplicação", DateOnly.FromDateTime(DateTime.Today), nascimento: null) is { } semData) { _erro = semData; return; }
         _salvando = true;
         try
         {
