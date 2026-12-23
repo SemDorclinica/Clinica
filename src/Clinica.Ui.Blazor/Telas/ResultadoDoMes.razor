@@ -165,6 +165,7 @@
                     @DreDoMesNaTela.ForaDaConta(d)
                     @if (d.AtendimentosSemPreco > 0 && Host.TemTela("precos-convenio"))
                     {
+                        @(" ")
                         <button type="button" class="link" @onclick='() => IrAsync("precos-convenio")'>Cadastrar o preço</button>
                     }
                 </div>

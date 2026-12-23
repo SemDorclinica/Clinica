@@ -372,6 +372,7 @@
                     <small>@Formato.Data(p.DataPagamento ?? p.Data)@(p.FormaPagamento is { } f ? $" · {RotulosEnum.De(f)}" : null)
                         @if (p.Tipo == TipoLancamento.Entrada && !DocumentoFinanceiroService.ReceitaDeConvenio(p))
                         {
+                            @(" ")
                             <button type="button" class="link" disabled="@(!PodeEditar)" @onclick="() => ReciboAsync(p)">Recibo</button>
                         }
                     </small>

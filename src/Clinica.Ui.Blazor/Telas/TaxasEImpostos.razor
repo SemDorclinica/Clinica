@@ -123,7 +123,7 @@
                                             <td>
                                                 <span class="principal">@t.Descricao</span>
                                                 <span class="secundario">
-                                                    @t.Nome · @t.Vigencia ·
+                                                    @t.Nome · @t.Vigencia ·@(" ")
                                                     @if (t.RetidoNaFonte) { <Selo Tom="info">@TaxasEImpostosNaTela.Origem(t, _nomesConvenios)</Selo> }
                                                     else { <span>@TaxasEImpostosNaTela.Origem(t, _nomesConvenios)</span> }
                                                 </span>
