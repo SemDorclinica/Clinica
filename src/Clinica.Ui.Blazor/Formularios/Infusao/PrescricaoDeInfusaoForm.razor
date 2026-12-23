@@ -180,7 +180,7 @@
             </details>
         </fieldset>
 
-        <Aviso Texto="@_editor.Mensagem" Tom="@(_editor.MensagemEhErro ? "erro" : "info")" TrazerAVista="RascunhoSalvo" />
+        <Aviso @key="_respostas" Texto="@_editor.Mensagem" Tom="@(_editor.MensagemEhErro ? "erro" : "info")" TrazerAVista="RascunhoSalvo" />
     </ChildContent>
     <Rodape>
         <button type="button" class="botao fantasma" @onclick="FecharPeloRodapeAsync">Fechar</button>
@@ -252,10 +252,17 @@
     private Task FecharPeloRodapeAsync() => _editor.Ocupado ? Task.CompletedTask
         : _modal is not null ? _modal.PedirParaFecharAsync() : FecharAsync();
 
+    /// <summary>
+    /// D272: cada "Salvar rascunho" é uma resposta nova. O Aviso não rola duas vezes para o mesmo texto, e salvar de novo
+    /// responde com a MESMA frase: com a conta como chave, o aviso nasce outra vez e volta à vista, no rascunho e na recusa.
+    /// </summary>
+    private int _respostas;
+
     /// <summary>Gravado o rascunho, fechar logo depois não pergunta: nada ficou por gravar.</summary>
     private async Task SalvarRascunhoAsync()
     {
         await _editor.SalvarRascunhoAsync();
+        _respostas++;
         if (RascunhoSalvo) _modal?.MarcarGravado();
     }
 
