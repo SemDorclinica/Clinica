@@ -46,6 +46,16 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void O_filtro_de_quem_paga_na_consulta_de_guias_traduz_nos_dois_sentidos()
+    {
+        // D248: a regra lê o catálogo em memória; a consulta lê a coluna da sessão e a tabela de convênios.
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        foreach (var f in new[] { new FiltroConsultaGuias { Particular = true }, new FiltroConsultaGuias { Convenio = Convenio.Personalizado } })
+            repo.ConsultaDeGuias(f).ToQueryString().Should().Contain("\"Particular\"").And.Contain("GeraGuia").And.Contain("LIMIT");
+    }
+
+    [Fact]
     public void Operador_pelo_nome_traduz_com_a_lista_de_logins()
     {
         // Rodada 2 (G9-D1): o trecho digitado OU um dos logins dos usuários cujo nome casa.

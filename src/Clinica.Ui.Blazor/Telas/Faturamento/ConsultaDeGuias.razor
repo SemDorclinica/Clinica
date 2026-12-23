@@ -49,9 +49,11 @@
                 </select>
             </Campo>
             <Campo Rotulo="Convênio">
-                <select class="campo" value="@(_convenio?.ToString() ?? "")" @onchange="@(e => Mudou(() => _convenio = Enum.TryParse<Convenio>(e.Value?.ToString(), out var c) ? c : null))">
+                <select class="campo" value="@(_particular ? ConsultaDeGuiasNaTela.OpcaoParticular : _convenio?.ToString() ?? "")" @onchange="@(e => Mudou(() => EscolherConvenio(e.Value?.ToString())))">
                     <option value="">Todos</option>
                     @foreach (var c in Enum.GetValues<Convenio>()) { <option value="@c">@ConsultaDeGuiasNaTela.RotuloConvenio(c)</option> }
+                    @* D248: a sessão que o paciente paga não é de operadora nenhuma, mesmo com plano na ficha. *@
+                    <option value="@ConsultaDeGuiasNaTela.OpcaoParticular">@ConsultaDeGuiasNaTela.OpcaoParticular</option>
                 </select>
             </Campo>
             <Campo Rotulo="Modalidade">
@@ -202,6 +204,8 @@
     private string? _textoInicio, _textoFim, _erroInicio, _erroFim;
     private FiltroStatusGuia _status = FiltroStatusGuia.Todos;
     private Convenio? _convenio;
+    /// <summary>"Particular" escolhido no filtro Convênio (D248); nunca junto de uma família.</summary>
+    private bool _particular;
     private ModalidadeAtendimento? _modalidade;
     private Especialidade? _especialidade;
 
@@ -261,6 +265,7 @@
         Fim = _fim,
         Status = _status,
         Convenio = _convenio,
+        Particular = _particular,
         Modalidade = _modalidade,
         Especialidade = _especialidade
     };
@@ -332,6 +337,12 @@
         return BuscarAsync();
     }
 
+    private void EscolherConvenio(string? opcao)
+    {
+        _particular = opcao == ConsultaDeGuiasNaTela.OpcaoParticular;
+        _convenio = !_particular && Enum.TryParse<Convenio>(opcao, out var c) ? c : null;
+    }
+
     private Task Enter(KeyboardEventArgs e) => e.Key == "Enter" ? BuscarAsync() : Task.CompletedTask;
 
     private Task LimparAsync()
@@ -341,6 +352,7 @@
         _textoInicio = _textoFim = _erroInicio = _erroFim = null;
         _status = FiltroStatusGuia.Todos;
         _convenio = null;
+        _particular = false;
         _modalidade = null;
         _especialidade = null;
         return BuscarAsync();

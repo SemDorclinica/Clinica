@@ -199,7 +199,7 @@ public sealed class CapaFaturamentoService
                             r.RelativeItem(2).Text(t =>
                             {
                                 t.Span("Convênio  ").FontSize(8.5f).FontColor(TextoSecundario);
-                                t.Span(paciente is null ? "—" : CatalogoConvenios.Nome(paciente.ConvenioCodigo ?? paciente.Convenio.ToString())).FontSize(9.5f);
+                                t.Span(ConvenioNaCapa(atendimento)).FontSize(9.5f);
                             });
                             r.RelativeItem().Text(t =>
                             {
@@ -316,6 +316,13 @@ public sealed class CapaFaturamentoService
             });
         }).GeneratePdf();
     }
+
+    /// <summary>
+    /// O "Convênio" da capa: quem paga ESTA sessão (D248). A particular de quem tem plano na ficha saía com o
+    /// nome do plano, e a capa é o papel que acompanha a cobrança.
+    /// </summary>
+    public static string ConvenioNaCapa(Atendimento atendimento)
+        => SessaoParticular.Pagador(atendimento.Paciente, atendimento.Particular);
 
     // ===== Rótulos amigáveis (mesma linguagem do EnumDescricaoConverter do app) =====
 

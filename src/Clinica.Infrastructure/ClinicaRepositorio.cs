@@ -359,6 +359,10 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<CodigoFaturamento>> ConsultarCodigosAsync(Clinica.Application.Modelos.FiltroConsultaGuias filtro, CancellationToken ct = default)
+        => await ConsultaDeGuias(filtro).ToListAsync(ct);
+
+    /// <summary>A consulta central de guias, exposta para <c>TraducaoNoNpgsqlTests</c>.</summary>
+    internal IQueryable<CodigoFaturamento> ConsultaDeGuias(Clinica.Application.Modelos.FiltroConsultaGuias filtro)
     {
         // R8-A4 (homologação 11/12/2026): a guia conferida traz o valor e o profissional
         // executante; sem o Include, a tela não tinha de onde mostrá-los.
@@ -395,8 +399,12 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         if (filtro.Fim is { } fim)
             q = q.Where(c => c.Atendimento!.Data <= fim);
 
+        // D248: o filtro pergunta quem PAGA a sessão, como a coluna. A particular de quem tem plano sai do plano
+        // da ficha, e a ficha particular sai da família genérica que ela divide com as operadoras cadastradas.
         if (filtro.Convenio is { } conv)
-            q = q.Where(c => c.Atendimento!.Paciente!.Convenio == conv);
+            q = q.Where(c => c.Atendimento!.Paciente!.Convenio == conv).Where(PagaPeloPaciente(sim: false));
+        if (filtro.Particular)
+            q = q.Where(PagaPeloPaciente(sim: true));
 
         if (filtro.Modalidade is { } modalidade)
             q = q.Where(c => c.Atendimento!.Modalidade == modalidade);
@@ -420,7 +428,25 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             _ => q
         };
 
-        return await q.OrderByDescending(c => c.Atendimento!.Data).Take(500).ToListAsync(ct);
+        return q.OrderByDescending(c => c.Atendimento!.Data).Take(500);
+    }
+
+    /// <summary>
+    /// A guia da sessão que o PACIENTE paga (D248): marcada como particular, ou da ficha particular. É a
+    /// <see cref="SessaoParticular"/> dita em COLUNAS, porque ela lê o catálogo em memória e não traduz. A ficha
+    /// "a definir" fica de fora: também não gera guia, mas ninguém escolheu particular para ela.
+    /// </summary>
+    private System.Linq.Expressions.Expression<Func<CodigoFaturamento, bool>> PagaPeloPaciente(bool sim)
+    {
+        var semGuia = _db.Convenios.Where(k => !k.GeraGuia && k.Codigo != ConvenioCadastro.CodigoADefinir).Select(k => k.Codigo);
+        System.Linq.Expressions.Expression<Func<CodigoFaturamento, bool>> doPaciente = c =>
+            c.Atendimento!.Particular
+            || (c.Atendimento!.Paciente!.ConvenioCodigo != null
+                && (c.Atendimento!.Paciente!.ConvenioCodigo == ConvenioCadastro.CodigoParticular
+                    || semGuia.Contains(c.Atendimento!.Paciente!.ConvenioCodigo!)));
+        return sim ? doPaciente
+            : System.Linq.Expressions.Expression.Lambda<Func<CodigoFaturamento, bool>>(
+                System.Linq.Expressions.Expression.Not(doPaciente.Body), doPaciente.Parameters);
     }
 
     // ---- Lotes TISS ----
