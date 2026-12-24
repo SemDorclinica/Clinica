@@ -278,6 +278,11 @@ jobs:
       - name: Servidor mudo ganha aviso (Chromium)
         run: node tools/responsivo/servidor-mudo.mjs http://127.0.0.1:5199 artifacts/responsivo
 
+      # D259 (dez/2026): a data digitada devagar ou com o servidor longe não vira outra. Página mínima com o
+      # campo-de-data.js de verdade e, depois, os Atendimentos por profissional da prévia com a resposta atrasada.
+      - name: A data digitada fica inteira (Chromium)
+        run: node tools/responsivo/data-digitada.mjs http://127.0.0.1:5199 artifacts/responsivo
+
       - name: Fotos das falhas
         if: failure()
         uses: actions/upload-artifact@v4

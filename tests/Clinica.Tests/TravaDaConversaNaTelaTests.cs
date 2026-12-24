@@ -163,7 +163,7 @@ public sealed class TravaDaConversaNaTelaTests : IClassFixture<BancoDasTelas>, I
 
     /// <summary>
     /// D15 (#219): o navegador manda o "Dia e hora" com segundos ("…T14:35:00"). Um formato sem eles recusava a data, o campo
-    /// voltava a vazio e o Agendar nunca ligava.
+    /// voltava a vazio e o Agendar nunca ligava. D259: o campo avisa a data pronta, não cada tecla, e o Agendar sem data responde.
     /// </summary>
     [Fact]
     public async Task O_dia_e_hora_escolhidos_ficam_no_campo_e_agendam_para_aquela_hora()
@@ -173,13 +173,14 @@ public sealed class TravaDaConversaNaTelaTests : IClassFixture<BancoDasTelas>, I
         tela.Digitar(() => tela.Find(".wa-escrever textarea"), "Seu João, até já.");
         tela.Clicar(() => tela.Find(".wa-mais-tarde"));
         tela.WaitForAssertion(() => tela.Find(".wa-agendar-campo input"), Prazo);
-        tela.Find(".wa-agendar-campo button").HasAttribute("disabled").Should().BeTrue("sem dia e hora não há o que agendar");
+        tela.Clicar(() => tela.Find(".wa-agendar-campo button"));
+        tela.WaitForAssertion(() => tela.Find(".wa-recado").TextContent.Should().Contain("Informe o dia e a hora do envio."), Prazo);
+        (await Crm.AbrirConversaAsync(0, CrmDeMentira.Ids.Joao)).Scheduled.Should().BeNullOrEmpty("sem dia e hora não há o que agendar");
 
         var quando = DateTime.Now.AddMinutes(30);
         var digitado = quando.ToString("yyyy-MM-dd'T'HH:mm':00'", System.Globalization.CultureInfo.InvariantCulture);
-        tela.Digitar(() => tela.Find(".wa-agendar-campo input"), digitado);
-        tela.WaitForAssertion(() => tela.Find(".wa-agendar-campo button").HasAttribute("disabled").Should().BeFalse(), Prazo);
-        tela.Find(".wa-agendar-campo input").GetAttribute("value").Should().Be(digitado);
+        tela.InvokeAsync(() => tela.Find(".wa-agendar-campo input").Change(digitado)).GetAwaiter().GetResult();
+        tela.WaitForAssertion(() => tela.Find(".wa-agendar-campo input").GetAttribute("value").Should().Be(digitado), Prazo);
 
         tela.Clicar(() => tela.Find(".wa-agendar-campo button"));
         tela.WaitForAssertion(() => tela.FindAll(".wa-agendar-campo").Should().BeEmpty(), Prazo);
