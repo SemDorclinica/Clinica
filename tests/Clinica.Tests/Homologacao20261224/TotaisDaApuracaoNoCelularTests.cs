@@ -29,6 +29,8 @@ public sealed class TotaisDaApuracaoNoCelularTests
     {
         var folha = ClassesSoCompactoTests.Css("telas/apuracao.css");
         folha.Should().Contain(".apuracao table.lista > tfoot > tr{display:grid;grid-template-columns:7.75rem minmax(0,1fr)");
+        folha.Should().Contain(".apuracao table.lista > tfoot > tr > td{padding:var(--space-1) 0;border:0;text-align:left",
+            "o valor começa na coluna dos valores das linhas de cima, e não encostado à direita");
         folha.Should().NotContain("navegacao-v2");
         ClassesSoCompactoTests.Css("clinica.css").Should().Contain("@import url(\"telas/apuracao.css\");");
     }

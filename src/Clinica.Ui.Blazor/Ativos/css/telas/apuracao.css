@@ -9,6 +9,6 @@
   .apuracao table.lista > tfoot > tr{display:grid;grid-template-columns:7.75rem minmax(0,1fr);column-gap:var(--space-3);align-items:baseline;padding-block:0}
   .apuracao table.lista > tfoot > tr:first-child{padding-top:var(--space-3)}
   .apuracao table.lista > tfoot > tr:last-child{padding-bottom:var(--space-3)}
-  .apuracao table.lista > tfoot > tr > td{padding:var(--space-1) 0;border:0;white-space:normal}
+  .apuracao table.lista > tfoot > tr > td{padding:var(--space-1) 0;border:0;text-align:left;white-space:normal}
   .apuracao table.lista > tfoot > tr > td:first-child{color:var(--texto-secundario);font-size:var(--text-small-size);font-weight:500}
 }
