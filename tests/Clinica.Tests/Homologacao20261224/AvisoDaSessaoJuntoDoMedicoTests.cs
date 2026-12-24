@@ -29,7 +29,7 @@ public sealed class AvisoDaSessaoJuntoDoMedicoTests : IDisposable
         tela.Medicos.Add(DraTeste);
 
         tela.EscolherSessao(new(332, 10, "10:00 · sessão #332 · Dr. Teste"));
-        tela.AvisoDoMedico.Should().Be(InfusaoExternaNaTela.SessaoDeQuemRegistra);
+        tela.AvisoDoMedico.Should().Be(InfusaoExternaNaTela.SessaoDeQuemRegistraSemMedico);
         tela.Mensagem.Should().BeNull("o pé da janela fica para a recusa e para a devolução do médico");
 
         tela.EscolherSessao(new(333, DraTeste.Id, "11:00 · sessão #333 · Dra. Teste HML"));
@@ -39,6 +39,33 @@ public sealed class AvisoDaSessaoJuntoDoMedicoTests : IDisposable
         tela.EscolherSessao(new(332, 10, "10:00 · sessão #332 · Dr. Teste"));
         tela.EscolherSessao(new(null, null, "Registro avulso do paciente"));
         tela.AvisoDoMedico.Should().BeNull();
+    }
+
+    /// <summary>D285: "O médico escolhido continua" só vale quando há médico; sem ele, a frase pede a escolha.</summary>
+    [Fact]
+    public void Sem_medico_a_frase_pede_a_escolha_e_com_medico_diz_que_ele_continua()
+    {
+        var tela = new InfusaoExternaNaTela(null!, 10, "Paciente Teste");
+        tela.Medicos.Add(DraTeste);
+        OpcaoSessaoInfusao propria = new(332, 10, "10:00 · sessão #332 · Dr. Teste"), avulso = new(null, null, "Registro avulso do paciente");
+
+        tela.EscolherSessao(propria);
+        tela.Medico.Should().BeNull();
+        tela.AvisoDoMedico.Should().EndWith("não valida o próprio registro. Escolha o médico que orientou.");
+
+        // Escolher o médico depois da sessão atende ao pedido: a frase não fica pedindo o que já foi feito.
+        tela.Medico = DraTeste;
+        tela.AvisoDoMedico.Should().Be(InfusaoExternaNaTela.SessaoDeQuemRegistra);
+
+        // O médico já estava escolhido quando a pessoa pegou a própria sessão.
+        tela.EscolherSessao(avulso);
+        tela.AvisoDoMedico.Should().BeNull();
+        tela.EscolherSessao(propria);
+        tela.Medico.Should().BeSameAs(DraTeste);
+        tela.AvisoDoMedico.Should().EndWith("O médico escolhido continua; troque-o se for outro.");
+
+        tela.Medico = null;
+        tela.AvisoDoMedico.Should().Be(InfusaoExternaNaTela.SessaoDeQuemRegistraSemMedico);
     }
 
     [Fact]
