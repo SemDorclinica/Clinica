@@ -26,6 +26,7 @@ namespace Clinica.Tests;
 /// - sem endereço, desistir da pergunta NÃO gasta número, e responder grava o endereço na ficha;
 /// - a nova versão do laudo cancela o anterior no mesmo gravar;
 /// - sem paciente (os Exames), a folha pergunta QUEM e o pedido sai com o exame escrito;
+/// - trocar o tipo não deixa a lista do emitente numa pessoa e a folha em outra (D184);
 /// - a prévia não grava nada.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
@@ -74,6 +75,83 @@ public sealed class DocumentoFormBlazorTests : IClassFixture<BancoDasTelas>, IDi
         Assert.Equal(3, doc.DiasAfastamento);
         Assert.Equal(prof.Id, doc.ProfissionalId);
         Assert.Equal(doc.Numero, emitido!.Numero);
+    }
+
+    [Fact]
+    public void Trocar_o_tipo_deixa_a_lista_do_emitente_na_mesma_pessoa_da_folha_e_do_papel()
+    {
+        // D184 (homologação 19/12/2026): o atestado só lista CRM e CRO, e depois da troca a lista mostrava a pessoa que
+        // caiu na mesma posição, enquanto a prévia saía com o nome e o CRM de quem estava escolhido.
+        var (eu, paciente) = Semear("Emitente", endereco: "Rua das Flores, 10, Centro, Cidade");
+        var marca = Guid.NewGuid().ToString("N")[..8];
+        var psicologa = new Profissional { Nome = $"Psi Docs {marca}", RegistroConselho = "CRP-RJ 05/12345", Ativo = true };
+        var outro = new Profissional { Nome = $"Dr. Outro Docs {marca}", RegistroConselho = "CRM-RJ 54321", Ativo = true };
+        using (var db = Db())
+        {
+            db.AddRange(psicologa, outro);
+            db.SaveChanges();
+        }
+        using var ctx = Contexto();
+        DocumentoForm.Emitido? emitido = null;
+        var form = ctx.RenderComponent<DocumentoForm>(p => p
+            .Add(x => x.PacienteId, paciente.Id).Add(x => x.Tipo, TipoDocumentoClinico.Receita)
+            .Add(x => x.AoConcluir, e => emitido = e));
+        EsperarCarregado(form);
+        IElement Lista() => form.Find("select[aria-label='Emitente do documento']");
+        // A lista marca uma pessoa só, a de quem emite; a assinatura da folha (o que a prévia e o papel imprimem) é a mesma.
+        void Bate(IElement lista, Profissional? quem, bool naFolha = true)
+        {
+            var marcada = Assert.Single(lista.QuerySelectorAll("option").Where(o => o.HasAttribute("selected")));
+            Assert.Equal(quem?.Id.ToString() ?? string.Empty, marcada.GetAttribute("value"));
+            Assert.Equal(quem?.Id.ToString() ?? string.Empty, lista.GetAttribute("value"));
+            if (quem is not null) Assert.Equal(EmitenteDoDocumento.Rotulo(quem), marcada.TextContent.Trim());
+            if (!naFolha) return;
+            var assinatura = form.Find(".df-assinatura").TextContent;
+            if (quem is null) Assert.Contains(AssinanteDoDocumento.AvisoNaoHabilitado(TipoDocumentoClinico.Atestado), assinatura);
+            else
+            {
+                Assert.Contains(quem.Nome, assinatura);
+                Assert.Contains(quem.RegistroConselho!, assinatura);
+            }
+        }
+        void TrocarTipo(TipoDocumentoClinico tipo)
+        {
+            Agir(form, f => f.Find($"button[aria-label='Tipo de documento: {TipoDocumentoInfo.Rotular(tipo)}']"), e => e.ClickAsync(new MouseEventArgs()));
+            Esperar(() => form.Find($"button[aria-label='Tipo de documento: {TipoDocumentoInfo.Rotular(tipo)}']").GetAttribute("aria-pressed") == "true");
+        }
+        void Escolher(Profissional quem) => Agir(form, _ => Lista(), e => e.ChangeAsync(new ChangeEventArgs { Value = quem.Id.ToString() }));
+
+        Bate(Lista(), eu);
+        TrocarTipo(TipoDocumentoClinico.Atestado); // quem estava escolhido continua, e a lista diz o mesmo
+        Bate(Lista(), eu);
+
+        TrocarTipo(TipoDocumentoClinico.Receita);
+        Escolher(psicologa);
+        Bate(Lista(), psicologa);
+        TrocarTipo(TipoDocumentoClinico.Atestado); // a psicóloga sai da lista: a folha pede quem assina, e a lista também
+        Assert.DoesNotContain(Lista().QuerySelectorAll("option"), o => o.GetAttribute("value") == psicologa.Id.ToString());
+        Bate(Lista(), null);
+
+        Escolher(outro);
+        Bate(Lista(), outro);
+        TrocarTipo(TipoDocumentoClinico.Receita); // a psicóloga volta à lista e a posição de cada um muda
+        Bate(Lista(), outro);
+        TrocarTipo(TipoDocumentoClinico.Atestado);
+        Bate(Lista(), outro);
+
+        // A segunda lista ("Dados da emissão") diz o mesmo, e o papel sai em nome de quem a lista mostra.
+        Agir(form, f => f.FindAll("button[role='tab']").First(b => b.TextContent.Trim() == "Dados da emissão"), e => e.ClickAsync(new MouseEventArgs()));
+        Bate(form.FindAll(".campo-bloco").First(l => l.TextContent.Contains("Profissional responsável")).QuerySelector("select")!, outro, naFolha: false);
+        Agir(form, f => f.FindAll("button[role='tab']").First(b => b.TextContent.Trim() == "Folha"), e => e.ClickAsync(new MouseEventArgs()));
+        Bate(Lista(), outro);
+        Agir(form, f => CampoDoRotulo(f, "Dias de afastamento"), e => e.InputAsync(new ChangeEventArgs { Value = "2" }));
+        Clicar(form, "Emitir e imprimir");
+        EsperarEmitido(form, () => emitido is not null);
+
+        using var db2 = Db();
+        var doc = db2.DocumentosClinicos.Single(d => d.PacienteId == paciente.Id);
+        Assert.Equal(TipoDocumentoClinico.Atestado, doc.Tipo);
+        Assert.Equal(outro.Id, doc.ProfissionalId);
     }
 
     [Fact]

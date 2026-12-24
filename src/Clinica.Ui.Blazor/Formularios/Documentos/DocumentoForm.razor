@@ -55,10 +55,13 @@
                 }
                 else if (PodeEscolherOutro)
                 {
-                    <select class="campo df-emitente-escolha" aria-label="Emitente do documento" disabled="@(!PodeEditar)"
+                    @* D184 (homologação 19/12/2026): trocar o tipo muda as opções (o atestado só lista CRM e CRO), e o navegador
+                       ficava com a opção da MESMA POSIÇÃO — a lista dizia uma pessoa e a prévia imprimia outra. A lista nasce de
+                       novo a cada tipo (@key) e marca quem emite (selected), aqui e em "Dados da emissão". *@
+                    <select @key="r.Tipo" class="campo df-emitente-escolha" aria-label="Emitente do documento" disabled="@(!PodeEditar)"
                             value="@(r.Profissional?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty)" @onchange="TrocarProfissionalAsync">
-                        <option value="">— escolha quem emite —</option>
-                        @foreach (var p in AssinanteDoDocumento.Elegiveis(r.Tipo, _profissionais)) { <option value="@p.Id">@EmitenteDoDocumento.Rotulo(p)</option> }
+                        <option value="" selected="@(r.Profissional is null)">— escolha quem emite —</option>
+                        @foreach (var p in AssinanteDoDocumento.Elegiveis(r.Tipo, _profissionais)) { <option value="@p.Id" selected="@(p.Id == r.Profissional?.Id)">@EmitenteDoDocumento.Rotulo(p)</option> }
                     </select>
                 }
                 else if (r.Profissional is { } eu)
@@ -282,9 +285,9 @@
                             <input class="campo" type="date" value="@Iso(r.Data)" @onchange="TrocarData" />
                         </Campo>
                         <Campo Rotulo="Profissional responsável" Classe="largo" Erro="@r.MotivoSemAssinante">
-                            <select class="campo" value="@(r.Profissional?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty)" disabled="@(!PodeEscolherOutro)" @onchange="TrocarProfissionalAsync">
-                                <option value="">— escolha —</option>
-                                @foreach (var p in AssinanteDoDocumento.Elegiveis(r.Tipo, _profissionais)) { <option value="@p.Id">@EmitenteDoDocumento.Rotulo(p)</option> }
+                            <select @key="r.Tipo" class="campo" value="@(r.Profissional?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty)" disabled="@(!PodeEscolherOutro)" @onchange="TrocarProfissionalAsync">
+                                <option value="" selected="@(r.Profissional is null)">— escolha —</option>
+                                @foreach (var p in AssinanteDoDocumento.Elegiveis(r.Tipo, _profissionais)) { <option value="@p.Id" selected="@(p.Id == r.Profissional?.Id)">@EmitenteDoDocumento.Rotulo(p)</option> }
                             </select>
                         </Campo>
                         <Campo Rotulo="Título impresso (opcional)" Classe="largo">
