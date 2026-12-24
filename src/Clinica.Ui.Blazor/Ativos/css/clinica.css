@@ -617,6 +617,12 @@ td .selo{margin-left:0}
 .faixa-paciente-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2);justify-content:flex-end}
 
 /* GraficoLinha (componente): o traço segue o TOM de quem chama; o buraco da série é ausência de traço. */
+/* D282: a margem do eixo é do cartão, em px de verdade; o desenho não escala. */
+.grafico-linha{padding:0 var(--space-4) 0 var(--space-12);container-type:inline-size}
+.grafico-linha .so-estreito{display:none}
+@container (max-width:376px){.grafico-linha .so-largo{display:none}.grafico-linha .so-estreito{display:inline}}
+.grafico-linha.eixo-largo{padding-left:calc(var(--space-16) + var(--space-4))}
+.grafico-linha:has(> .grafico-linha-vazio){padding:0}
 .grafico-linha .grafico-linha-traco{fill:none;stroke:var(--acento);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .grafico-linha .grafico-linha-ponto{fill:var(--superficie);stroke:var(--acento);stroke-width:2}
 .grafico-linha.tom-perigo .grafico-linha-traco,.grafico-linha.tom-perigo .grafico-linha-ponto{stroke:var(--erro)}
