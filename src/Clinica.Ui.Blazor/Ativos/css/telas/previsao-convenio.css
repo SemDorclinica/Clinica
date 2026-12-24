@@ -8,6 +8,21 @@
 @media (min-width:641px){
   .previsao-convenio tfoot td{background:var(--cinza-50);color:var(--texto-secundario);font-size:var(--text-small-size);border-bottom-color:var(--borda)}
 }
+/* Até 900 px a linha fica em dois andares (`tabela-media so-estreita`, clinica.css): em cima o convênio e o atalho; embaixo a
+   faixa e os valores (D287). O total usa a mesma grade, com cada valor debaixo da sua coluna. */
+@media (min-width:641px){@container tabela (max-width:1000px){
+  .pagina.previsao-convenio .tabela-media > table.lista > tbody > tr > td:is(:nth-child(2),:nth-child(6)){grid-column:span 3}
+  .previsao-convenio .tabela-media > table.lista > tfoot{display:block}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--space-4);
+    padding:var(--space-3) var(--space-6);background:var(--cinza-50)}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr > td{grid-column:span 2;padding:0;border:0;text-align:left;color:var(--texto-primario);
+    font-size:var(--text-table-size)}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr > td:is(:first-child,:nth-child(5)){grid-column:span 3}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr > td:first-child{padding-top:calc(var(--text-small-size)*1.5)}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr > td:empty{display:none}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr > td[data-rotulo]::before{content:attr(data-rotulo);display:block;color:var(--texto-secundario);
+    font-size:var(--text-small-size);font-weight:500;line-height:1.5}
+}}
 /* No celular cada valor leva o nome da sua coluna, no mesmo lugar das linhas de cima. A regra comum só vale com o menu
    novo (gestao-celular.css), e esta tela só abre pelo clássico. */
 @media (max-width:640px){
