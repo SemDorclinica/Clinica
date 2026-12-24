@@ -13,7 +13,7 @@
 @inherits TelaBase
 @using Clinica.Application.Modelos
 
-<div class="pagina @(Carregando && _todas.Count > 0 ? "carregando" : null)">
+<div class="pagina acao-na-borda @(Carregando && _todas.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Caixa" Titulo="@Periodo.Titulo"
                      Subtitulo="@Periodo.Subtitulo">
         <div class="segmentado" role="group" aria-label="Período do caixa">

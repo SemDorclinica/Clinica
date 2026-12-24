@@ -11,7 +11,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina con-medicamentos @(_carregando && _carregou ? "carregando" : null)">
+<div class="pagina con-medicamentos acao-na-borda @(_carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Consultório · Prescrições" Titulo="Medicamentos"
                      Subtitulo="Cadastro compartilhado entre Consultório e Gerente: nomes DCB da Anvisa e produtos cadastrados pela clínica.">
         <button type="button" class="botao" @onclick="() => CarregarAsync()" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>

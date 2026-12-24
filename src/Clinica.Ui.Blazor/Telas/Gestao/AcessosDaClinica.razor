@@ -16,7 +16,7 @@
 @namespace Clinica.Ui.Blazor.Telas
 @inherits TelaBase
 
-<div class="pagina acessos @(Carregando && _linhas.Count > 0 ? "carregando" : null)">
+<div class="pagina acessos acao-na-borda @(Carregando && _linhas.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção · Administração" Titulo="Acessos"
                      Subtitulo="Quem entra na suíte, com qual perfil e o que cada um pode fazer.">
         <button type="button" class="botao" @onclick="CarregarAsync" title="Ler de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>

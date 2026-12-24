@@ -9,7 +9,7 @@
 @inherits TelaBase
 @inject IServiceProvider Servicos
 
-<div class="pagina pendencias @(Carregando && _faltas is not null ? "carregando" : null)">
+<div class="pagina pendencias acao-na-borda @(Carregando && _faltas is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Gestão · Agenda" Titulo="Faltas e pendências"
                      Subtitulo="Quem ainda não confirmou, quem faltou no mês e quem foi atendido e está sem evolução.">
         @if (VeAgenda) { <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" /> }

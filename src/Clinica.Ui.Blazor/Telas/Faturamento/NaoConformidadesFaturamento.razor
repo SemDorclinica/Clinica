@@ -15,7 +15,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina fat-nc @(Carregando && _carregou ? "carregando" : null)">
+<div class="pagina fat-nc acao-na-borda @(Carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Faturamento · NC" Titulo="Não conformidades (NC)"
                      Subtitulo="Guias que, ao rodar as pendências, não puderam ser baixadas e foram justificadas. Elas saem da aba Pendências e ficam aqui, documentadas. Reabra quando aparecer uma solução — a guia volta a ser pendência ativa.">
         <button type="button" class="botao" @onclick="() => CarregarAsync()" disabled="@Carregando"><Icone Nome="atualizar" />Atualizar</button>

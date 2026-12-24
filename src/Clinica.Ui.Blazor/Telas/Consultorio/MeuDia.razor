@@ -21,7 +21,7 @@
 @using System.Globalization
 @inherits TelaBase
 
-<div class="pagina con-dia @(_carregando && _carregou ? "carregando" : null)">
+<div class="pagina con-dia acao-na-borda @(_carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Consultório · Minha agenda" Titulo="Meu dia"
                      Subtitulo="@(_profissional.Length > 0 ? _profissional : "Quem vem hoje, o que já foi atendido e o que ainda falta escrever.")">
         @* Uma porta por pergunta (D203): com o aviso na tela, é ele que diz quantas são e leva à lista. *@

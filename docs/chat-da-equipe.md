@@ -160,6 +160,9 @@ da tecla — o `@onkeydown:preventDefault` do Blazor só valia no render seguint
 ## 🧑‍💻 UX
 
 - A bolinha não tira lugar de ninguém e sobe por cima dos rodapés de formulário.
+- No menu clássico, de 1136 px para cima, a tela com botão na ponta direita da linha leva a classe
+  `acao-na-borda` na raiz (`<div class="pagina acao-na-borda">`) e reserva a coluna da bolinha (D9 e D291).
+  Não ponha a classe se a tabela passar a rolar de lado ou as linhas quebrarem: rolar a página já livra o botão.
 - Prévia e som só para o que não está à vista: a conversa aberta não toca.
 - "Novas mensagens" separa o que chegou desde a última leitura, e as mensagens novas entram
   deslizando. "Está escrevendo…" aparece para os outros no máximo a cada 3 s de digitação.

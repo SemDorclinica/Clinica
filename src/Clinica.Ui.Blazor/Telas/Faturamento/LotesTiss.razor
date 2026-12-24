@@ -19,7 +19,7 @@
 *@
 @inherits TelaBase
 
-<div class="pagina @(Carregando && _lotes.Count > 0 ? "carregando" : null)">
+<div class="pagina acao-na-borda @(Carregando && _lotes.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Faturamento · TISS" Titulo="Guias TISS — lotes"
                      Subtitulo="@($"Gere o lote (XML padrão TISS) com as guias baixadas ainda não exportadas, marque o envio à operadora (protocolo) e registre o retorno do demonstrativo — glosas entram no Controle de glosas com prazo de recurso. Dados do prestador e códigos TUSS ficam em {ParametrosService.OndeFicamPrestadorECodigosTuss}; o TUSS da eletroacupuntura, na Tabela de preço do convênio.")">
         <button type="button" class="botao" title="Ler os lotes de novo (F5)" @onclick="() => CarregarAsync()">

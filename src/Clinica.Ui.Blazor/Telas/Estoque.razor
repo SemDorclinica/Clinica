@@ -12,7 +12,7 @@
 *@
 @inherits TelaBase
 
-<div class="pagina estoque @(Carregando && _saldos.Count > 0 ? "carregando" : null)">
+<div class="pagina estoque acao-na-borda @(Carregando && _saldos.Count > 0 ? "carregando" : null)">
     @* Cada aba do setor tem o título e os botões DELA (21/12/2026); a tela inteira de antes (o app Financeiro) segue igual. *@
     <CabecalhoPagina Sobretitulo="Financeiro · Estoque" Titulo="@Titulo.Nome" Subtitulo="@Titulo.Frase">
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarTudoAsync"><Icone Nome="atualizar" /></button>

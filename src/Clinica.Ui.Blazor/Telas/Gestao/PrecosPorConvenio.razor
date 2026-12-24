@@ -15,7 +15,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina precos-convenio @(Carregando && _todas.Count > 0 ? "carregando" : null)">
+<div class="pagina precos-convenio acao-na-borda @(Carregando && _todas.Count > 0 ? "carregando" : null)">
     @if (SoPrazos)
     {
         <CabecalhoPagina Sobretitulo="Convênios · Prazos" Titulo="Prazo de pagamento por operadora"

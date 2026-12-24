@@ -24,7 +24,7 @@ public class AgendaLivreDaBolinhaTests
         var chat = Css("chat-equipe.css");
         chat.Should().Contain(".chat-flutuante{position:fixed;right:var(--space-6);");
         chat.Should().Contain(".chat-bola{position:relative;width:56px;height:56px;");
-        chat.Should().Contain("body:not(:has(.navegacao-v2)):has(.chat-flutuante) .pagina.rec-dia{padding-right:calc(var(--space-6) + 56px + var(--space-2))}");
+        chat.Should().Contain("body:not(:has(.navegacao-v2)):has(.chat-flutuante) .pagina.acao-na-borda:not(.embutida){padding-right:calc(var(--space-6) + 56px + var(--space-2))}");
     }
 
     // D194 (homologação do PR 112): a 768 e a 1024 a reserva tirava 88 px da tabela e cortava a coluna Ações. A reserva vale
@@ -32,7 +32,7 @@ public class AgendaLivreDaBolinhaTests
     [Fact]
     public void Na_janela_media_a_linha_da_agenda_fica_em_dois_andares_sem_a_reserva()
     {
-        Css("chat-equipe.css").Should().Contain("@media (min-width:1136px){body:not(:has(.navegacao-v2)):has(.chat-flutuante) .pagina.rec-dia{padding-right:");
+        Css("chat-equipe.css").Should().Contain("@media (min-width:1136px){body:not(:has(.navegacao-v2)):has(.chat-flutuante) .pagina.acao-na-borda:not(.embutida){padding-right:");
         var dia = Css("rec-dia.css");
         dia.Should().Contain("@media (min-width:641px){@container (max-width:1072px){");
         dia.Should().Contain(".rd-tabela.lista > tbody > tr > td.rd-col-acoes{grid-column:2 / -1;");
@@ -44,6 +44,6 @@ public class AgendaLivreDaBolinhaTests
         var d = new DirectoryInfo(AppContext.BaseDirectory);
         while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
         File.ReadAllText(Path.Combine(d!.FullName, "src/Clinica.Ui.Blazor/Telas/Recepcao/AgendaDoDia.razor"))
-            .Should().Contain("<div class=\"pagina rec-dia ");
+            .Should().Contain("<div class=\"pagina rec-dia acao-na-borda ");
     }
 }
