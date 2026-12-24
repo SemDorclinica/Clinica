@@ -477,8 +477,8 @@ else
                                 {
                                     <button type="button" class="wa-opcao" disabled="@_ocupado" @onclick="() => AgendarAsync(c, h.Quando)"><strong><Icone Nome="relogio" />@h.Rotulo</strong></button>
                                 }
-                                <div class="wa-agendar-campo"><input class="campo" type="datetime-local" aria-label="Dia e hora" @bind="_quandoAgendar" @bind:event="oninput" />
-                                    <button type="button" class="botao primario mini" disabled="@(_ocupado || _quandoAgendar is null)" @onclick="() => AgendarNoCampoAsync(c)">Agendar</button></div>
+                                <div class="wa-agendar-campo"><input class="campo" type="datetime-local" max="9999-12-31T23:59" aria-label="Dia e hora" @bind="_quandoAgendar" />
+                                    <button type="button" class="botao primario mini" disabled="@_ocupado" @onclick="() => AgendarNoCampoAsync(c)">Agendar</button></div>
                                 <p class="wa-dica">Fora das 24 h da última mensagem do paciente, só modelo aprovado.</p>
                             </div>
                         </div>

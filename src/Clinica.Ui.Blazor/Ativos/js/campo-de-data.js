@@ -9,7 +9,9 @@
 // fica retido. Sai quando a digitação para com a data completa, quando a pessoa deixa o campo ou aperta Enter.
 // Escolher no calendário não espera. O campo apagado também avisa ao sair, e a tela diz "Informe a data".
 //
-// Vale para todo campo de data, sem nada a escrever na tela. Carrega ANTES do Blazor: ouve na captura do document.
+// Vale para todo campo de data, e para o de data com hora, sem nada a escrever na tela. O de data com hora leva
+// max="9999-12-31T23:59": sem ele o ano aceita 6 dígitos e engole a hora ("2027" + "14" vira o ano 202714).
+// Carrega ANTES do Blazor: ouve na captura do document.
 (() => {
     const PAUSA = 600; // ms sem tecla: a digitação acabou
     const estados = new WeakMap();
@@ -17,7 +19,7 @@
         if (!estados.has(campo)) estados.set(campo, { digitou: 0, retido: false, solto: false, relogio: 0 });
         return estados.get(campo);
     };
-    const ehData = alvo => alvo instanceof HTMLInputElement && alvo.type === 'date';
+    const ehData = alvo => alvo instanceof HTMLInputElement && (alvo.type === 'date' || alvo.type === 'datetime-local');
     // Ano de 1 a 3 dígitos é ano pela metade: "0202" a caminho de 2027.
     const incompleta = campo => campo.validity.badInput
         || (campo.value !== '' && parseInt(campo.value, 10) < 1900);

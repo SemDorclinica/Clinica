@@ -99,6 +99,20 @@ public sealed class DataDigitadaInteiraTests : IClassFixture<BancoDasTelas>, IDi
         ruins.Should().BeEmpty();
     }
 
+    /// <summary>
+    /// "Enviar mais tarde" da conversa do WhatsApp: ouvindo cada tecla, a data pela metade chegava vazia e apagava o campo; sem o
+    /// limite, o ano aceita 6 dígitos e engole a hora. Todo campo de data com hora avisa só a data pronta e para o ano em 4.
+    /// </summary>
+    [Fact]
+    public void O_campo_de_data_com_hora_nao_ouve_cada_tecla_e_o_ano_para_em_quatro_digitos()
+    {
+        var campos = Directory.EnumerateFiles(Path.Combine(Raiz(), "src", "Clinica.Ui.Blazor"), "*.razor", SearchOption.AllDirectories)
+            .SelectMany(a => Regex.Matches(File.ReadAllText(a), "<input[^>]*type=\"datetime-local\"[^>]*>").Select(m => (Arquivo: Path.GetFileName(a), Campo: m.Value)))
+            .ToList();
+        campos.Should().NotBeEmpty("a varredura tem de achar o campo do Enviar mais tarde");
+        campos.Where(c => c.Campo.Contains("oninput") || !c.Campo.Contains("max=\"9999-12-31T23:59\"")).Should().BeEmpty();
+    }
+
     // ---------------------------------------------------------------- o script
 
     /// <summary>A página que não carrega o script volta ao defeito em silêncio. Ele ouve antes do Blazor.</summary>
@@ -118,7 +132,7 @@ public sealed class DataDigitadaInteiraTests : IClassFixture<BancoDasTelas>, IDi
     public void O_script_solta_o_aviso_ao_sair_do_campo_e_no_Enter()
     {
         var js = File.ReadAllText(Path.Combine(Raiz(), "src/Clinica.Ui.Blazor/Ativos/js/campo-de-data.js"));
-        js.Should().Contain("alvo.type === 'date'").And.Contain("'focusout'").And.Contain("'Enter'")
+        js.Should().Contain("alvo.type === 'date'").And.Contain("alvo.type === 'datetime-local'").And.Contain("'focusout'").And.Contain("'Enter'")
             .And.Contain("validity.badInput").And.Contain("stopImmediatePropagation");
     }
 

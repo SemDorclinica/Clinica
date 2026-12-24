@@ -181,10 +181,13 @@ public partial class ConversasDoWhatsApp
         _quandoAgendar = null;
     }
 
+    /// <summary>A data chega quando a digitação para ou a pessoa sai do campo (js/campo-de-data.js): o botão fica ligado e responde.</summary>
     private Task AgendarNoCampoAsync(ConversaDoWhatsApp c)
-        => _quandoAgendar is { } d
-            ? AgendarAsync(c, new DateTimeOffset(d, WhatsAppDaRecepcaoService.Agora.Offset))
-            : Task.CompletedTask;
+    {
+        if (_quandoAgendar is { } d) return AgendarAsync(c, new DateTimeOffset(d, WhatsAppDaRecepcaoService.Agora.Offset));
+        Recado("Informe o dia e a hora do envio.", "atencao");
+        return Task.CompletedTask;
+    }
 
     private Task CancelarAgendadaAsync(ConversaDoWhatsApp c, string agendada)
         => c.Conversa is { } conversa
