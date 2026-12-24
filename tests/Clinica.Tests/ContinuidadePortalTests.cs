@@ -272,6 +272,9 @@ public sealed partial class AtendimentoTabletTests
         });
         await db.SaveChangesAsync();
         var assinar=await Folha(SituacaoPrescricao.Encerrada);
+        // A lista do médico mostra as mais recentes primeiro: a folha a assinar, mais antiga
+        // que os 51 rascunhos, fica além da 1ª página sem o filtro.
+        assinar.Data=svc.Hoje.AddDays(-2);
         assinar.OrigemEnfermagem=true;
         assinar.Assinaturas.Add(new() {Papel=PapelAssinatura.Executante,
             Arquivo=new ArquivoAssinado {Conteudo=[1],NomeArquivo="execucao.pdf"},
@@ -281,6 +284,8 @@ public sealed partial class AtendimentoTabletTests
         var geral=Json(await Posto.FilaAsync(sessao,0,default));
         Assert.Equal(52,geral.GetProperty("total").GetInt32());
         Assert.Equal(1,geral.GetProperty("resumo").GetProperty("assinaturaMedica").GetInt32());
+        var ids=geral.GetProperty("itens").EnumerateArray().Select(x=>x.GetProperty("id").GetInt32()).ToArray();
+        Assert.Equal(ids.OrderByDescending(x=>x),ids);
         Assert.DoesNotContain(geral.GetProperty("itens").EnumerateArray(),x=>x.GetProperty("id").GetInt32()==assinar.Id);
 
         var filtrada=Json(await Posto.FilaAsync(sessao,0,default,"assinarMedico"));

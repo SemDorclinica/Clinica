@@ -991,7 +991,7 @@ public interface IClinicaRepositorio
 
     /// <summary>
     /// Os documentos que o profissional ainda precisa assinar (<see cref="Clinica.Domain.Regras.DocumentosParaAssinar"/>),
-    /// com o paciente, do mais antigo ao mais novo, até <paramref name="limite"/>. A aba "Para assinar" da central.
+    /// com o paciente, do mais recente ao mais antigo, até <paramref name="limite"/>. A aba "Para assinar" da central.
     /// </summary>
     Task<IReadOnlyList<DocumentoClinico>> DocumentosParaAssinarAsync(int profissionalId, int limite = 200, CancellationToken ct = default);
 

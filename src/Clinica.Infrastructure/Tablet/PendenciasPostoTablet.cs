@@ -23,7 +23,7 @@ public sealed partial class PostoTabletService
         var documentos=await db.DocumentosClinicos.AsNoTracking()
             // A MESMA leitura da aba "Para assinar" da central de Documentos (Clinica.Domain.Regras.DocumentosParaAssinar).
             .Where(d=>podePrescrever&&u.ProfissionalId!=null).Where(Clinica.Domain.Regras.DocumentosParaAssinar.Do(u.ProfissionalId??0))
-            .OrderBy(d=>d.Id).Skip(pagina*50).Take(51)
+            .OrderByDescending(d=>d.Data).ThenByDescending(d=>d.Id).Skip(pagina*50).Take(51)
             .Select(d=>new {d.Id,d.PacienteId,Paciente=d.Paciente!.Nome,d.Data,d.Numero,Tipo=d.Tipo.ToString()}).ToListAsync(ct);
         // R1-D16: o rascunho de infusão de quem prescreve é lembrado aqui, mas mora na Fila de infusões
         // (uma porta por pergunta): as pendências levam só a CONTAGEM e o botão para a fila.

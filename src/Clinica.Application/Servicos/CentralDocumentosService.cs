@@ -641,7 +641,8 @@ public sealed class CentralDocumentosService
         return lista
             .Where(f => acessos is not { } a || Alcanca(a, f.Chave) || OrcamentoDe(orcamentosDe, f))
             .OrderByDescending(f => f.Data)
-            .ThenByDescending(f => f.CriadoEm)
+            .ThenByDescending(f => f.DocumentoId)
+            .ThenBy(f => f.Natureza) // IDs de tabelas diferentes podem coincidir.
             .ToList();
     }
 

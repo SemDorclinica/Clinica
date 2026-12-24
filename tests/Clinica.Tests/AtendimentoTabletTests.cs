@@ -290,6 +290,28 @@ public sealed partial class AtendimentoTabletTests : IDisposable
         await Assert.ThrowsAsync<RecursoClinicoIndisponivel>(Conferir);
     }
 
+    [Fact]
+    public async Task Pendencias_e_ficha_ordenam_por_data_e_id_antes_de_paginar()
+    {
+        await Preparar();
+        var posto = new PostoTabletService(db, repo, svc, new(repo, new(repo)), new(repo), new(repo));
+        var docs = Enumerable.Range(1, 53).Select(i => new DocumentoClinico
+        {
+            PacienteId = horario.PacienteId, ProfissionalId = horario.ProfissionalId,
+            Tipo = TipoDocumentoClinico.Receita, Data = svc.Hoje.AddDays(i == 53 ? -5 : i / 10 - 5),
+            Corpo = "Receita fictícia", Numero = $"TESTE/{i:000}", CodigoVerificacao = $"ORDEM{i:000}"
+        }).ToArray();
+        db.DocumentosClinicos.AddRange(docs);
+        await db.SaveChangesAsync();
+        var ordem = docs.OrderByDescending(d => d.Data).ThenByDescending(d => d.Id).Select(d => d.Id).ToArray();
+        static int[] Ids(object pagina) => JsonSerializer.SerializeToElement(pagina).GetProperty("Documentos")
+            .EnumerateArray().Select(d => d.GetProperty("Id").GetInt32()).ToArray();
+        for (var i = 0; i < 2; i++)
+            Assert.Equal(ordem.Skip(i * 50).Take(50), Ids(await posto.PendenciasAsync(sessao, i, default)));
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(ordem.Skip(i * 25).Take(25), Ids(await posto.FichaAsync(sessao, horario.PacienteId, i, default)));
+    }
+
     private sealed class Relogio : TimeProvider
     {private DateTimeOffset agora=new(2026,9,16,14,0,0,TimeSpan.Zero);public override DateTimeOffset GetUtcNow()=>agora;public void Avancar(TimeSpan t)=>agora+=t;
 }

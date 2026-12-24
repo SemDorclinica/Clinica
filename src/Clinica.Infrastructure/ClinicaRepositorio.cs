@@ -2575,7 +2575,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<DocumentoClinico>> DocumentosParaAssinarAsync(int profissionalId, int limite = 200, CancellationToken ct = default)
         => await _db.DocumentosClinicos.AsNoTracking().Include(d => d.Paciente)
             .Where(Clinica.Domain.Regras.DocumentosParaAssinar.Do(profissionalId))
-            .OrderBy(d => d.Id).Take(Math.Clamp(limite, 1, 500))
+            .OrderByDescending(d => d.Data).ThenByDescending(d => d.Id).Take(Math.Clamp(limite, 1, 500))
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<DocumentoClinico>> DocumentosDoPacienteAsync(
@@ -2747,7 +2747,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(p => p.ProfissionalId == profissionalId && p.CanceladaEm == null
                 && p.OrigemEnfermagem && p.DevolvidaEm == null && p.AssinadaEm == null && p.LiberadaSemAssinaturaEm == null && p.Situacao == SituacaoPrescricao.Encerrada
                 && (p.ModoSemAssinatura || p.Assinaturas.Any(a => a.Papel == PapelAssinatura.Executante && a.ArquivoId != null)))
-            .OrderBy(p => p.Data).ThenBy(p => p.Hora).ThenBy(p => p.Id).ToListAsync(ct);
+            .OrderByDescending(p => p.Data).ThenByDescending(p => p.Id).ToListAsync(ct);
 
     public async Task<PendenciasAssinaturasInfusao> ContarAssinaturasInfusaoAsync(
         int usuarioId, int? profissionalId, bool podeChecar, bool podePrescrever,
