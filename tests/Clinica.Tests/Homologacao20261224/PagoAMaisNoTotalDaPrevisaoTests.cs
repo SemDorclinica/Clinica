@@ -4,6 +4,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Infrastructure;
+using Clinica.Tests.Homologacao20261222;
 using Clinica.Tests.Homologacao20261223;
 using Clinica.Ui.Blazor.Componentes;
 using Clinica.Ui.Blazor.Hospedagem;
@@ -89,6 +90,12 @@ public sealed class PagoAMaisNoTotalDaPrevisaoTests : IDisposable
         cartao.Nota.Should().Be(aParte ? $"ainda a receber · {frase}" : "ainda a receber");
     }
 
+    /// <summary>Com a largura da frase na conta da coluna, a 1024 px o selo e o atalho de todas as linhas quebravam.</summary>
+    [Fact]
+    public void A_frase_nao_alarga_a_coluna_na_tabela_larga()
+        => ClassesSoCompactoTests.Css("telas/previsao-convenio.css").Should()
+            .Contain("> tfoot td.numero .secundario{display:flex;justify-content:flex-end;contain:inline-size;white-space:nowrap}");
+
     private ClinicaDbContext Db() => new(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(_conexao).Options);
 
     /// <summary>Uma sessão de hoje no convênio, com o preço pedido na tabela dele.</summary>
@@ -96,12 +103,13 @@ public sealed class PagoAMaisNoTotalDaPrevisaoTests : IDisposable
     {
         using var db = Db();
         var repo = new ClinicaRepositorio(db);
-        db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = codigo, Tipo = TipoCodigo.Acupuntura, Valor = preco });
         var paciente = new Paciente { Nome = $"Paciente {codigo} (teste)", Convenio = convenio, ConvenioCodigo = codigo };
         await repo.AdicionarPacienteAsync(paciente);
         await repo.SalvarAsync();
         var lancado = await new AtendimentoService(repo).LancarAsync(paciente.Id, Hoje, ModalidadeAtendimento.AcupunturaSimples);
         foreach (var c in lancado.Atendimento.Codigos.Skip(1)) c.Status = StatusCodigo.NaoAplicavel;
+        // O código que sobra muda de convênio para convênio: o preço é o do código que a sessão gerou.
+        db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = codigo, Tipo = lancado.Atendimento.Codigos.First().Tipo, Valor = preco });
         await repo.SalvarAsync();
     }
 }

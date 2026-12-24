@@ -9,6 +9,12 @@
 @media (min-width:641px){
   .previsao-convenio tfoot td{background:var(--cinza-50);color:var(--texto-secundario);font-size:var(--text-small-size);border-bottom-color:var(--borda)}
 }
+/* A frase do pago a mais (D288) fica numa linha embaixo do total e avança para a esquerda, sem alargar a coluna: com a largura
+   dela na conta, a 1024 px o selo e o atalho de todas as linhas quebravam. */
+@media (min-width:901px){
+  .previsao-convenio table.lista > tfoot > tr > td{vertical-align:top}
+  .previsao-convenio table.lista > tfoot td.numero .secundario{display:flex;justify-content:flex-end;contain:inline-size;white-space:nowrap}
+}
 /* Até 900 px a linha fica em dois andares (`tabela-media so-estreita`, clinica.css): em cima o convênio e o atalho; embaixo a
    faixa e os valores (D287). O total usa a mesma grade, com cada valor debaixo da sua coluna. */
 @media (min-width:641px){@container tabela (max-width:1000px){
