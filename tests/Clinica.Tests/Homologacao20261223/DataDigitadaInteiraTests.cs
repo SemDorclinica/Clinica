@@ -23,8 +23,8 @@ namespace Clinica.Tests.Homologacao20261223;
 /// <summary>
 /// D259 (homologação de 23/12/2026): digitando 05/02/2027 em Data do pagamento, a tela gravava 05/01/2027. O campo do
 /// navegador avisa a cada tecla, o "0" do mês chega vazio, e o @bind num DateOnly escrevia 01/01/0001 por cima da digitação.
-/// O js/campo-de-data.js segura o aviso até a data ficar pronta (a digitação real foi conferida no Chrome, com o próprio
-/// script), e o CampoDeData deixa o campo apagado vazio, que quem grava recusa.
+/// O js/campo-de-data.js segura o aviso até a data ficar pronta (a digitação real é do robô tools/responsivo/data-digitada.mjs,
+/// no CI), e o CampoDeData deixa o campo apagado vazio, que quem grava recusa.
 /// </summary>
 [Collection(ColecaoDiagnostico.Nome)]
 public sealed class DataDigitadaInteiraTests : IClassFixture<BancoDasTelas>, IDisposable
