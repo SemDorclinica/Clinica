@@ -9,7 +9,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina demonstrativos acao-na-borda @(Carregando && _linhas is not null ? "carregando" : null)">
+<div class="pagina demonstrativos @(Carregando && _linhas is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Gestão · Convênios" Titulo="Demonstrativos"
                      Subtitulo="Registre o que cada convênio pagou e compare com os atendimentos do mês.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
