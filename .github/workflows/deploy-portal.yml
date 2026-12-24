@@ -5,10 +5,12 @@ name: Deploy do portal, da gestão e do site (VPS)
 #     roda, ENSAIA a migration no banco de homologação (`clinica-deploy migrar-hml`), publica o portal
 #     em homologacao.clinicasemdormacae.com.br e roda o aceite HTTP com dados fictícios
 #     (`clinica-deploy portal-hml` → verificar-continuidade-hml.py). Passou: o pacote aceito vira o
-#     artefato `aprovado-hml` (portal + gestão + commit + migration). Também por Run workflow, alvo
+#     artefato `aprovado-hml` (portal + gestão + migrador + commit + migration). Também por Run workflow, alvo
 #     "homologacao".
 #   · PRODUÇÃO (portal + gestão): só por Run workflow com alvo "producao". Não compila nada: PROMOVE o
-#     último `aprovado-hml` da main (`clinica-deploy portal-promover`), e o atualizador da VPS recusa
+#     último `aprovado-hml` da main. Primeiro aplica no banco as migrations que faltam, com backup e com
+#     o MESMO migrador do ensaio (`clinica-deploy migrar-producao`); só depois troca o portal e a gestão.
+#     Falhou a migration, para ali e a web que está no ar continua. No portal (`portal-promover`), o atualizador da VPS recusa
 #     sem os relatórios de homologação do MESMO SHA-256 — o --pular-hml saiu do caminho automático.
 #     O job `aprovacao` usa o ambiente `producao` (o dono é o revisor) e recusa publicar entre 07h e
 #     18h, de segunda a sexta, salvo com o campo "urgencia" preenchido com o motivo.
@@ -17,8 +19,8 @@ name: Deploy do portal, da gestão e do site (VPS)
 #
 # O que continua protegendo a produção: na VPS o usuário de deploy só executa
 # /usr/local/sbin/clinica-deploy, que confere o SHA-256, faz backup, troca o release, testa a saúde e
-# VOLTA para o anterior se falhar; um deploy por vez (concurrency `vps-deploy`); a migration do banco
-# de produção continua sendo dos apps da suíte (release), e agora já ensaiada na homologação.
+# VOLTA para o anterior se falhar; um deploy por vez (concurrency `vps-deploy`). O app da suíte que
+# abrir com migration pendente continua aplicando a dele: quem chegar primeiro migra, o outro não acha nada.
 # Sem o secret VPS_DEPLOY (VPS ainda não preparada), nada é publicado e o resumo diz por quê.
 #
 # Desfazer: reverter o PR do passo 6 (volta o passo 2: produção por Run workflow com --pular-hml) e
@@ -377,18 +379,21 @@ jobs:
           PORTAL_SHA: ${{ steps.portal.outputs.sha256 }}
           GESTAO: ${{ steps.gestao.outputs.pacote }}
           GESTAO_SHA: ${{ steps.gestao.outputs.sha256 }}
+          MIGRADOR: ${{ steps.migrador.outputs.pacote }}
+          MIGRADOR_SHA: ${{ steps.migrador.outputs.sha256 }}
           MIGRATION: ${{ steps.migrador.outputs.migration }}
           SITE: ${{ needs.pronto.outputs.site }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/aprovado"
-          cp "$GESTAO" "$RUNNER_TEMP/aprovado/"
+          cp "$GESTAO" "$MIGRADOR" "$RUNNER_TEMP/aprovado/"
           python3 - "$RUNNER_TEMP/aprovado/aprovado.json" <<'PY'
           import json, os, pathlib, sys
           e = os.environ
-          json.dump({'contrato': 1, 'commit': e['GITHUB_SHA'], 'site': e['SITE'], 'run_id': e['GITHUB_RUN_ID'],
+          json.dump({'contrato': 2, 'commit': e['GITHUB_SHA'], 'site': e['SITE'], 'run_id': e['GITHUB_RUN_ID'],
                      'portal': pathlib.Path(e['PORTAL']).name, 'portal_sha256': e['PORTAL_SHA'],
                      'gestao': pathlib.Path(e['GESTAO']).name, 'gestao_sha256': e['GESTAO_SHA'],
+                     'migrador': pathlib.Path(e['MIGRADOR']).name, 'migrador_sha256': e['MIGRADOR_SHA'],
                      'migration': e['MIGRATION']}, open(sys.argv[1], 'w'), indent=1)
           PY
       - uses: actions/upload-artifact@v4
@@ -477,7 +482,7 @@ jobs:
           echo "Aprovado por quem revisou o ambiente \`producao\`; disparado por @${GITHUB_ACTOR}." >> "$GITHUB_STEP_SUMMARY"
 
   producao:
-    name: Publicar na produção (promover portal + gestão)
+    name: Publicar na produção (migration, portal e gestão)
     needs: [pronto, candidato, aprovacao]
     if: needs.pronto.outputs.publicar == 'true'
     runs-on: ubuntu-latest
@@ -505,18 +510,41 @@ jobs:
           python3 - "$RUNNER_TEMP/aprovado" <<'PY' >> "$GITHUB_OUTPUT"
           import hashlib, json, pathlib, re, sys
           d = pathlib.Path(sys.argv[1]); a = json.loads((d / 'aprovado.json').read_text())
-          assert a['contrato'] == 1
+          # Aceite de antes de o migrador ir junto (contrato 1): sem ele a web poderia subir na frente do banco.
+          if a['contrato'] != 2: sys.exit('::error title=Aceite antigo::Este aceite da homologação não traz o migrador do banco. Rode com alvo "homologacao" e, verde, de novo com "producao".')
           assert re.fullmatch(r'tablet-continuidade-[a-f0-9]{12}-[a-f0-9]{12}\.tar\.gz', a['portal'])
           assert re.fullmatch(r'gestao-web-[a-f0-9]{12}\.tar\.gz', a['gestao'])
-          for c in ('portal_sha256', 'gestao_sha256'): assert re.fullmatch('[a-f0-9]{64}', a[c])
-          g = d / a['gestao']
-          assert hashlib.sha256(g.read_bytes()).hexdigest() == a['gestao_sha256'], 'gestão diferente da aceita'
-          for c in ('portal', 'portal_sha256', 'gestao_sha256', 'commit', 'migration'): print(f'{c}={a[c]}')
-          print(f'gestao={g}')
+          assert re.fullmatch(r'preparar-hml-[a-f0-9]{12}\.tar\.gz', a['migrador'])
+          assert re.fullmatch(r'[0-9]{14}_[A-Za-z0-9_]+', a['migration'])
+          for c in ('portal_sha256', 'gestao_sha256', 'migrador_sha256'): assert re.fullmatch('[a-f0-9]{64}', a[c])
+          for c in ('gestao', 'migrador'):
+              assert hashlib.sha256((d / a[c]).read_bytes()).hexdigest() == a[f'{c}_sha256'], f'{c} diferente do aceito'
+              print(f'{c}={d / a[c]}')
+          for c in ('portal', 'portal_sha256', 'gestao_sha256', 'migrador_sha256', 'commit', 'migration'): print(f'{c}={a[c]}')
           PY
       - uses: ./Clinica/.github/acoes/acesso-vps
         with:
           vps-deploy: ${{ secrets.VPS_DEPLOY }}
+      # ANTES da web (dez/2026): sem isto a gestão nova podia subir e o banco só mudar quando um app novo abrisse.
+      # Vermelho aqui = nada foi trocado: o portal e a gestão que estão no ar continuam.
+      - name: Aplicar a migration no banco de produção (com backup)
+        id: migrar
+        env:
+          MIGRADOR: ${{ steps.aceito.outputs.migrador }}
+          MIGRADOR_SHA: ${{ steps.aceito.outputs.migrador_sha256 }}
+        run: |
+          set -euo pipefail
+          # Só a leitura do comando instalado: sem o alvo novo, a frase certa em vez de "alvo inválido".
+          if ! ssh vps grep -q "'^  migrar-producao)'" /usr/local/sbin/clinica-deploy; then
+            echo "::error title=clinica-deploy da VPS desatualizado::Falta instalar a versão com o alvo migrar-producao (uma vez, como root: docs/deploy-automatico.md, \"Migration na produção\"). Nada foi trocado."
+            exit 1
+          fi
+          scp -q "$MIGRADOR" vps:stage/
+          ssh vps sudo /usr/local/sbin/clinica-deploy migrar-producao "$(basename "$MIGRADOR")" "$MIGRADOR_SHA" | tee "$RUNNER_TEMP/migrar.log"
+          backup=$(grep -E '^PRODUCAO_BACKUP;' "$RUNNER_TEMP/migrar.log" | tail -1 || true)
+          linha=$(grep -E '^PRODUCAO_MIGRADA;' "$RUNNER_TEMP/migrar.log" | tail -1 || true)
+          [ -n "$linha" ] || { echo "a migration não informou o resultado" >&2; exit 1; }
+          { echo "resultado=$linha"; echo "backup=${backup:-não precisou (nenhuma migration pendente)}"; } >> "$GITHUB_OUTPUT"
       - name: Promover o portal (o MESMO pacote da homologação)
         run: ssh vps sudo /usr/local/sbin/clinica-deploy portal-promover "${{ steps.aceito.outputs.portal }}" "${{ steps.aceito.outputs.portal_sha256 }}"
       - name: Publicar a gestão web (a do commit aceito)
@@ -530,6 +558,7 @@ jobs:
           {
             echo "### Produção (promoção do aceite da homologação)"
             echo "- Commit: \`${{ steps.aceito.outputs.commit }}\` · migration mais nova: \`${{ steps.aceito.outputs.migration }}\`"
+            echo "- Banco: \`${{ steps.migrar.outputs.resultado || 'NÃO migrado: nada foi trocado' }}\` · backup: \`${{ steps.migrar.outputs.backup || 'veja o passo da migration' }}\`"
             echo "- Portal: \`${{ steps.aceito.outputs.portal }}\` · sha256 \`${{ steps.aceito.outputs.portal_sha256 }}\`"
             echo "- Gestão: \`$(basename "${{ steps.aceito.outputs.gestao }}")\` · sha256 \`${{ steps.aceito.outputs.gestao_sha256 }}\`"
             echo "Se a saúde falhou, o atualizador voltou para o release anterior — o passo aparece em vermelho."

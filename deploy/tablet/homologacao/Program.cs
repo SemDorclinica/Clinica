@@ -24,37 +24,21 @@ using Npgsql;
 // A senha dos usuários de teste vem da variável CLINICA_HML_SENHA (quem roda o instalar.py a informa;
 // ela não fica no repositório nem no banco em claro). É a mesma que vai, com o login, na credencial do
 // aceite (verificar-continuidade-hml.py) e no secret CLINICA_HML_CONTAS do GitHub.
-if(args.Length!=2 || !Regex.IsMatch(args[1],"^clinica_posto_hml_[0-9]{8}$") || args[0] is not ("semear" or "verificar" or "migrar" or "completar"))
-    throw new InvalidOperationException("Uso: PrepararHomologacao semear|verificar|migrar|completar clinica_posto_hml_AAAAMMDD");
+//
+// Dez/2026 — A EXCEÇÃO: os dois modos da produção, chamados só pelo clinica-deploy migrar-producao, com o pacote
+// que a homologação aceitou (docs/deploy-automatico.md). Mexem no ESQUEMA pelas migrations da suíte; nenhum dado
+// é copiado de um banco para o outro.
+//
+//   PrepararHomologacao pendentes-producao clinica   (só lê: quantas migrations faltam)
+//   PrepararHomologacao migrar-producao    clinica   (aplica as que faltam, todas ou nenhuma)
+var producao=args.Length==2 && args[0] is ("pendentes-producao" or "migrar-producao");
+if(args.Length!=2 || (producao ? args[1]!="clinica" : !Regex.IsMatch(args[1],"^clinica_posto_hml_[0-9]{8}$") || args[0] is not ("semear" or "verificar" or "migrar" or "completar")))
+    throw new InvalidOperationException("Uso: PrepararHomologacao semear|verificar|migrar|completar clinica_posto_hml_AAAAMMDD | pendentes-producao|migrar-producao clinica");
 if(args[0]=="verificar") {await Verificar.Rodar(args[1]);return;}
-if(args[0]=="migrar")
-{
-    // O ENSAIO DA MIGRATION (dez/2026, passo 6/8): as migrations da main aplicadas PRIMEIRO no banco
-    // de homologação — na produção quem migra é o primeiro app que abre (release do Velopack), e até
-    // aqui ninguém tinha aplicado a migration antes disso. Só banco de homologação (o regex acima).
-    await using var hml=new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseNpgsql(
-        new NpgsqlConnectionStringBuilder {Host="/var/run/postgresql",Port=45432,Database=args[1],Username="postgres",IncludeErrorDetail=false}.ConnectionString).Options);
-    // X2-A1 (dez/2026): na produção quem migra é o "clinica", dono das tabelas e SEM superusuário. Com o
-    // papel dos apps instalado na homologação (deploy/vps/instalar-desktop-hml.sh), o ensaio migra COMO ele
-    // — a conexão é aberta aqui, o SET ROLE vale para a sessão e o EF reusa a conexão aberta. Assim a
-    // tabela nova nasce do mesmo dono que terá na produção, e o 42501 que a produção daria aparece aqui.
-    // Sem o papel (banco recém-semeado), migra como antes.
-    await hml.Database.OpenConnectionAsync();
-    var dono=await hml.Database.SqlQueryRaw<string>(
-        "SELECT pg_get_userbyid(relowner) AS \"Value\" FROM pg_class WHERE oid=to_regclass('public.\"__EFMigrationsHistory\"')")
-        .FirstOrDefaultAsync();
-    if(dono is not null && dono!="postgres")
-    {
-        if(!Regex.IsMatch(dono,"^[a-z][a-z0-9_-]*$")) throw new InvalidOperationException("Dono inesperado do histórico de migrations.");
-        await hml.Database.ExecuteSqlRawAsync($"SET ROLE \"{dono}\"");
-        Console.WriteLine($"HOMOLOGACAO_MIGRA_COMO; papel={dono}");
-    }
-    var pendentes=(await hml.Database.GetPendingMigrationsAsync()).ToList();
-    await hml.Database.MigrateAsync();
-    var ultima=(await hml.Database.GetAppliedMigrationsAsync()).LastOrDefault()??"nenhuma";
-    Console.WriteLine($"HOMOLOGACAO_MIGRADA; aplicadas_agora={pendentes.Count}; ultima={ultima}");
-    return;
-}
+// O ENSAIO DA MIGRATION (dez/2026, passo 6/8): as migrations da main aplicadas PRIMEIRO no banco de homologação.
+if(args[0]=="migrar") {await Migrar.Homologacao(args[1]);return;}
+if(args[0]=="pendentes-producao") {await Migrar.PendentesProducao(args[1]);return;}
+if(args[0]=="migrar-producao") {await Migrar.Producao(args[1]);return;}
 
 var senha=Environment.GetEnvironmentVariable("CLINICA_HML_SENHA");
 if(HashSenha.Criticar(senha) is { } critica)
