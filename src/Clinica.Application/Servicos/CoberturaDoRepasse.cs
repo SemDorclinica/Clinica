@@ -52,6 +52,19 @@ public sealed class CoberturaDoRepasse
         => apuracao.Itens.Any(i => i.CanceladoEm is null && i.Chave == chave);
 
     /// <summary>
+    /// O que esta apuração gravou da sessão (D293): o código da <paramref name="chaveDoCodigo"/> ou, sem ela, os pagamentos
+    /// e o pacote. Vazio com o mês aberto e na apuração antiga, sem itens.
+    /// </summary>
+    public static IReadOnlyList<ItemRepasseApurado> GravadosDe(RepasseApurado? apuracao, int atendimentoId, string? chaveDoCodigo = null)
+        => apuracao is null ? []
+            : apuracao.Itens.Where(i => i.CanceladoEm is null && i.AtendimentoId == atendimentoId
+                                        && (chaveDoCodigo is null ? !DeCodigo(i.Chave) : i.Chave == chaveDoCodigo)).ToList();
+
+    /// <summary>As apurações vivas deste mês, uma por profissional: a mesma que a linha dele mostra.</summary>
+    public IReadOnlyList<RepasseApurado> TodasDoMes(DateOnly inicio, DateOnly fim)
+        => _vivas.Select(a => a.ProfissionalId).Distinct().Select(id => DoMes(id, inicio, fim)).OfType<RepasseApurado>().ToList();
+
+    /// <summary>
     /// A guia ou a sessão de pacote ficou fora deste fechamento (D250)? Só a apuração com itens sabe dizer: a
     /// antiga, sem itens (passo 4), cobre o mês inteiro dela.
     /// </summary>
@@ -131,7 +144,14 @@ public sealed class CoberturaDoRepasse
         return false;
     }
 
-    /// <summary>O início da apuração viva mais antiga que começa antes do dia: daí para trás nada foi apurado.</summary>
-    public DateOnly? InicioMaisAntigoAntesDe(DateOnly dia)
-        => _vivas.Where(a => a.Inicio < dia).Select(a => (DateOnly?)a.Inicio).Min();
+    /// <summary>
+    /// De que dia em diante há sessão de mês anterior a mostrar neste mês: o início da apuração viva mais antiga antes dele
+    /// (daí para trás nada foi apurado) ou, se mais antiga, a sessão que uma apuração deste mês pagou e cujo mês foi
+    /// reaberto depois (D293). Nulo quando não há nenhuma.
+    /// </summary>
+    public DateOnly? SessoesAnterioresDesde(DateOnly inicio, DateOnly fim)
+        => _vivas.Where(a => a.Inicio < inicio).Select(a => (DateOnly?)a.Inicio)
+            .Concat(TodasDoMes(inicio, fim).SelectMany(a => a.Itens)
+                .Where(i => i.CanceladoEm is null && i.DataAtendimento < inicio).Select(i => (DateOnly?)i.DataAtendimento))
+            .Min();
 }

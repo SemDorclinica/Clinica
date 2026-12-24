@@ -3392,6 +3392,17 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .OrderByDescending(a => a.Data).ThenByDescending(a => a.Id)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Atendimento>> AtendimentosPorIdAsync(
+        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
+        => atendimentoIds.Count == 0 ? []
+            : await ConsultaDeAtendimentosPorId(atendimentoIds).ToListAsync(ct);
+
+    internal IQueryable<Atendimento> ConsultaDeAtendimentosPorId(IReadOnlyCollection<int> atendimentoIds)
+        => _db.Atendimentos.AsNoTracking()
+            .Include(a => a.Codigos)
+            .Include(a => a.Paciente)
+            .Where(a => atendimentoIds.Contains(a.Id));
+
     public async Task<IReadOnlyList<Atendimento>> AtendimentosPorNumeroAsync(
         string termo, int teto, CancellationToken ct = default)
     {

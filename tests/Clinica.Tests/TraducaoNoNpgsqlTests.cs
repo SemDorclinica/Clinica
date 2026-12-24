@@ -283,6 +283,15 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void Atendimentos_pelo_numero_traduzem_com_os_codigos_e_o_paciente()
+    {
+        // D293 (24/12/2026): o que um fechamento pagou e já não está assim no mês, estornados inclusive.
+        using var db = Postgres();
+        new ClinicaRepositorio(db).ConsultaDeAtendimentosPorId([1, 2]).ToQueryString()
+            .Should().Contain("ANY (").And.Contain("\"Codigos\"").And.Contain("\"Pacientes\"");
+    }
+
+    [Fact]
     public void Contas_vencidas_contadas_e_saidas_pagas_traduzem()
     {
         // Dez/2026 (Gerente v2): o contador de Contas a pagar/receber (antes Entradas/Saídas) conta no banco; Fornecedores lê só as saídas pagas.
