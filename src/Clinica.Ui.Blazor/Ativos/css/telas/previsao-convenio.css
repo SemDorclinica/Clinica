@@ -3,3 +3,17 @@
    GraficoLinha, que não escala mais com o cartão (D282). */
 .previsao-convenio .previsao-graficos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
 @media (max-width:720px){.previsao-convenio .previsao-graficos{grid-template-columns:1fr}}
+/* O total é td para virar cartão no celular (D284); na tabela larga ele guarda o desenho de sempre, o do cabeçalho. */
+.previsao-convenio tfoot td{font-weight:600}
+@media (min-width:641px){
+  .previsao-convenio tfoot td{background:var(--cinza-50);color:var(--texto-secundario);font-size:var(--text-small-size);border-bottom-color:var(--borda)}
+}
+/* No celular cada valor leva o nome da sua coluna, no mesmo lugar das linhas de cima. A regra comum só vale com o menu
+   novo (gestao-celular.css), e esta tela só abre pelo clássico. */
+@media (max-width:640px){
+  .previsao-convenio table.lista > tfoot > tr > td{padding:var(--space-1) 0;border:0;text-align:left;white-space:normal}
+  .previsao-convenio table.lista > tfoot > tr > td:empty{display:none}
+  .previsao-convenio table.lista > tfoot > tr > td[data-rotulo]{display:flow-root;padding-left:8.5rem}
+  .previsao-convenio table.lista > tfoot > tr > td[data-rotulo]::before{content:attr(data-rotulo);float:left;width:7.75rem;margin-left:-8.5rem;
+    color:var(--texto-secundario);font-size:var(--text-small-size);font-weight:500;line-height:1.5}
+}

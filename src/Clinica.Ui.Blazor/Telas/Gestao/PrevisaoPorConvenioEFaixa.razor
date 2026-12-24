@@ -135,13 +135,14 @@
                             }
                         </tbody>
                         <tfoot>
+                            @* D284: td com o nome da coluna, como em Indicadores e metas; em th o total não virava cartão no celular. *@
                             <tr>
-                                <th colspan="2">Total</th>
-                                <th class="direita numero">@daTabela.Atendimentos</th>
-                                <th class="direita numero">@Formato.Dinheiro(daTabela.Previsto)</th>
-                                <th class="direita numero">@Formato.Dinheiro(daTabela.Recebido)</th>
-                                <th class="direita numero">@Formato.Dinheiro(daTabela.FaltaReceber)</th>
-                                <th></th>
+                                <td colspan="2">Total</td>
+                                <td class="direita numero" data-rotulo="Atendimentos">@daTabela.Atendimentos</td>
+                                <td class="direita numero" data-rotulo="Previsto">@Formato.Dinheiro(daTabela.Previsto)</td>
+                                <td class="direita numero" data-rotulo="Recebido">@Formato.Dinheiro(daTabela.Recebido)</td>
+                                <td class="direita numero" data-rotulo="Diferença">@Formato.Dinheiro(daTabela.FaltaReceber)</td>
+                                <td></td>
                             </tr>
                         </tfoot>
                     </table>
