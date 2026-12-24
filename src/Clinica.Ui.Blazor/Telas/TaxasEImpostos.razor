@@ -13,7 +13,7 @@
 *@
 @inherits TelaBase
 
-<div class="pagina taxas @(Carregando && _carregou ? "carregando" : null)">
+<div class="pagina taxas acao-na-borda @(Carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Taxas e impostos" Titulo="Taxas e impostos"
                      Subtitulo="Taxas da maquininha, tributos do regime e o líquido de cada recebimento." />
 
@@ -123,7 +123,7 @@
                                             <td>
                                                 <span class="principal">@t.Descricao</span>
                                                 <span class="secundario">
-                                                    @t.Nome · @t.Vigencia ·
+                                                    @t.Nome · @t.Vigencia ·@(" ")
                                                     @if (t.RetidoNaFonte) { <Selo Tom="info">@TaxasEImpostosNaTela.Origem(t, _nomesConvenios)</Selo> }
                                                     else { <span>@TaxasEImpostosNaTela.Origem(t, _nomesConvenios)</span> }
                                                 </span>

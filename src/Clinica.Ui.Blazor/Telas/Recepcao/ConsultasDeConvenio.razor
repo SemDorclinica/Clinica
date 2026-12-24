@@ -12,7 +12,7 @@
 @namespace Clinica.Ui.Blazor.Telas
 @inherits TelaBase
 
-<div class="pagina rec-consultas @(Carregando && _todas.Count > 0 ? "carregando" : null)">
+<div class="pagina rec-consultas acao-na-borda @(Carregando && _todas.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Recepção · Atendimento" Titulo="Consultas de convênio"
                      Subtitulo="A consulta do convênio tem validade. Renove com o paciente na frente — descobrir que ela venceu na hora de faturar é ligar para quem já foi embora.">
         <button type="button" class="botao icone" @onclick="() => CarregarAsync()" title="Atualizar (F5)" aria-label="Atualizar a lista"><Icone Nome="atualizar" /></button>

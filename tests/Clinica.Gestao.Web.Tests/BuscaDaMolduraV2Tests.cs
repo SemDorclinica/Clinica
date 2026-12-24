@@ -39,10 +39,61 @@ public sealed class BuscaDaMolduraV2Tests
         Assert.Equal(1, abriu);
         // Sem o posto, a linha não existe.
         Assert.DoesNotContain(Gerente().Barra.SelectMany(g => g.Itens), i => i.Chave == MolduraDaGestao.ChaveDoPosto);
+    }
 
-        // Na navegação de sempre a porta segue "Meu dia", no fim da barra.
-        var v1 = new MolduraDaGestao(CatalogoDaGestao.Embutido(), sessao, () => { }, () => { });
-        Assert.Equal("Meu dia", v1.Barra[^1].Rotulo);
+    /// <summary>
+    /// D70, reaberto em 23/12/2026: no menu de sempre a porta ainda se chamava "Meu dia", o nome da tela do Clínico,
+    /// e a busca não a achava em nenhum dos dois menus. Um nome só, na barra e na busca, para todo perfil da gestão.
+    /// </summary>
+    [Theory]
+    [InlineData(PerfilAcesso.Gerente, false)]
+    [InlineData(PerfilAcesso.Gerente, true)]
+    [InlineData(PerfilAcesso.Recepcao, false)]
+    [InlineData(PerfilAcesso.Recepcao, true)]
+    [InlineData(PerfilAcesso.Profissional, false)]
+    [InlineData(PerfilAcesso.Profissional, true)]
+    [InlineData(PerfilAcesso.Psicologia, false)]
+    [InlineData(PerfilAcesso.Psicologia, true)]
+    public void D70_a_porta_do_posto_se_chama_Abrir_o_consultorio_nos_dois_menus_e_na_busca(PerfilAcesso perfil, bool v2)
+    {
+        var sessao = SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = perfil });
+        var catalogo = v2 ? CatalogoV2 : CatalogoDaGestao.Embutido();
+        var abriu = 0;
+        var m = new MolduraDaGestao(catalogo, sessao, () => { }, () => abriu++) { NavegacaoV2 = v2 };
+
+        // Na barra: uma porta, com o nome dela no botão direto e na linha do menu.
+        var daBarra = m.Barra.SelectMany(g => g.Direto is { } d ? g.Itens.Append(d) : g.Itens).ToList();
+        Assert.Equal("Abrir o consultório", Assert.Single(daBarra, i => i.Chave == MolduraDaGestao.ChaveDoPosto).Rotulo);
+        Assert.DoesNotContain(m.Barra, g => g.Rotulo == "Meu dia");
+
+        // Na busca: sem acento e pelo pedaço do nome; escolher sai para o posto, sem trocar a tela da gestão.
+        var antes = m.ChaveAtual;
+        m.TextoPesquisa = "consultorio";
+        var porta = Assert.Single(m.ResultadosPesquisa, r => (string?)r.Alvo == MolduraDaGestao.ChaveDoPosto);
+        Assert.Equal("Abrir o consultório", porta.Rotulo);
+        m.AbrirResultado(porta);
+        Assert.Equal(1, abriu);
+        Assert.Equal(antes, m.ChaveAtual);
+        Assert.Null(m.FalhaDaTela);
+
+        // "Meu dia" é só a tela do Clínico: a busca nunca leva dali ao posto.
+        m.TextoPesquisa = "meu dia";
+        Assert.DoesNotContain(m.ResultadosPesquisa, r => (string?)r.Alvo == MolduraDaGestao.ChaveDoPosto);
+        Assert.Equal(perfil != PerfilAcesso.Recepcao, m.ResultadosPesquisa.Any(r => (string?)r.Alvo == "consultorio-meu-dia"));
+
+        // Sem o posto, a busca não oferece a porta.
+        var semPosto = new MolduraDaGestao(catalogo, sessao, () => { }) { NavegacaoV2 = v2, TextoPesquisa = "abrir o consultorio" };
+        Assert.DoesNotContain(semPosto.ResultadosPesquisa, r => (string?)r.Alvo == MolduraDaGestao.ChaveDoPosto);
+    }
+
+    /// <summary>D70: no Clínico do menu novo a tela "Meu dia" continua "Meu dia", logo abaixo da porta.</summary>
+    [Fact]
+    public void D70_o_Meu_dia_do_Clinico_continua_com_o_nome_dele()
+    {
+        var sessao = SessaoUsuario.Fotografar(new UsuarioSistema { Id = 7, Nome = "Teste", Login = "teste", Perfil = PerfilAcesso.Gerente });
+        var m = new MolduraDaGestao(CatalogoV2, sessao, () => { }, () => { }) { NavegacaoV2 = true };
+        var clinico = m.Barra.Single(g => g.Rotulo == "Clínico");
+        Assert.Equal("Meu dia", Assert.Single(clinico.Itens, i => i.Chave == "consultorio-meu-dia").Rotulo);
     }
 
     /// <summary>Nova Gestão (21/12/2026): o menu Gestão em quatro colunas, cada setor numa só, com a linha do que há dentro.</summary>

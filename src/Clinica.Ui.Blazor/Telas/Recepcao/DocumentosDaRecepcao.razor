@@ -23,7 +23,7 @@
 @using Clinica.Ui.Blazor.Formularios.Recepcao
 @inherits TelaBase
 
-<div class="pagina rec-docs @(_carregando && _carregou ? "carregando" : null)">
+<div class="pagina rec-docs acao-na-borda @(_carregando && _carregou ? "carregando" : null)">
     @if (!Embutida)
     {
         <CabecalhoPagina Sobretitulo="Documentos" Titulo="Documentos"
@@ -271,7 +271,7 @@
             }
             else
             {
-                <div class="tabela-rolagem">
+                <div class="tabela-rolagem tabela-media so-estreita dc-saidas">
                     <table class="lista dc-tabela">
                         <thead>
                             <tr><th>Data</th><th>Papel</th><th>Para</th><th>Situação</th><th class="direita">Ações</th></tr>

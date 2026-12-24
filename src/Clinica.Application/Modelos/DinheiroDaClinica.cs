@@ -63,7 +63,11 @@ public sealed record ContaDaClinica(
 }
 
 /// <summary>A conta fixa que ainda vai nascer dentro do período (o molde promete, ninguém gerou).</summary>
-public sealed record FixaPorVir(TipoLancamento Tipo, string Descricao, DateOnly Vence, decimal Valor);
+public sealed record FixaPorVir(TipoLancamento Tipo, string Descricao, DateOnly Vence, decimal Valor)
+{
+    /// <summary>"todo mês", "a cada 3 meses": de quanto em quanto tempo o molde promete a conta.</summary>
+    public string? Periodicidade { get; init; }
+}
 
 /// <summary>Uma barra do gráfico: um dia (até 7 dias) ou uma semana.</summary>
 public sealed record FaixaDoFluxo(DateOnly De, DateOnly Ate, decimal Entra, decimal Sai);
@@ -358,6 +362,15 @@ public static class DinheiroDaClinica
         return atrasadas.Count == 0 ? texto
             : $"{texto} · {(atrasadas.Count == 1 ? "1 atrasada" : $"{atrasadas.Count} atrasadas")}, {Reais(atrasadas.Sum(c => c.Falta))}";
     }
+
+    /// <summary>
+    /// Os atendimentos sem preço na história do convênio. Quando algum deles tem parte do valor na soma, a frase diz que só
+    /// a parte sem preço ficou de fora, a mesma regra de Convênios › A receber (D294). Nula quando todos têm preço.
+    /// </summary>
+    public static string? NotaDoSemPreco(ConvenioNoMes c) => c.SemPreco == 0 ? null
+        : c.Atendimentos.Any(a => a.ParteSemPreco)
+            ? $"{Atendimentos(c.SemPreco)} {(c.SemPreco == 1 ? "tem" : "têm")} parte sem preço, que não entrou na soma"
+            : $"{Atendimentos(c.SemPreco)} {(c.SemPreco == 1 ? "está sem preço na tabela e não entrou na soma" : "estão sem preço na tabela e não entraram na soma")}";
 
     /// <summary>
     /// As contas lançadas que o mês do convênio já cobre: dizer quantas são e por que não somam. Nula sem nenhuma.

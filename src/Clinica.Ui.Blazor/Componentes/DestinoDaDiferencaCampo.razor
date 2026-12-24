@@ -9,7 +9,7 @@
     @if (Glosa)
     {
         <Campo Rotulo="Motivo" Obrigatorio="true">
-            <input class="campo" aria-label="Motivo da diferença" @bind:get="Motivo" @bind:set="@(v => MotivoChanged.InvokeAsync(v))" @bind:event="oninput"
+            <input class="campo" aria-label="Motivo da diferença" @bind:get="_motivo.Valor" @bind:set="EscreverMotivoAsync" @bind:event="oninput"
                    disabled="@Travado" maxlength="@ConveniosAReceberService.TamanhoDoMotivo" placeholder="Ex.: sessão negada por falta de autorização" />
         </Campo>
     }
@@ -24,4 +24,14 @@
 
     // Cada grupo com o seu nome: dois na mesma página não se desmarcam.
     private readonly string _nome = $"destino-{Guid.NewGuid():N}";
+    // D238: o campo guarda o próprio texto; o da tela, que chega um desenho depois, não apaga letra.
+    private readonly TextoDoCampo _motivo = new();
+
+    protected override void OnParametersSet() => _motivo.Receber(Motivo);
+
+    private Task EscreverMotivoAsync(string? motivo)
+    {
+        _motivo.Digitar(motivo);
+        return MotivoChanged.InvokeAsync(motivo);
+    }
 }

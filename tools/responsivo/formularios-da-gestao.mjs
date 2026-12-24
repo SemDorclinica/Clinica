@@ -5,6 +5,10 @@
 //          campo que trata o próprio Enter ficam de fora.
 //   G15-D1 fechado o formulário, o foco volta ao botão que o abriu.
 //   D146   o botão que abriu sumiu com o que o formulário gravou: o foco fica no "⋯" da mesma linha.
+//   D267   o botão que abriu se desliga ANTES de a janela abrir (a Agenda lendo): o foco volta a ele assim que liga;
+//          se a linha saiu da lista, vai ao "⋯" da linha seguinte; quem clicou no vazio não é levado a lugar nenhum.
+//   D268   o menu "⋯" (menu-de-contexto.js) aberto pelo teclado nasce embaixo do botão, com o foco no primeiro item; as setas
+//          andam; Esc, Tab e a escolha devolvem o foco ao botão. Pelo mouse ele continua nascendo no clique.
 //   G2-A5  Voltar do navegador com formulário digitado pergunta; desistir fica na mesma tela.
 //   G17-D1 tela marcada com data-nao-salvo conta como trabalho pendente (F5 pergunta).
 //   G1-D2/G14-D2/G1-D5  campo no teto mostra "10 de 10"; texto colado cortado diz quanto ficou de fora.
@@ -16,6 +20,7 @@ import * as pw from 'playwright';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const script = readFileSync(path.join(aqui, '..', '..', 'src', 'Clinica.Gestao.Web', 'wwwroot', 'gestao-web.js'), 'utf8');
+const menuDeContexto = readFileSync(path.join(aqui, '..', '..', 'src', 'Clinica.Ui.Blazor', 'Ativos', 'js', 'menu-de-contexto.js'), 'utf8');
 const motor = pw[process.env.MOTOR || 'chromium'];
 const html = `<!doctype html><html><body>
 <button id="abrir">Novo usuário</button>
@@ -89,6 +94,101 @@ for (const [quando, fechar] of [
   await pagina.keyboard.press('Tab');
   conferir(await pagina.evaluate(() => document.activeElement.id) === 'passo-2', `D146 o Tab seguinte vai à próxima sessão (${quando})`);
 }
+
+// D267: a Agenda desliga os botões, lê, e só então abre a janela. Fechada, ela lê de novo e os religa.
+const abrirComoAAgenda = async tecla => {
+  await pagina.evaluate(() => {
+    const b = document.querySelector('#passo-2');
+    b.onclick = () => {
+      b.disabled = true;
+      setTimeout(() => window.abrirModal(false), 60);
+    };
+  });
+  await pagina.focus('#passo-2');
+  if (tecla) await pagina.keyboard.press(tecla); else await pagina.click('#passo-2');
+  await pagina.waitForSelector('.modal');
+  await pagina.waitForTimeout(60);
+};
+const comFoco = () => pagina.evaluate(() => document.activeElement.id || document.activeElement.tagName);
+for (const tecla of ['Enter', null]) {
+  const como = tecla ? 'pelo teclado' : 'pelo mouse';
+  await abrirComoAAgenda(tecla);
+  await pagina.evaluate(() => { window.fecharModal(); setTimeout(() => { document.querySelector('#passo-2').disabled = false; }, 80); });
+  await pagina.waitForTimeout(30);
+  conferir(await comFoco() === 'mais-2', `D267 aberto ${como}, com o botão ainda desligado o foco espera no ⋯ da linha`);
+  await pagina.waitForTimeout(150);
+  conferir(await comFoco() === 'passo-2', `D267 aberto ${como}, o foco volta ao botão quando ele liga`);
+}
+// De novo em seguida, dentro do instante vigiado: a origem continua sendo o botão, e não o "⋯".
+await abrirComoAAgenda('Enter');
+await pagina.evaluate(() => { document.querySelector('#passo-2').disabled = false; window.fecharModal(); });
+await pagina.waitForTimeout(60);
+conferir(await comFoco() === 'passo-2', 'D267 aberto duas vezes seguidas, o foco volta ao mesmo botão');
+await pagina.keyboard.press('Tab');
+await pagina.evaluate(() => { document.querySelector('#mais-1').disabled = true; document.querySelector('#mais-1').disabled = false; });
+await pagina.waitForTimeout(60);
+conferir(await comFoco() === 'mais-2', 'D267 o Tab anda e ninguém puxa o foco de volta');
+
+// A linha saiu da lista (a sessão concluída sob o filtro "A concluir"): o foco vai à linha seguinte.
+await pagina.evaluate(() => {
+  const linha = document.createElement('tr'); linha.id = 'linha-0';
+  linha.innerHTML = '<td>12:00</td><td><button id="passo-0">Concluir</button><button id="mais-0">⋯</button></td>';
+  document.querySelector('#linha-1').before(linha);
+});
+await pagina.focus('#passo-0');
+await pagina.evaluate(() => { document.querySelector('#passo-0').disabled = true; window.abrirModal(false); });
+await pagina.evaluate(() => { window.fecharModal(); setTimeout(() => document.querySelector('#linha-0').remove(), 40); });
+await pagina.waitForTimeout(150);
+conferir(await comFoco() === 'mais-1', 'D267 a linha saiu da lista: o foco vai ao ⋯ da linha seguinte');
+
+// Quem clica no vazio depois de fechar fica onde clicou.
+await pagina.focus('#abrir');
+await pagina.evaluate(() => window.abrirModal(false));
+await pagina.evaluate(() => window.fecharModal());
+await pagina.waitForTimeout(30);
+await pagina.mouse.click(600, 500);
+await pagina.evaluate(() => { document.querySelector('#mais-1').disabled = true; document.querySelector('#mais-1').disabled = false; });
+await pagina.waitForTimeout(60);
+conferir(await comFoco() === 'BODY', 'D267 clicou no vazio: o foco não é puxado de volta');
+
+// D268: o menu do "⋯" como o componente MenuDeContexto o desenha.
+await pagina.addScriptTag({ type: 'module', content: menuDeContexto.replace(/^export function/gm, 'function') + '\nwindow.posicionar = posicionar;' });
+await pagina.evaluate(() => {
+  window.escolhas = [];
+  window.fecharMenu = () => document.querySelector('.menu-contexto')?.remove();
+  document.querySelector('#mais-2').onclick = e => {
+    const menu = document.createElement('div');
+    menu.className = 'menu-contexto'; menu.tabIndex = -1; menu.setAttribute('role', 'menu');
+    menu.style.cssText = 'position:fixed;width:200px';
+    menu.innerHTML = '<button role="menuitem" id="i1">Um</button><button role="menuitem" id="i2" aria-disabled="true">Dois</button><button role="menuitem" id="i3">Três</button>';
+    document.body.append(menu);
+    window.posicionar(menu, e.clientX, e.clientY);
+    // Como no Blazor: a tela fecha o menu DEPOIS da tecla e da escolha.
+    menu.addEventListener('keydown', t => { if (t.key === 'Escape' || t.key === 'Tab') setTimeout(window.fecharMenu, 20); });
+    menu.addEventListener('click', t => { window.escolhas.push(t.target.id); setTimeout(window.fecharMenu, 20); });
+  };
+});
+const lugar = () => pagina.evaluate(() => {
+  const m = document.querySelector('.menu-contexto').getBoundingClientRect(), b = document.querySelector('#mais-2').getBoundingClientRect();
+  return { esquerda: Math.abs(m.left - Math.max(8, b.left)), abaixo: m.top - b.bottom, x: m.left, y: m.top };
+});
+for (const saida of ['Escape', 'Tab', 'Enter']) {
+  await pagina.focus('#mais-2');
+  await pagina.keyboard.press('Enter');
+  const l = await lugar();
+  conferir(await comFoco() === 'i1' && l.esquerda < 1 && l.abaixo >= 0 && l.abaixo <= 8, `D268 Enter abre junto do ⋯ com o foco no primeiro item (${saida})`);
+  await pagina.keyboard.press('ArrowDown');
+  conferir(await comFoco() === 'i3', `D268 a seta pula o item desligado (${saida})`);
+  await pagina.keyboard.press(saida);
+  await pagina.waitForTimeout(60);
+  conferir(await comFoco() === 'mais-2' && await pagina.evaluate(() => !document.querySelector('.menu-contexto')), `D268 ${saida} fecha e devolve o foco ao ⋯`);
+}
+conferir(await pagina.evaluate(() => window.escolhas.join()) === 'i3', 'D268 Enter no item escolhe uma vez só');
+const caixaDoMais = await pagina.locator('#mais-2').boundingBox();
+await pagina.mouse.click(caixaDoMais.x + 5, caixaDoMais.y + 5);
+const noClique = await lugar();
+conferir(Math.abs(noClique.x - Math.max(8, caixaDoMais.x + 5)) < 2 && Math.abs(noClique.y - (caixaDoMais.y + 5)) < 2, 'D268 pelo mouse o menu continua nascendo no clique');
+await pagina.evaluate(() => { window.fecharMenu(); document.querySelector('#mais-2').onclick = null; });
 
 // Limite de texto
 await pagina.evaluate(() => window.abrirModal(false));

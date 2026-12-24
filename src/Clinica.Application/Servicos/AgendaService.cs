@@ -2319,12 +2319,12 @@ public sealed class AgendaService
                 + "uma sessão na ficha errada.");
         if (sessao.Data != DateOnly.FromDateTime(ag.DataHora))
             throw new InvalidOperationException(
-                $"A sessão nº {sessao.Numero ?? "#" + sessao.Id} é de {sessao.Data:dd/MM/yyyy}, e o "
+                $"A sessão {NumeroDoAtendimento.Escrever(sessao)} é de {sessao.Data:dd/MM/yyyy}, e o "
                 + $"horário é de {ag.DataHora:dd/MM/yyyy}. Só a sessão do MESMO dia encerra o horário; "
                 + "se o paciente veio noutro dia, marque falta neste horário.");
         if (sessao.Estornado)
             throw new InvalidOperationException(
-                $"A sessão nº {sessao.Numero ?? "#" + sessao.Id} foi ESTORNADA — ela não aconteceu "
+                $"A sessão {NumeroDoAtendimento.Escrever(sessao)} foi ESTORNADA — ela não aconteceu "
                 + "por este lançamento. Lance pelo horário, ou marque falta.");
         if (ag.AtendimentoId == sessao.Id)
             throw new InvalidOperationException(
@@ -2341,8 +2341,8 @@ public sealed class AgendaService
         {
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = "AgendamentoSubstituido",
-            Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — encerrado pela sessão nº "
-                      + $"{sessao.Numero ?? "#" + sessao.Id} lançada por fora (conciliação da agenda)",
+            Detalhe = $"{ag.DataHora:dd/MM/yyyy HH:mm} — encerrado pela sessão "
+                      + $"{NumeroDoAtendimento.Escrever(sessao)} lançada por fora (conciliação da agenda)",
             PacienteId = ag.PacienteId,
             AgendamentoId = DoHorario(ag)
         }, ct);

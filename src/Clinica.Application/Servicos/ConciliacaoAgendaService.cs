@@ -10,7 +10,7 @@ namespace Clinica.Application.Servicos;
 public sealed record SessaoLancadaNoDia(int AtendimentoId, string Numero, string Modalidade, int GuiasFaturaveis)
 {
     /// <summary>"nº 2026/0012 · Acupuntura": a sessão pelo número e pelo que foi feito, sem guia (dez/2026).</summary>
-    public string Resumo => $"nº {Numero} · {Modalidade}";
+    public string Resumo => $"{NumeroDoAtendimento.Escrever(Numero)} · {Modalidade}";
 }
 
 /// <summary>

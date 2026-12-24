@@ -153,7 +153,9 @@ public sealed class ProntuarioService
         }
 
         // Abrir/concluir como gerente sem vínculo clínico não apaga o responsável original.
+        var autor = destino.ProfissionalId;
         destino.ProfissionalId = dados.ProfissionalId ?? destino.ProfissionalId;
+        var trocaDeAutor = autor is not null && destino.ProfissionalId != autor;
 
         // O VÍNCULO COM O HORÁRIO NÃO SE APAGA POR OMISSÃO. Nulo aqui quer dizer "o
         // chamador não sabe", nunca "desligue" — e há tela que edita a evolução sem
@@ -217,6 +219,16 @@ public sealed class ProntuarioService
         // os mostra e teve todos apagados, e aí apagar é o certo.
         if (dados.CamposPersonalizados is { } respostas && !ReferenceEquals(respostas, destino.CamposPersonalizados))
             AplicarCamposPersonalizados(destino, respostas);
+
+        // D256 (homologação 23/12): gravar o MESMO conteúdo não passa o registro para o nome de quem gravou. O gerente que
+        // concluía a sessão de outro sem tocar no texto virava o autor, com uma "correção" que não houve. O mapa conta como
+        // conteúdo, e é lido antes de ser trocado.
+        if (trocaDeAutor && (mapa is null || await MesmoMapaAsync(destino.Id, mapa, ct)))
+        {
+            var novoAutor = destino.ProfissionalId;
+            destino.ProfissionalId = autor;
+            if (!MesmoConteudo(anterior!, Fotografar(destino, operador, null))) destino.ProfissionalId = novoAutor;
+        }
 
         if (mapa is not null)
             await new MapaCorporalService(_repo).PrepararGravacaoAsync(destino, mapa.Pontos,
@@ -315,6 +327,13 @@ public sealed class ProntuarioService
            && a.PlanoTerapeutico == b.PlanoTerapeutico && a.RetornoSugeridoEm == b.RetornoSugeridoEm
            && a.RetornoSugeridoNota == b.RetornoSugeridoNota && a.Encaminhamento == b.Encaminhamento
            && a.CamposPersonalizados == b.CamposPersonalizados && a.ProfissionalId == b.ProfissionalId;
+
+    private async Task<bool> MesmoMapaAsync(int evolucaoId, MapaCorporal mapa, CancellationToken ct)
+    {
+        var gravado = await _repo.ObterMapaDaEvolucaoAsync(evolucaoId, ct);
+        return MapaCorporalService.Fotografia(mapa.Pontos, mapa.Observacoes) == MapaCorporalService.Fotografia(
+            gravado?.Pontos.OrderBy(p => p.Ordem).ThenBy(p => p.Id) ?? Enumerable.Empty<PontoMapa>(), gravado?.Observacoes);
+    }
 
     private static VersaoEvolucao Fotografar(Evolucao atual, string? operador, string? motivo)
         => new()

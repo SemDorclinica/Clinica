@@ -958,12 +958,12 @@
         _marcando = pedido;
     }
 
-    private async Task MarcouAsync(IReadOnlyList<string> avisos)
+    private async Task MarcouAsync(HorarioGravado gravado)
     {
         _marcando = null;
         // Marcou: o horário deixou de estar vago, e a lista volta a ser a lista inteira.
         LimparFoco();
-        Notificacoes.Sucesso(avisos.Count == 0 ? "Agenda atualizada." : $"Agenda atualizada — {string.Join(" ", avisos)}");
+        Notificacoes.Sucesso(AgendamentoNaTela.AvisoDoHorario(gravado));
         await CarregarAsync();
     }
 

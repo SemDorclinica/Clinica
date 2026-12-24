@@ -1,4 +1,5 @@
 using Clinica.Application.Abstracoes;
+using Clinica.Application.Formatacao;
 using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -168,7 +169,7 @@ public sealed class CapaFaturamentoService
                                 .FontColor(concluido ? VerdeForte : LaranjaForte);
 
                             c.Item().AlignRight().PaddingTop(6)
-                                .Text($"Atendimento nº {atendimento.Numero ?? atendimento.Id.ToString()}")
+                                .Text($"Atendimento {NumeroDoAtendimento.Escrever(atendimento)}")
                                 .Bold().FontSize(11);
                             c.Item().AlignRight()
                                 .Text($"Atendido em {atendimento.Data:dd/MM/yyyy}  ·  Emitido em {DateTime.Now:dd/MM/yyyy HH:mm}")
@@ -199,7 +200,7 @@ public sealed class CapaFaturamentoService
                             r.RelativeItem(2).Text(t =>
                             {
                                 t.Span("Convênio  ").FontSize(8.5f).FontColor(TextoSecundario);
-                                t.Span(paciente is null ? "—" : CatalogoConvenios.Nome(paciente.ConvenioCodigo ?? paciente.Convenio.ToString())).FontSize(9.5f);
+                                t.Span(ConvenioNaCapa(atendimento)).FontSize(9.5f);
                             });
                             r.RelativeItem().Text(t =>
                             {
@@ -316,6 +317,13 @@ public sealed class CapaFaturamentoService
             });
         }).GeneratePdf();
     }
+
+    /// <summary>
+    /// O "Convênio" da capa: quem paga ESTA sessão (D248). A particular de quem tem plano na ficha saía com o
+    /// nome do plano, e a capa é o papel que acompanha a cobrança.
+    /// </summary>
+    public static string ConvenioNaCapa(Atendimento atendimento)
+        => SessaoParticular.Pagador(atendimento.Paciente, atendimento.Particular);
 
     // ===== Rótulos amigáveis (mesma linguagem do EnumDescricaoConverter do app) =====
 

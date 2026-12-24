@@ -53,9 +53,9 @@
 @inject Notificacoes Notificacoes
 @inject Clinica.Ui.Blazor.Hospedagem.FormulariosDoPaciente FormulariosDoPaciente
 
-<Modal Titulo="@(_paciente is null ? "Dar baixa" : $"Dar baixa — {_paciente}")"
+<Modal @ref="_modal" Titulo="@(_paciente is null ? "Dar baixa" : $"Dar baixa — {_paciente}")"
        Subtitulo="@SubtituloDoFormulario"
-       Largura="@(_guia is null ? "grande" : "largo")" AoFechar="FecharAsync">
+       Largura="@(_guia is null ? "grande" : "largo")" AoFechar="FecharAsync" Alterado="@(_leitura is not null && !_manual ? false : null)">
     <ChildContent>
         @if (_falhou)
         {
@@ -462,7 +462,7 @@
         @if (!EnviaPelaBaixa)
         {
             @* Envio desligado (ou guia que não pede a guia ANS): o formulário de sempre. *@
-            <button type="button" class="botao" @onclick="FecharAsync">Cancelar</button>
+            <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
             <button type="button" class="botao primario" @onclick="ConfirmarAsync" disabled="@(!PodeConfirmar)"
                     title="@DicaDoConfirmar">
                 <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Confirmar baixa")
@@ -470,7 +470,7 @@
         }
         else
         {
-            <button type="button" class="botao" data-fechar @onclick="FecharAsync">@(_leitura is null ? "Cancelar" : "Fechar")</button>
+            <FecharDoFormulario Janela="_modal" data-fechar>@(_leitura is null ? "Cancelar" : "Fechar")</FecharDoFormulario>
             @if (_manual)
             {
                 <button type="button" class="botao" data-confirmar-baixa-manual @onclick="ConfirmarBaixaManualAsync" disabled="@(!PodeConfirmar)" title="@DicaDoConfirmar">
@@ -493,6 +493,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int CodigoId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }

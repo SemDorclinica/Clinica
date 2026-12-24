@@ -16,7 +16,7 @@
 @namespace Clinica.Ui.Blazor.Formularios
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="Receber pagamento do paciente" Subtitulo="@_cobranca?.Descricao" Largura="medio" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="Receber pagamento do paciente" Subtitulo="@_cobranca?.Descricao" Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         @if (_cobranca is null)
         {
@@ -30,7 +30,7 @@
             </dl>
             <div class="campos">
                 <Campo Rotulo="Data do pagamento" Obrigatorio="true" Dica="Pagamento futuro continua a receber.">
-                    <input type="date" class="campo" @bind="_data" @bind:after="Limpar" />
+                    <CampoDeData @bind-Valor="_data" @bind-Valor:after="Limpar" />
                 </Campo>
                 <Campo Rotulo="Forma de pagamento" Obrigatorio="true">
                     <select class="campo" @bind="_forma" @bind:after="Limpar">
@@ -44,7 +44,7 @@
                 </Campo>
                 @if (EhParcial)
                 {
-                    <Campo Rotulo="Novo vencimento do saldo" Dica="@($"Ficam em aberto {Formato.Dinheiro(_cobranca.Valor - ValorLido)}.")">
+                    <Campo Rotulo="Novo vencimento do saldo" Obrigatorio="true" Dica="@($"Ficam em aberto {Formato.Dinheiro(_cobranca.Valor - ValorLido)}.")">
                         <input type="date" class="campo" @bind="_vencimentoSaldo" @bind:after="Limpar" />
                     </Campo>
                 }
@@ -64,7 +64,7 @@
         }
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="ConfirmarAsync"
                 disabled="@(_cobranca is null || _ocupado || !PodeConfirmar)"
                 title="@(PodeConfirmar ? null : "Seu acesso não permite receber pagamentos do paciente.")">
@@ -74,6 +74,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int PacienteId { get; set; }
     [Parameter, EditorRequired] public int LancamentoId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }

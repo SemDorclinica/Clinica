@@ -18,7 +18,7 @@
 *@
 @inherits TelaBase
 
-<div class="pagina rec-equipe @(Carregando && _lido ? "carregando" : null)">
+<div class="pagina rec-equipe acao-na-borda @(Carregando && _lido ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Recepção · Equipe" Titulo="Profissionais e salas"
                      Subtitulo="Quem atende, onde se atende e quando a agenda está fechada. É este cadastro que dá colunas à agenda — e é dele que dependem o repasse e a produtividade nos relatórios.">
         <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>

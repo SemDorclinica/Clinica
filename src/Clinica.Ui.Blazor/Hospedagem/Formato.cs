@@ -20,6 +20,10 @@ public static class Formato
     /// </summary>
     public static string DinheiroComSinal(decimal valor) => valor > 0 ? "+" + Dinheiro(valor) : Dinheiro(valor);
 
+    /// <summary>A frase com dinheiro no meio ("faltam R$ 12,50 · …") pode quebrar de linha, mas nunca entre o "R$" e o número
+    /// (D236). Só para mostrar: o texto que vai para teste, PDF ou mensagem continua com o espaço comum.</summary>
+    public static string? SemPartirDinheiro(string? frase) => frase?.Replace("R$ ", "R$\u00A0");
+
     /// <summary>Dinheiro sem centavos, para eixo e rótulo curto ("R$ 12 mil").</summary>
     public static string DinheiroCurto(decimal valor)
     {

@@ -154,7 +154,7 @@
                                     <td><span>@a.Procedimento</span>
                                         @if (a.GuiaInterna is { } guiaInterna) { <Selo Tom="info" Dica="Atendimento de infertilidade: como foi classificado (controle interno)">Classificado como @guiaInterna</Selo> }
                                         @if (a.Guias.Count > 0) { <span class="secundario">@string.Join(" + ", a.Guias)</span> }</td>
-                                    <td class="direita numero @(a.GuiasSemPreco > 0 ? "tom-aviso" : null)">@AtendimentosPorProfissionalService.ValorDeTabela(a)</td>
+                                    <td class="direita @(a.GuiasSemPreco > 0 ? "tom-aviso" : null)">@Formato.SemPartirDinheiro(AtendimentosPorProfissionalService.ValorDeTabela(a))</td>
                                     <td class="direita numero">@Formato.Dinheiro(a.Recebido)</td>
                                 </tr>
                             }

@@ -17,7 +17,7 @@
 @namespace Clinica.Ui.Blazor.Formularios
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(PrecoId == 0 ? "Preço novo" : "Editar preço")"
+<Modal @ref="_modal" Titulo="@(PrecoId == 0 ? "Preço novo" : "Editar preço")"
        Subtitulo="Quanto a operadora paga por este tipo de atendimento. É uma PROPOSTA, não imposição: a operadora pode ter pago menos (glosa parcial), e a linha mostra de onde veio o número."
        Largura="medio" AoFechar="AoFechar">
     <ChildContent>
@@ -86,7 +86,7 @@
         }
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync"
                 disabled="@(_carregando || _falhaAoAbrir is not null || _ocupado || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite cadastrar preço de convênio.")">
@@ -96,6 +96,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>0 = preço novo.</summary>
     [Parameter] public int PrecoId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }

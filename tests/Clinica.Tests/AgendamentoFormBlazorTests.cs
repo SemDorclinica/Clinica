@@ -50,7 +50,7 @@ public sealed class AgendamentoFormBlazorTests : IClassFixture<BancoDasTelas>, I
         var (prof, paciente, _) = Semear("Criar");
         var quando = DateTime.Today.AddDays(300).AddHours(10);
         using var ctx = Contexto();
-        IReadOnlyList<string>? concluido = null;
+        HorarioGravado? concluido = null;
         var form = ctx.RenderComponent<AgendamentoForm>(p => p
             .Add(x => x.Data, quando.Date).Add(x => x.Hora, "10:00")
             .Add(x => x.ProfissionalPreferidoId, prof.Id)
@@ -82,7 +82,7 @@ public sealed class AgendamentoFormBlazorTests : IClassFixture<BancoDasTelas>, I
         var (prof, paciente, _) = Semear("Pago");
         var quando = DateTime.Today.AddDays(303).AddHours(11);
         using var ctx = Contexto();
-        IReadOnlyList<string>? concluido = null;
+        HorarioGravado? concluido = null;
         var form = ctx.RenderComponent<AgendamentoForm>(p => p
             .Add(x => x.Data, quando.Date).Add(x => x.Hora, "11:00")
             .Add(x => x.ProfissionalPreferidoId, prof.Id)
@@ -100,7 +100,7 @@ public sealed class AgendamentoFormBlazorTests : IClassFixture<BancoDasTelas>, I
         Agir(form, f => f.Find("#agf-pag-forma"), e => e.ChangeAsync(new ChangeEventArgs { Value = nameof(FormaPagamento.Pix) }));
         Clicar(form, "Salvar horário");
         Esperar(() => concluido is not null);
-        Assert.Empty(concluido!);
+        Assert.Empty(concluido!.Avisos);
 
         using var db = Db();
         var ag = db.Agendamentos.Single(a => a.PacienteId == paciente.Id);
@@ -132,7 +132,7 @@ public sealed class AgendamentoFormBlazorTests : IClassFixture<BancoDasTelas>, I
                 profissionalId: prof.Id, encaixe: true).GetAwaiter().GetResult();
         }
 
-        IReadOnlyList<string>? concluido = null;
+        HorarioGravado? concluido = null;
         var form = ctx.RenderComponent<AgendamentoForm>(p => p
             .Add(x => x.AgendamentoId, id).Add(x => x.TituloDaEdicao, "Editar o horário")
             .Add(x => x.AoConcluir, a => concluido = a));
@@ -163,7 +163,7 @@ public sealed class AgendamentoFormBlazorTests : IClassFixture<BancoDasTelas>, I
             escopo.ServiceProvider.GetRequiredService<AgendaService>().AgendarAsync(outro.Id, quando,
                 ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: prof.Id).GetAwaiter().GetResult();
 
-        IReadOnlyList<string>? concluido = null;
+        HorarioGravado? concluido = null;
         var form = ctx.RenderComponent<AgendamentoForm>(p => p
             .Add(x => x.Data, quando.Date).Add(x => x.Hora, "09:00")
             .Add(x => x.ProfissionalPreferidoId, prof.Id)
@@ -188,7 +188,7 @@ public sealed class AgendamentoFormBlazorTests : IClassFixture<BancoDasTelas>, I
     {
         var (_, paciente, _) = Semear("SemDono");
         using var ctx = Contexto();
-        IReadOnlyList<string>? concluido = null;
+        HorarioGravado? concluido = null;
         var form = ctx.RenderComponent<AgendamentoForm>(p => p
             .Add(x => x.Data, DateTime.Today.AddDays(303)).Add(x => x.Hora, "11:00")
             .Add(x => x.AoConcluir, a => concluido = a));
@@ -201,6 +201,45 @@ public sealed class AgendamentoFormBlazorTests : IClassFixture<BancoDasTelas>, I
         Assert.Null(concluido);
         using var db = Db();
         Assert.False(db.Agendamentos.Any(a => a.PacienteId == paciente.Id));
+    }
+
+    // ==================== D251: a frase do fim, igual em toda porta ====================
+
+    /// <summary>
+    /// Homologação 23/12/2026: remarcar pelo lápis do Dia dizia só "atualizado", sem o horário novo; pela janela,
+    /// mudar só a observação dizia "remarcado para" a mesma hora. As duas portas falam pela mesma função.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true, "remarcado para {0:dd/MM/yyyy} às 23:15.")]
+    [InlineData(true, false, "atualizado.")]
+    [InlineData(false, true, "remarcado para {0:dd/MM/yyyy} às 23:15.")]
+    [InlineData(false, false, "atualizado.")]
+    public void O_fim_do_Salvar_diz_a_hora_nova_so_quando_a_hora_mudou(bool peloLapis, bool mudarAHora, string fim)
+    {
+        var (prof, paciente, _) = Semear("Frase");
+        var quando = DateTime.Today.AddHours(22).AddMinutes(30);
+        using var ctx = Contexto();
+        int id;
+        using (var escopo = ctx.Services.GetRequiredService<IServiceScopeFactory>().CreateScope())
+            id = escopo.ServiceProvider.GetRequiredService<AgendaService>().AgendarAsync(paciente.Id, quando,
+                ModalidadeAtendimento.AcupunturaComEletro, null, profissionalId: prof.Id, encaixe: true).GetAwaiter().GetResult().Id;
+
+        IRenderedFragment tela = peloLapis
+            ? ctx.RenderComponent<Clinica.Ui.Blazor.Telas.AgendaDoDia>()
+            : ctx.RenderComponent<HorarioDaAgendaForm>(p => p.Add(x => x.AgendamentoId, id));
+        if (peloLapis)
+            Agir(tela, t => t.Find($"button[aria-label='Editar o horário de {paciente.Nome}']"), e => e.ClickAsync(new MouseEventArgs()));
+        else Clicar(tela, "Remarcar");
+        Esperar(() => tela.FindAll("#agf-hora").Count > 0);
+
+        if (mudarAHora) Agir(tela, t => t.Find("#agf-hora"), e => e.InputAsync(new ChangeEventArgs { Value = "23:15" }));
+        else Agir(tela, t => t.Find("#agf-observacoes"), e => e.InputAsync(new ChangeEventArgs { Value = "Trazer o pedido" }));
+        Clicar(tela, "Salvar horário");
+
+        var esperado = $"Horário de {paciente.Nome} " + string.Format(System.Globalization.CultureInfo.InvariantCulture, fim, quando);
+        var avisos = ctx.Services.GetRequiredService<Notificacoes>();
+        Esperar(() => avisos.Ativas.Any(n => n.Texto.Contains(paciente.Nome, StringComparison.Ordinal)));
+        Assert.Equal(esperado, Assert.Single(avisos.Ativas, n => n.Texto.Contains(paciente.Nome, StringComparison.Ordinal)).Texto);
     }
 
     // ==================== a lista de espera ====================

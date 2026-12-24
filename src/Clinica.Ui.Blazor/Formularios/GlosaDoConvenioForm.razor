@@ -6,7 +6,7 @@
 @using Clinica.Application.Modelos
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(Conta.PagouAMenos ? $"{Conta.Quem} pagou a menos" : $"Glosa: {Conta.Quem}")" Subtitulo="@Conta.OQue" Largura="medio" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="@(Conta.PagouAMenos ? $"{Conta.Quem} pagou a menos" : $"Glosa: {Conta.Quem}")" Subtitulo="@Conta.OQue" Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         <dl class="pares">
             <dt>Pela tabela</dt><dd>@Formato.Dinheiro(Conta.Valor)</dd>
@@ -25,7 +25,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao" @onclick="AoRegistrarPagamento" disabled="@(!PodeEditar)">Registrar outro pagamento</button>
         <button type="button" class="botao primario" @onclick="MarcarAsync" disabled="@(_ocupado || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite marcar glosa.")">
@@ -35,6 +35,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public ContaDaClinica Conta { get; set; } = default!;
     [Parameter] public EventCallback AoRegistrarPagamento { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }

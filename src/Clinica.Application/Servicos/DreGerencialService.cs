@@ -51,7 +51,7 @@ public sealed class DreGerencialService(
         // O repasse do mês pelo atendimento, com a regra escolhida item a item (a mesma conta do Repasse do mês).
         var linhasDoRepasse = await (repasseJunto ?? repasse.DoMesAsync(inicio, ct));
         var totalDoRepasse = linhasDoRepasse.Sum(r => r.Valor);
-        var repassePorSessao = linhasDoRepasse.SelectMany(l => l.Itens).Where(i => !i.DeOutroMes)
+        var repassePorSessao = linhasDoRepasse.SelectMany(l => l.Itens).Where(i => !i.DeOutroMes && !i.SoNoFechamento)
             .GroupBy(i => i.AtendimentoId).ToDictionary(g => g.Key, g => g.Sum(i => i.Valor));
 
         var pagadores = PorPagador(sessoes, recebimentos, retidos, repassePorSessao, totalDoRepasse);

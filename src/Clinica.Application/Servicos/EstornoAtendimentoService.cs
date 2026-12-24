@@ -262,7 +262,7 @@ public sealed class EstornoAtendimentoService
 
         if (atendimento.Estornado)
             throw new InvalidOperationException(
-                $"O atendimento nº {atendimento.Numero} já foi estornado em "
+                $"O atendimento {NumeroDoAtendimento.Escrever(atendimento)} já foi estornado em "
                 + $"{atendimento.EstornadoEm:dd/MM/yyyy HH:mm}.");
 
         if (Impedimento(atendimento) is { } impedimento)
@@ -385,7 +385,7 @@ public sealed class EstornoAtendimentoService
         {
             Operador = quem,
             Acao = "AtendimentoEstornado",
-            Detalhe = $"Atendimento nº {atendimento.Numero} ({atendimento.Data:dd/MM/yyyy}) — "
+            Detalhe = $"Atendimento {NumeroDoAtendimento.Escrever(atendimento)} ({atendimento.Data:dd/MM/yyyy}) — "
                       + $"{Plural.Contar(anuladas, "procedimento anulado", "procedimentos anulados")}. Motivo: {motivo}",
             PacienteId = atendimento.PacienteId
         }, ct);
@@ -442,7 +442,7 @@ public sealed class EstornoAtendimentoService
 
             foreach (var l in alvos)
                 await _financeiro.CancelarAsync(
-                    l.Id, $"Atendimento nº {atendimento.Numero} estornado — {motivo}", quem, ct);
+                    l.Id, $"Atendimento {NumeroDoAtendimento.Escrever(atendimento)} estornado — {motivo}", quem, ct);
 
             if (alvos.Count == 0)
             {
@@ -483,7 +483,7 @@ public sealed class EstornoAtendimentoService
             }
 
             await _pacotes.CancelarConsumoAsync(
-                consumo.Id, $"Atendimento nº {atendimento.Numero} estornado — {motivo}", quem, ct);
+                consumo.Id, $"Atendimento {NumeroDoAtendimento.Escrever(atendimento)} estornado — {motivo}", quem, ct);
             return true;
         }
         catch (Exception ex)
@@ -527,7 +527,7 @@ public sealed class EstornoAtendimentoService
             {
                 await _estoque.EntrarAsync(
                     m.ItemEstoqueId, m.Quantidade,
-                    observacao: $"Devolução — atendimento nº {atendimento.Numero} estornado: {motivo}",
+                    observacao: $"Devolução — atendimento {NumeroDoAtendimento.Escrever(atendimento)} estornado: {motivo}",
                     operador: quem, ct: ct);
                 devolvidos++;
             }

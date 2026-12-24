@@ -11,7 +11,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina con-medicamentos @(_carregando && _carregou ? "carregando" : null)">
+<div class="pagina con-medicamentos acao-na-borda @(_carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Consultório · Prescrições" Titulo="Medicamentos"
                      Subtitulo="Cadastro compartilhado entre Consultório e Gerente: nomes DCB da Anvisa e produtos cadastrados pela clínica.">
         <button type="button" class="botao" @onclick="() => CarregarAsync()" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
@@ -84,7 +84,7 @@
 
 @if (_editando is not null)
 {
-    <Modal Titulo="@(string.IsNullOrEmpty(_editando.Codigo) ? "Novo medicamento" : "Editar medicamento")"
+    <Modal @ref="_modal" Titulo="@(string.IsNullOrEmpty(_editando.Codigo) ? "Novo medicamento" : "Editar medicamento")"
            Subtitulo="A busca da prescrição passa a usar estes dados quando a tela for reaberta." AoFechar="Fechar">
         <ChildContent>
             <div class="campos">
@@ -99,7 +99,7 @@
             <Aviso Tom="erro" Texto="@_mensagem" />
         </ChildContent>
         <Rodape>
-            <button type="button" class="botao" @onclick="Fechar">Cancelar</button>
+            <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
             <button type="button" class="botao primario" disabled="@(_ocupado || !PodeEditar)" @onclick="SalvarAsync">
                 <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar cadastro")
             </button>
@@ -108,6 +108,8 @@
 }
 
 @code {
+    private Modal? _modal;
+
     private const string SemAcesso = "Seu acesso não permite alterar o cadastro de medicamentos.";
 
     private IReadOnlyList<MedicamentoCadastro> _todos = [];

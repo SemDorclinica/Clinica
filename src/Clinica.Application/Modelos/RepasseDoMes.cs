@@ -41,6 +41,39 @@ public sealed record ItemDoRepasseDoMes(
     /// está na lista para a sessão não sumir, fora do valor: não é sem regra nem sem preço.
     /// </summary>
     public bool AguardandoPagamento => Motivo == ContaDoRepasseDoMes.MotivoAguardandoPagamento;
+
+    /// <summary>
+    /// O mês do repasse em que este item entra, ou já entrou, quando não é o da sessão (D94 e D250): o item fica na
+    /// lista do mês da sessão com R$ 0,00, e a linha do mês fechado diz para onde ele foi.
+    /// </summary>
+    public DateOnly? NoRepasseDe { get; init; }
+
+    /// <summary>
+    /// O repasse do que está em outro repasse, a guia (D250) ou o recebimento que chegou depois da apuração (D290): fora do
+    /// valor deste mês, e a Margem o desconta da receita da própria sessão.
+    /// </summary>
+    public decimal ValorNoOutroRepasse { get; init; }
+
+    /// <summary>
+    /// O que o paciente pagou por esta sessão e entrou em outro repasse (D290): fora da <see cref="Base"/>, que é só o que
+    /// este repasse paga. A Margem soma os dois, porque a receita é da sessão, e não do mês em que o repasse sai.
+    /// </summary>
+    public decimal BaseNoOutroRepasse { get; init; }
+
+    /// <summary>
+    /// D293: com o mês fechado, a <see cref="Base"/> e o <see cref="Valor"/> são os que o fechamento gravou, e aqui fica a
+    /// base de hoje (o preço da tabela ou o recebido), que a Margem lê como a DRE. Nula no item que não veio do fechamento.
+    /// </summary>
+    public decimal? BaseDeHoje { get; init; }
+
+    /// <summary>O item é o que o fechamento deste mês gravou (D293), e não a conta refeita agora.</summary>
+    public bool DoFechamento => BaseDeHoje is not null;
+
+    /// <summary>
+    /// O fechamento pagou, e a sessão já não está assim no mês (D293: foi estornada, ganhou guia, trocou de profissional ou
+    /// de dia). Está na lista para ela somar o valor fechado: não conta como sessão atendida do mês, nem como receita.
+    /// </summary>
+    public bool SoNoFechamento { get; init; }
 }
 
 /// <summary>
@@ -91,13 +124,21 @@ public sealed record LinhaDoRepasseDoMes(
     public int SessoesRealizadas => Sessoes + ParceirosDoCasal;
 
     /// <summary>As sessões ATENDIDAS no mês: o pagamento de sessão de mês já apurado conta à parte (D94).</summary>
-    public int Sessoes => Itens.Where(i => !i.DeOutroMes).Select(i => i.AtendimentoId).Distinct().Count();
+    public int Sessoes => Itens.Where(i => !i.DeOutroMes && !i.SoNoFechamento).Select(i => i.AtendimentoId).Distinct().Count();
 
     /// <summary>
-    /// Pagamentos de sessões de meses já apurados que entram neste mês (D94): a sessão particular paga depois
-    /// da apuração do mês dela entra no primeiro mês aberto, com o motivo "Paga depois da apuração de …".
+    /// Sessões de meses já apurados que entram neste mês: a particular paga depois da apuração do mês dela (D94), e a
+    /// de pacote e a guia que ficaram fora daquele fechamento (D250). Entram no primeiro mês aberto, com a nota.
     /// </summary>
     public int SessoesDeMesesApurados => Itens.Where(i => i.DeOutroMes).Select(i => i.AtendimentoId).Distinct().Count();
+
+    /// <summary>
+    /// Para onde foi o que ficou fora do fechamento deste mês (D250), por mês do repasse em que entra ou já entrou:
+    /// a linha do mês fechado diz, e não soma o valor.
+    /// </summary>
+    public IReadOnlyList<(DateOnly Mes, int Sessoes)> ForaDoFechamento => Apuracao is null ? []
+        : Itens.Where(i => i.NoRepasseDe is not null).GroupBy(i => i.NoRepasseDe!.Value).OrderBy(g => g.Key)
+            .Select(g => (g.Key, g.Select(i => i.AtendimentoId).Distinct().Count())).ToList();
 
     /// <summary>As de convênio sem guia que conte, pagas no balcão (D207): a Mesa e a DRE não as contam como produção.</summary>
     public int SessoesDeConvenioSemGuia => Itens.Where(i => i.ConvenioSemGuia && !i.DeOutroMes).Select(i => i.AtendimentoId).Distinct().Count();
@@ -156,7 +197,7 @@ public sealed record LinhaDoRepasseDoMes(
             // na lista, porque a sessão aguardando pagamento mostra o valor dela e ficava fora da conta). E na palavra
             // da grade: "valores", não "regras".
             var regras = Itens.Where(i => i.Regra is not null).Select(i => i.Regra!).Distinct().ToList();
-            return regras.Count switch { 0 => "—", 1 => regras[0], _ => $"{regras.Count} valores diferentes" };
+            return regras.Count switch { 0 => "—", 1 => regras[0], _ => $"{regras.Count} {ContaDoRepasseDoMes.ValoresDiferentes}" };
         }
     }
 
@@ -326,7 +367,7 @@ public static class ContaDoRepasseDoMes
         var partes = new List<string> { r.Sessoes == 1 ? "1 sessão realizada no mês" : $"{r.Sessoes} sessões realizadas no mês" };
         if (r.SemProfissional > 0) partes.Add($"{r.SemProfissional} sem profissional no horário");
         if (r.ParceirosDoCasal > 0) partes.Add($"{r.ParceirosDoCasal} do parceiro do casal, no repasse do titular");
-        if (r.ConvenioSemGuia > 0) partes.Add(r.ConvenioSemGuia == 1 ? "1 de convênio sem guia, paga no balcão" : $"{r.ConvenioSemGuia} de convênio sem guia, pagas no balcão");
+        if (r.ConvenioSemGuia > 0) partes.Add(r.ConvenioSemGuia == 1 ? "1 de convênio paga no balcão" : $"{r.ConvenioSemGuia} de convênio pagas no balcão");
         if (r.DeMesesApurados > 0) partes.Add(PagasDepoisDaApuracao(r.DeMesesApurados));
         return string.Join(" · ", partes);
     }
@@ -383,10 +424,47 @@ public static class ContaDoRepasseDoMes
     public static string SessoesDePacoteSemValor(int sessoes)
         => (sessoes == 1 ? "1 sessão de pacote sem valor por sessão na regra" : $"{sessoes} sessões de pacote sem valor por sessão na regra");
 
-    /// <summary>O aviso da linha (D94): "1 sessão de mês já apurado, paga depois da apuração".</summary>
+    /// <summary>
+    /// O motivo, no mês já fechado, da sessão de pacote ou da guia que não entrou naquele fechamento (D250):
+    /// "Ficou fora do fechamento: entra no repasse de janeiro de 2027".
+    /// </summary>
+    public static string FicouForaEntraNoRepasseDe(DateOnly mesDeEntrada)
+        => $"Ficou fora do fechamento: entra no repasse de {NomeDoMes(mesDeEntrada)}";
+
+    /// <summary>A nota da mesma sessão no mês em que ela entra (D250): "Ficou fora do fechamento de dezembro de 2026".</summary>
+    public static string FicouForaDoFechamentoDe(DateOnly mesDaSessao)
+        => $"Ficou fora do fechamento de {NomeDoMes(mesDaSessao)}";
+
+    /// <summary>
+    /// O aviso da linha do mês fechado (D250): "1 sessão tem valor fora deste fechamento: vai no repasse de janeiro de
+    /// 2027". Vale antes e depois de o outro mês fechar.
+    /// </summary>
+    public static string ForaDesteFechamento(DateOnly mes, int sessoes)
+        => (sessoes == 1 ? "1 sessão tem valor" : $"{sessoes.ToString(PtBr)} sessões têm valor")
+           + $" fora deste fechamento: vai no repasse de {NomeDoMes(mes)}";
+
+    /// <summary>
+    /// O aviso da linha: "1 sessão de mês já fechado, que ficou fora daquele fechamento". Vale para a paga depois do
+    /// fechamento (D94) e para a de pacote e a guia que ele não alcançou (D250).
+    /// </summary>
     public static string PagasDepoisDaApuracao(int sessoes)
-        => sessoes == 1 ? "1 sessão de mês já fechado, paga depois do fechamento"
-            : $"{sessoes} sessões de meses já fechados, pagas depois do fechamento";
+        => sessoes == 1 ? "1 sessão de mês já fechado, que ficou fora daquele fechamento"
+            : $"{sessoes.ToString(PtBr)} sessões de meses já fechados, que ficaram fora daqueles fechamentos";
+
+    /// <summary>O fim da descrição gravada quando o fechamento juntou mais de um valor: "3 valores diferentes".</summary>
+    public const string ValoresDiferentes = "valores diferentes";
+
+    /// <summary>
+    /// O valor que a lista mostra quando o de hoje já não é o que pagou (D293): o que o fechamento gravou, se era um só;
+    /// senão "valor do fechamento".
+    /// </summary>
+    public static string ValorDoFechamento(string? gravado)
+        => string.IsNullOrWhiteSpace(gravado) || gravado == "—" || gravado.EndsWith(ValoresDiferentes, StringComparison.Ordinal)
+            ? "valor do fechamento" : gravado;
+
+    /// <summary>A nota do que o fechamento pagou e já não está assim no mês (D293): a lista tem de somar o valor fechado.</summary>
+    public static string PagaNesteFechamento(bool estornada)
+        => estornada ? "Paga neste fechamento; a sessão foi estornada depois" : "Paga neste fechamento; a sessão mudou depois";
 
     /// <summary>"dezembro de 2026", em pt-BR fixo.</summary>
     public static string NomeDoMes(DateOnly mes) => mes.ToString("MMMM 'de' yyyy", PtBr);

@@ -121,15 +121,16 @@ public sealed class FolhaEscritaDuranteOSalvarTests : IClassFixture<BancoDasTela
     /// <summary>O rascunho de verdade, que deixa o teste "digitar" no instante em que o Salvar o encerra.</summary>
     private sealed class RascunhosQueDeixamDigitar(IRascunhosDaSessao real, Action aoEncerrar) : IRascunhosDaSessao
     {
-        public Task<DateTime> GuardarAsync(ChaveDoRascunho chave, string conteudo, int? evolucaoId, string? operador, CancellationToken ct = default)
-            => real.GuardarAsync(chave, conteudo, evolucaoId, operador, ct);
+        public Task<DateTime?> GuardarAsync(ChaveDoRascunho chave, string conteudo, int? evolucaoId, string? operador,
+            EscritaDaFolha? escrita = null, CancellationToken ct = default)
+            => real.GuardarAsync(chave, conteudo, evolucaoId, operador, escrita, ct);
 
         public Task<RascunhoAberto?> AbertoAsync(ChaveDoRascunho chave, CancellationToken ct = default)
             => real.AbertoAsync(chave, ct);
 
-        public async Task EncerrarAsync(ChaveDoRascunho chave, int evolucaoId, CancellationToken ct = default)
+        public async Task EncerrarAsync(ChaveDoRascunho chave, int evolucaoId, EscritaDaFolha? escrita = null, CancellationToken ct = default)
         {
-            await real.EncerrarAsync(chave, evolucaoId, ct);
+            await real.EncerrarAsync(chave, evolucaoId, escrita, ct);
             aoEncerrar();
         }
     }

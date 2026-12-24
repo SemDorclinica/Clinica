@@ -109,7 +109,7 @@ public sealed partial class HostDaTelaWeb(
 
     // "Onde salvar?" na web é o download: o caminho é só o NOME, e gravar é baixar.
     public Task<string?> PerguntarOndeSalvarAsync(string nomeSugerido, string filtro, string extensao)
-        => Task.FromResult<string?>("download:" + Garantir(nomeSugerido, extensao));
+        => Task.FromResult<string?>(DestinoDeArquivo.MarcaDeDownload + Garantir(nomeSugerido, extensao));
 
     public Task<string?> PerguntarPastaAsync(string titulo)
     {
@@ -119,8 +119,8 @@ public sealed partial class HostDaTelaWeb(
 
     public async Task<string?> GravarArquivoAsync(string caminho, byte[] conteudo)
     {
-        if (!caminho.StartsWith("download:", StringComparison.Ordinal)) return ApenasNoApp;
-        var nome = caminho["download:".Length..];
+        if (!DestinoDeArquivo.EhDownload(caminho)) return ApenasNoApp;
+        var nome = DestinoDeArquivo.NaTela(caminho);
         return await BaixarAsync(conteudo, nome, Tipo(Path.GetExtension(nome)));
     }
 

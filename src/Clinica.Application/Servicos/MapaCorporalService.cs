@@ -77,6 +77,17 @@ public sealed class MapaCorporalService
         return mapa!;
     }
 
+    /// <summary>
+    /// O CONTEÚDO do mapa numa linha (pontos na ordem e observações), para comparar dois mapas: o da tela com o gravado
+    /// (D256). A procedência (protocolo) não entra — ela não muda o que o registro diz.
+    /// </summary>
+    public static string Fotografia(IEnumerable<PontoMapa> pontos, string? observacoes)
+        => System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Pontos = pontos.Select(p => new { p.Face, p.X, p.Y, Nome = Limpar(p.Nome), p.Tecnica, Observacao = Limpar(p.Observacao) }),
+            Observacoes = Limpar(observacoes)
+        });
+
     /// <summary>Prepara o mapa no mesmo contexto da evolução; o chamador confirma os dois juntos.</summary>
     internal async Task<MapaCorporal?> PrepararGravacaoAsync(Evolucao evolucao,
         IReadOnlyList<PontoMapa> pontos, string? observacoes, string? operador, int? protocoloOrigemId,

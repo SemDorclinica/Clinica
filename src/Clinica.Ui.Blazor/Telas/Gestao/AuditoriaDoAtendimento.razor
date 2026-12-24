@@ -24,7 +24,7 @@
 @inherits TelaBase
 @inject IJSRuntime JS
 
-<div class="pagina aa @(_carregando && _painel is not null ? "carregando" : null)">
+<div class="pagina aa acao-na-borda @(_carregando && _painel is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Direção" Titulo="Auditoria do atendimento"
                      Subtitulo="Como as secretárias atendem no WhatsApp: os números de cada uma e as conversas da semana para conferir.">
         @if (_aberto is null)

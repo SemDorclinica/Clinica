@@ -22,7 +22,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="Consultar elegibilidade" Largura="medio" AoFechar="AoFechar"
-       Subtitulo="Pergunta à operadora se a carteirinha está ativa. Só nos convênios com consulta automática.">
+       Subtitulo="Pergunta à operadora se a carteirinha está ativa. Só nos convênios com consulta automática." Alterado="false">
     <ChildContent>
         <div class="abas" role="tablist" aria-label="Como consultar">
             <button type="button" role="tab" data-aba-agenda aria-selected="@(_aba == 0 ? "true" : "false")" @onclick="() => _aba = 0">Agenda de @Dia.ToString("dd/MM")</button>

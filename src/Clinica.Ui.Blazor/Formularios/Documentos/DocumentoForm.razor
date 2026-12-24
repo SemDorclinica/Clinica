@@ -24,7 +24,7 @@
 @inject IAssinaturaNaTela Assinatura
 
 @* Maximizar (pedido da Dra., nov/2026): a receita longa ganha a tela inteira, e a escolha fica lembrada para quem está logado. *@
-<Modal Titulo="@TituloDoModal" Subtitulo="@SubtituloDoModal" Largura="largo df-modal" AoFechar="FecharAsync" Maximizavel="true"
+<Modal Titulo="@TituloDoModal" Subtitulo="@SubtituloDoModal" Largura="largo df-modal" AoFechar="FecharAsync" PerguntaAoFechar="true" Maximizavel="true"
        MaximizadoInicial="@PreferenciaDaFolha.Maximizada(SessaoUsuario.Atual.UsuarioId)" AoMaximizar="m => PreferenciaDaFolha.Guardar(SessaoUsuario.Atual.UsuarioId, m)">
     <ChildContent>
         @if (_recusa is not null)
@@ -1187,7 +1187,8 @@
     private async Task FecharAsync()
     {
         if (_emitindo) return;
-        // Recepção D13: fechar com texto escrito e ainda não emitido pergunta antes de descartar.
+        // Recepção D13: fechar com texto escrito e ainda não emitido pergunta antes de descartar. D280: é a única
+        // pergunta, também no × e no Esc (PerguntaAoFechar cala a genérica do Modal).
         if (_r is { FecharPerdeTexto: true } && _jaEmitido is null
             && !await Dialogos.ConfirmarAsync("Descartar o documento?", "O texto escrito nesta folha ainda não foi emitido e vai se perder.",
                 perigoso: true, confirmar: "Descartar", voltar: "Continuar escrevendo"))

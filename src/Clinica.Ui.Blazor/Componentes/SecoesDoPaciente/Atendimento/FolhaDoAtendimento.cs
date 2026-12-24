@@ -97,6 +97,25 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     /// rascunho automático continua guardando; a pergunta evita a saída sem querer.
     /// </summary>
     public bool TemAlteracaoNaoGravada => Carregada && PodeEditarProntuario && _semAlteracao is not null && ConteudoAtual() != _semAlteracao;
+
+    // D256: a evolução e o mapa como estão NO PRONTUÁRIO (nulo = ainda não há evolução gravada).
+    private string? _noProntuario;
+    private string? _mapaNoProntuario;
+
+    /// <summary>
+    /// D256 (homologação 23/12): há o que gravar E é diferente do que já está no prontuário — conta o rascunho
+    /// recuperado e o mapa. Perguntar só <see cref="TemAlgoParaGravar"/> tratava a sessão já escrita por outro como
+    /// texto novo: quem concluía sem tocar em nada gravava de novo, e o registro passava para o nome dele.
+    /// </summary>
+    public bool TemMudancaParaGravar => TemAlgoParaGravar
+        && (_noProntuario is null || Comparavel(ConteudoAtual()) != _noProntuario
+            || (Mapa is { } mapa && mapa.Fotografia() != _mapaNoProntuario));
+
+    // Sem formatação é "" quando vem do editor e nulo quando vem do banco: a mesma coisa.
+    private static string Comparavel(string conteudo) => ConteudoDoRascunho.Ler(conteudo) is { } c
+        ? (c with { TextoEvolucaoFormatado = string.IsNullOrEmpty(c.TextoEvolucaoFormatado) ? null : c.TextoEvolucaoFormatado }).Serializar()
+        : conteudo;
+
     private string? _conferenciaAnterior;
     // D145: a folha como estava quando o Salvar recusou; mudou o que está nela, a frase da recusa sai.
     private string? _conteudoDaRecusa;
@@ -128,12 +147,38 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
     // A folha abriu com um rascunho com texto (do servidor ou da aba): o Salvar não grava o vazio por cima (D155).
     private bool _rascunhoComTexto;
 
+    // D155: qual folha é esta e a vez da última mudança dela. Duas páginas da mesma sessão (a que o navegador
+    // largou e a que abriu depois) disputam UM rascunho: vale o que foi escrito por último, não o que gravou por último.
+    private readonly Guid _folha = Guid.NewGuid();
+    private long _vez = EscritaDaFolha.ProximaVez();
+    private bool _vezMarcada;
+
+    private EscritaDaFolha Escrita => new(_folha, _vez);
+
+    /// <summary>O texto da evolução mudou AGORA. Os outros campos são vistos na conferência seguinte.</summary>
+    public void TextoEscrito()
+    {
+        _vez = EscritaDaFolha.ProximaVez();
+        _vezMarcada = true;
+    }
+
     /// <summary>A cópia local da aba voltou para a folha (D155): o aviso "Rascunho recuperado".</summary>
     public void CopiaLocalRecuperada(DateTime escritoEm)
     {
         _rascunhoComTexto = true;
         Mensagem = RascunhoAutomatico.RecuperadoDoNavegador(escritoEm);
         MensagemEhErro = false;
+        Avisar();
+    }
+
+    /// <summary>
+    /// O navegador foi fechado antes de o fim do texto chegar (D155): não há o que recuperar, e o aviso vence o
+    /// "Recuperamos…" da carga, que sozinho dava a entender que o texto tinha voltado inteiro.
+    /// </summary>
+    public void FimDoTextoNaoChegou(DateTime escritoEm)
+    {
+        Mensagem = RascunhoAutomatico.FimNaoChegou(escritoEm);
+        MensagemEhErro = true;
         Avisar();
     }
 
@@ -170,6 +215,8 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
         var deve = forcar
             ? atual != _guardado
             : RascunhoAutomatico.DeveGuardar(atual, _guardado, _conferenciaAnterior, DateTime.Now, _ultimaGuarda);
+        if (atual != _conferenciaAnterior && !_vezMarcada) _vez = EscritaDaFolha.ProximaVez();
+        _vezMarcada = false;
         _conferenciaAnterior = atual;
         if (!deve) return;
 
@@ -179,8 +226,9 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             using var escopo = escopos.CreateScope();
             if (escopo.ServiceProvider.GetService<IRascunhosDaSessao>() is not { } rascunhos) return;
             var em = await rascunhos.GuardarAsync(ChaveDoRascunho, atual,
-                Rascunho.EvolucaoId == 0 ? null : Rascunho.EvolucaoId, SessaoUsuario.Atual.Operador);
+                Rascunho.EvolucaoId == 0 ? null : Rascunho.EvolucaoId, SessaoUsuario.Atual.Operador, Escrita);
             _guardado = atual;
+            if (em is null) return; // outra página tem o texto mais novo: não insiste até a pessoa escrever aqui
             _ultimaGuarda = DateTime.Now;
             RascunhoGuardadoEm = em;
             RascunhoGuardado?.Invoke();
@@ -398,6 +446,9 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
                 Rascunho.Limpar(ctx.DataDoHorario, DateOnly.FromDateTime(DateTime.Today));
                 UltimaGravacao = string.Empty;
             }
+            // D256: lido ANTES de o rascunho recuperado entrar — é com o prontuário que o Concluir compara.
+            _noProntuario = doHorario is null ? null : Comparavel(ConteudoAtual());
+            _mapaNoProntuario = mapa?.Fotografia();
             // O rascunho só vence o que está salvo quando é MAIS NOVO que a última gravação.
             RascunhoGuardadoEm = null;
             var recuperado = false;
@@ -414,6 +465,7 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             _guardado = ConteudoAtual();
             _semAlteracao = _guardado;
             _conferenciaAnterior = _guardado;
+            _vez = EscritaDaFolha.ProximaVez();
             if (escritoDepois is not null)
             {
                 // Volta à folha o que foi escrito depois do clique. _guardado fica com o GRAVADO: o
@@ -644,6 +696,8 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             _horarioDaEvolucao = salva.AgendamentoId;
             GravouNaUltimaTentativa = true;
             _semAlteracao = ConteudoAtual();
+            _noProntuario = Comparavel(_enviadoAoSalvar);
+            _mapaNoProntuario = Mapa?.Fotografia();
             UltimaGravacao = $"Última gravação às {DateTime.Now:HH':'mm}";
             // No prontuário: a cópia local da aba sai (só se ainda for o texto salvo).
             if (Editor is { } editorSalvo) await editorSalvo.ApagarCopiaAsync(salva.TextoEvolucao);
@@ -653,7 +707,7 @@ public sealed class FolhaDoAtendimento(IServiceScopeFactory escopos, ContextoDoP
             {
                 using var escopoRascunho = escopos.CreateScope();
                 if (escopoRascunho.ServiceProvider.GetService<IRascunhosDaSessao>() is { } rascunhos)
-                    await rascunhos.EncerrarAsync(ChaveDoRascunho, salva.Id);
+                    await rascunhos.EncerrarAsync(ChaveDoRascunho, salva.Id, Escrita);
                 RascunhoGuardadoEm = null;
             }
             catch (Exception ex)

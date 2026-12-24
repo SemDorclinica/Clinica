@@ -114,6 +114,17 @@ public sealed partial class AtendimentoTabletTests
         Assert.Equal(0,Json(await Posto.PendenciasAsync(sessao,0,default)).GetProperty("rascunhosInfusao").GetInt32());
     }
 
+    /// <summary>D264 (PR 112): "Documentos para assinar" mostrava RECEITUARIOCONTROLEESPECIAL e RELATORIOEVOLUCAO, o nome interno do tipo.</summary>
+    [Fact] public async Task D264_o_papel_para_assinar_vai_ao_posto_com_o_nome_em_portugues()
+    {
+        await Preparar();
+        TipoDocumentoClinico[] tipos=[TipoDocumentoClinico.Receita,TipoDocumentoClinico.ReceituarioControleEspecial,TipoDocumentoClinico.PedidoExame,TipoDocumentoClinico.RelatorioEvolucao];
+        foreach(var t in tipos)db.DocumentosClinicos.Add(new DocumentoClinico {Numero="2026/99"+(int)t,CodigoVerificacao="D264"+(int)t,Tipo=t,PacienteId=horario.PacienteId,ProfissionalId=horario.ProfissionalId,Data=svc.Hoje,Corpo="Texto fictício"});
+        await db.SaveChangesAsync();
+        var docs=Json(await Posto.PendenciasAsync(sessao,0,default)).GetProperty("documentos").EnumerateArray().Select(d=>d.GetProperty("tipo").GetString()).ToList();
+        Assert.Equal(["Receita","Receituário de Controle Especial","Pedido de exame","Relatório de evolução"],docs);
+    }
+
     [Fact] public async Task Fila_da_medica_conta_o_registro_externo_que_aguarda_a_enfermagem()
     {
         await Preparar();var f=await Folha(SituacaoPrescricao.Encerrada);

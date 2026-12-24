@@ -13,8 +13,8 @@ public sealed record NumerosDoMes(
     int ContasAPagarVencidas, decimal ValorAPagar);
 
 /// <summary>
-/// O LEITOR ÚNICO do dinheiro da Gestão (Contas a pagar/receber, dez/2026). As abas Hoje, Contas e Conferir perguntam
-/// aqui, e só aqui, o que está em aberto, o que entra e o que sai: três telas com três contas próprias dariam três
+/// O LEITOR ÚNICO do dinheiro da Gestão (Contas a pagar/receber, dez/2026). As abas Hoje, Contas e Conferir e a projeção
+/// de caixa (D258) perguntam aqui, e só aqui, o que está em aberto, o que entra e o que sai: três telas com três contas próprias dariam três
 /// números. Só lê. Não calcula nada que outro serviço já calcule: o previsto é do <see cref="ContasService"/>, o depósito é
 /// do <see cref="RecebiveisService"/>, o convênio é do <see cref="DemonstrativosService"/> (atendimento × tabela, nada de
 /// guia) e as fixas por vir são da <see cref="ProjecaoDeCaixaService"/>. As regras são de <see cref="DinheiroDaClinica"/>,
@@ -22,7 +22,7 @@ public sealed record NumerosDoMes(
 /// </summary>
 public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosService demonstrativos, ParametrosService parametros)
 {
-    /// <summary>Até onde as fixas por vir são lidas: o maior período da aba Hoje.</summary>
+    /// <summary>Até onde as fixas por vir são lidas: o maior período da aba Hoje e o horizonte da projeção.</summary>
     public const int DiasDasFixas = 90;
 
     /// <summary>Tudo o que está em aberto, dos dois lados, sem corte de data.</summary>
@@ -42,8 +42,9 @@ public sealed class ResumoDoDinheiro(IClinicaRepositorio repo, DemonstrativosSer
         var prazos = await parametros.PrazosDePagamentoAsync(ct);
 
         var depositos = await new RecebiveisService(repo).EsperadosAsync(hoje.AddYears(3), ct);
-        var fixas = (await new ProjecaoDeCaixaService(repo).FixasPorVirAsync(hoje, hoje.AddDays(DiasDasFixas - 1), ct))
-            .Select(f => new FixaPorVir(f.Molde.Tipo, f.Molde.Descricao, f.Vencimento, f.Molde.Valor)).ToList();
+        var fixas = (await ProjecaoDeCaixaService.FixasNaoGeradasAsync(repo, hoje, hoje.AddDays(DiasDasFixas - 1), ct))
+            .Select(f => new FixaPorVir(f.Molde.Tipo, f.Molde.Descricao, f.Vencimento, f.Molde.Valor) { Periodicidade = f.Molde.PeriodicidadeTexto })
+            .ToList();
 
         return new DinheiroEmAberto(hoje, DinheiroDaClinica.Montar(hoje, previstas, convenios, glosas, depositos, prazos, deRepasse), fixas);
     }

@@ -40,7 +40,7 @@
                         @onmouseenter="() => AoPassar(g)">
                         @if (g.Direto is { } direto)
                         {
-                            <button type="button" role="menuitem" aria-current="@(direto.Ativo ? "page" : null)"
+                            <button type="button" class="moldura-direto" role="menuitem" aria-current="@(direto.Ativo ? "page" : null)"
                                     @onclick="() => Navegar(direto.Chave)">@g.Rotulo@Contador(direto.Contador)</button>
                         }
                         else

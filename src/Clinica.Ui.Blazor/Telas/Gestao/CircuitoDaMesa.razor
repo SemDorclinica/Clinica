@@ -11,7 +11,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina circuito-do-mes @(Carregando && _circuito is not null ? "carregando" : null)">
+<div class="pagina circuito-do-mes acao-na-borda @(Carregando && _circuito is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Gestão · Convênios" Titulo="Conferência do circuito"
                      Subtitulo="Do atendimento ao dinheiro: veja onde cada valor parou.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />

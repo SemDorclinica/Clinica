@@ -8,7 +8,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@($"Não conformidade — {Pendencia.PacienteNome}")" Subtitulo="Marcar a guia como não conformidade, sem esperar o prazo da rodada." AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="@($"Não conformidade — {Pendencia.PacienteNome}")" Subtitulo="Marcar a guia como não conformidade, sem esperar o prazo da rodada." AoFechar="AoFechar">
     <ChildContent>
         <p class="dialogo-mensagem">A guia sai das pendências ativas do painel e vai para a aba NC (fica no relatório). Ela volta a ser pendência se for reaberta na aba NC ou quando o paciente retornar. Use quando já se sabe que a guia não será resolvida agora.</p>
         <p class="texto-secundario pequeno">@RotulosEnum.De(Pendencia.Tipo) · @RotulosEnum.De(Pendencia.Ordem) · @Pendencia.ConvenioNome · prevista para @Formato.Data(Pendencia.DataPrevista)</p>
@@ -19,7 +19,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao perigo" @onclick="MarcarAsync" disabled="@(_ocupado || !PodeMarcar)"
                 title="@(PodeMarcar ? null : "Seu acesso não permite marcar não conformidade.")">
             <Icone Nome="cancelar" />@(_ocupado ? "Gravando…" : "Marcar não conformidade")
@@ -28,6 +28,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public PendenciaCodigo Pendencia { get; set; } = default!;
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }

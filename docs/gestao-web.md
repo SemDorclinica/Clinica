@@ -215,7 +215,7 @@ assinou e roda o aviso nele — sem isso a releitura rodaria como "ninguém" e s
 - **Não rodou:** as pontes têm teste de unidade e o registro tem teste de integração, mas o
   fluxo não foi exercitado num navegador contra o portal de verdade.
 
-## O gerente que também atende: reabrir leva à gestão, "Meu dia" leva ao posto (24/11/2026)
+## O gerente que também atende: reabrir leva à gestão, "Abrir o consultório" leva ao posto (24/11/2026)
 
 **O defeito** (a Jade, gerente geral com agenda própria): o LOGIN já mandava o gerente à `/gestao/`
 (`PortalTabletService.Destinos` põe a gestão primeiro), mas quem REABRIA o portal com a sessão viva
@@ -232,15 +232,15 @@ tinha os dois ficava no "Meu dia". Às vezes sim, às vezes não: dependia de a 
   (a gestão recusa quem ela não aceita — ex.: `Gestao__ExigirSegundoFator` sem autenticador — e
   devolve a `/profissional/`), a ida automática deixa uma marca de 20 s que o `gestao-web.js`
   apaga ao abrir; voltar com a marca é recusa, e o portal não manda de novo.
-- **Gestão** (aqui): para quem passa na régua do posto, a barra ganha a entrada direta **"Meu dia"**
-  no fim, que abre `/profissional/?posto`. A régua é UMA função, `AcessoAoPortal.PodePosto`, usada
+- **Gestão** (aqui): para quem passa na régua do posto, a barra ganha a entrada direta
+  **"Abrir o consultório"** no fim (chamava-se "Meu dia" até 23/12/2026, D70), que abre `/profissional/?posto`. A régua é UMA função, `AcessoAoPortal.PodePosto`, usada
   pela API (destinos) e pela gestão (a porta) — botão para um posto que recusaria a pessoa seria
   função morta. A chave `Portal:AtendimentoHabilitado` da API vale também aqui (padrão ligada, como
   a clínica roda); quem a desligar na API desliga em `/etc/clinica-gestao/gestao.env` também.
 
-**UX** — a gerente abre o portal e cai sempre na gestão; o "Meu dia" é um clique, à vista na barra.
+**UX** — a gerente abre o portal e cai sempre na gestão; "Abrir o consultório" é um clique, à vista na barra.
 Quem só atende ou só gere não vê diferença. **DX** — a régua do posto subiu para `AcessoAoPortal`
-(com teste); a porta é um `GrupoDaBarra` direto, fora do catálogo gerado, e não entra na busca.
+(com teste); a porta é um `GrupoDaBarra` direto, fora do catálogo gerado; a busca (Ctrl K) a acha pelo mesmo nome (D70).
 `CatalogoDaGestaoTests` e o roteiro 7c de `ferramentas/testar-portal-entrada-totp.mjs` (clinica-site)
 travam o comportamento. **CX** — some o "o sistema me manda para o lugar errado"; nenhum gerente que
 atende perde o caminho para os pacientes do dia. Publicar as duas metades juntas: a gestão nova sem o
@@ -272,8 +272,8 @@ pelo MESMO login e cai na gestão, aberta na **Recepção › Agenda › Dia**.
   pacientes moram no Gerente Geral; Minha agenda e Meus números, no Consultório). A regra mora em
   `AcessoAoPortal.NaGestao` (área + tela inicial por perfil), não numa lista de telas: tela nova do
   módulo da Recepção entra sozinha.
-- **Quem também colhe assinatura** (os bits padrão da Recepção colhem): a porta **Meu dia** no fim
-  da barra leva ao posto (`/profissional/?posto`), como para o gerente que atende. O login leva à
+- **Quem também colhe assinatura** (os bits padrão da Recepção colhem): a porta **Abrir o consultório**
+  no fim da barra leva ao posto (`/profissional/?posto`), como para o gerente que atende. O login leva à
   gestão primeiro; quem abre o portal no tablet da coleta chega ao posto por esse clique.
 - **Segurança:** a mesma porta, os mesmos cookies, o mesmo segundo fator opcional e o mesmo CSP; a
   reconferência a cada minuto derruba a recepção que perder o perfil. A moldura nega a chave de

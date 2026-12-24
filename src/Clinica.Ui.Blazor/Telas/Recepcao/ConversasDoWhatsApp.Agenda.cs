@@ -342,12 +342,12 @@ public partial class ConversasDoWhatsApp
         if (e.Antes is not null) b.AddAttribute(9, nameof(Formularios.AgendamentoForm.TituloDaEdicao), "Remarcar horário");
         if (e.Encaixe) b.AddAttribute(12, nameof(Formularios.AgendamentoForm.Encaixe), true);
         b.AddAttribute(10, nameof(Formularios.AgendamentoForm.AoFechar), EventCallback.Factory.Create(this, () => _vagaEscolhida = null));
-        b.AddAttribute(11, nameof(Formularios.AgendamentoForm.AoConcluir), EventCallback.Factory.Create<IReadOnlyList<string>>(this, ConcluiuVagaAsync));
+        b.AddAttribute(11, nameof(Formularios.AgendamentoForm.AoConcluir), EventCallback.Factory.Create<HorarioGravado>(this, ConcluiuVagaAsync));
         b.CloseComponent();
     };
 
     /// <summary>Marcou ou remarcou pela Agenda: relê, deixa a mensagem do protótipo no campo (nunca envia) e atualiza as vagas.</summary>
-    private async Task ConcluiuVagaAsync(IReadOnlyList<string> avisos)
+    private async Task ConcluiuVagaAsync(HorarioGravado gravado)
     {
         var e = _vagaEscolhida;
         _vagaEscolhida = null;
@@ -375,7 +375,7 @@ public partial class ConversasDoWhatsApp
         if (preparou) _feitoNaAgenda = e?.Antes is null ? "Marcado na agenda." : "Remarcado na agenda.";
         Notificacoes.Sucesso(e?.Antes is null ? RascunhosDaConversa.DepoisDeMarcar(preparou, janelaFechada)
             : preparou ? "Horário remarcado na agenda. A mensagem ficou pronta no campo: revise e envie." : "Horário remarcado na agenda.");
-        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção a este horário", string.Join("\n\n", avisos));
+        if (gravado.Avisos.Count > 0) await Dialogos.AvisoAsync("Atenção a este horário", string.Join("\n\n", gravado.Avisos));
         await LerVagasAsync();
         if (_diaDaAgenda is not null) await LerOcupadosAsync();
     }

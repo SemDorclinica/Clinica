@@ -30,8 +30,10 @@
 <div class="pagina rec-atendimento" data-perde-no-f5="@(MarcacaoDoBalcaoNaTela.TemRascunho(_paciente is not null, _observacoes, _lancado) ? "sim" : "nao")">
     @* Rodada 2 (G1-D8): sem paciente a tela abria SEM título (nenhum h1 para o leitor de tela nem para
        quem chega pelo menu). O cabeçalho é o mesmo nos dois estados. *@
+    <div id="@IdDoTopo">
     <CabecalhoPagina Sobretitulo="Recepção · Atendimento" Titulo="@AtendimentoDoBalcaoNaTela.Titulo(Marcar)"
                      Subtitulo="@AtendimentoDoBalcaoNaTela.Subtitulo(Marcar)" />
+    </div>
     @if (_paciente is null)
     {
         <BuscaDePacienteNaTela @ref="_busca" Pergunta="@(Marcar ? "Quem vai ser marcado?" : "Quem vai ser atendido?")"
@@ -818,6 +820,24 @@
         _ => Task.CompletedTask
     };
 
+    /// <summary>Lançar e Marcar ficam montadas ao mesmo tempo: cada aba tem o topo dela.</summary>
+    private string IdDoTopo => Marcar ? "ra-topo-marcar" : "ra-topo-lancar";
+
+    private bool _rolarAoTopo;
+
+    /// <summary>
+    /// D252 (homologação 23/12/2026): a aba já aberta guardava a rolagem de antes, e a vaga tocada na Grade abria no
+    /// meio da busca, sem o título nem a frase "Para … com …" à vista. O pedido novo começa do topo.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool primeira)
+    {
+        await base.OnAfterRenderAsync(primeira);
+        if (!_rolarAoTopo) return;
+        _rolarAoTopo = false;
+        try { await Microsoft.JSInterop.JSRuntimeExtensions.InvokeVoidAsync(Js, "clinicaChat.rolarAte", IdDoTopo); }
+        catch (Exception ex) when (ex is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException or InvalidOperationException or TaskCanceledException) { /* a aba pode ter mudado */ }
+    }
+
     /// <summary>
     /// Aplica o pedido da ponte: dia, hora, profissional, sala, modalidade e duração; o paciente
     /// por último. Pedido SEM paciente (o clique no vão da grade) TIRA o paciente do uso anterior
@@ -826,6 +846,7 @@
     private async Task AplicarPedidoAsync(PedidoDoAtendimento? pedido, bool daAbertura)
     {
         if (pedido is null) return;
+        _rolarAoTopo = !daAbertura;
         // Um pedido novo (o vão da grade, o "Marcar horário" de outra tela) é OUTRO horário: o
         // resultado do anterior sai antes de o pedido preencher a tela.
         if (_lancado) NovoLancamento();
@@ -1668,7 +1689,7 @@
             _avisos = lancamento.Avisos.ToList();
             _ultimoAtendimentoId = lancamento.Atendimento.Id;
             _numeroAtendimento = lancamento.Atendimento.Numero;
-            _tituloResultado = $"Atendimento nº {lancamento.Atendimento.Numero} lançado"
+            _tituloResultado = $"Atendimento {NumeroDoAtendimento.Escrever(lancamento.Atendimento)} lançado"
                                + (horarioUsado is not null ? $" no horário das {agendamento.DataHora:HH'h'mm}" : "");
             Gravado();
             Disparar(() => VerificarHorarioDoDiaAsync(paciente.Id));
@@ -1780,7 +1801,7 @@
             {
                 _ultimoAtendimentoId = atendimento.Id;
                 _numeroAtendimento = atendimento.Numero;
-                _tituloResultado = $"Atendimento nº {atendimento.Numero} marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}";
+                _tituloResultado = $"Atendimento {NumeroDoAtendimento.Escrever(atendimento)} marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}";
                 Gravado();
                 Avisar(AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(dataHora, atendimentoRegistrado: true, TitularParticular), "sucesso");
             }

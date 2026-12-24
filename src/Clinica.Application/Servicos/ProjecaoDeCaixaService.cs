@@ -6,48 +6,22 @@ namespace Clinica.Application.Servicos;
 /// <summary>
 /// A projeção de caixa dos próximos dias (out/2026, etapa "Dinheiro" do Gerente).
 ///
-/// Não calcula nada que outro serviço já calcule: as contas em aberto são as do
-/// <see cref="ContasService"/>, os depósitos de cartão são os do <see cref="RecebiveisService"/>
-/// (líquido, por adquirente e dia) e as contas fixas saem do próprio molde
-/// (<c>VencimentosAte</c> + <c>OrigemDe</c>, os mesmos que a geração usa). A montagem e as
-/// frases são do <see cref="DinheiroNaTela"/>, puro.
-///
-/// As leituras vão EM FILA, no mesmo repositório: é o mesmo DbContext, e ele não aceita duas
-/// operações ao mesmo tempo.
+/// Não lê nada por conta própria: o que está em aberto é o do <see cref="ResumoDoDinheiro"/>, o mesmo de Contas › Hoje
+/// (D258). A projeção lia as contas lançadas direto, e a conta lançada de um convênio entrava na semana dela enquanto
+/// Contas e a Mesa contavam os atendimentos pela tabela: a mesma semana tinha dois valores. A montagem e as frases são
+/// do <see cref="DinheiroNaTela"/>, puro.
 /// </summary>
-public sealed class ProjecaoDeCaixaService
+public sealed class ProjecaoDeCaixaService(ResumoDoDinheiro resumo)
 {
-    private readonly IClinicaRepositorio _repo;
-
-    public ProjecaoDeCaixaService(IClinicaRepositorio repo) => _repo = repo;
-
+    /// <summary>A projeção de hoje em diante. As contas fixas são lidas até <see cref="ResumoDoDinheiro.DiasDasFixas"/>, e o horizonte não passa disso.</summary>
     public async Task<ProjecaoDeCaixa> ProjetarAsync(
         DateOnly hoje, int dias = DinheiroNaTela.HorizontePadrao, CancellationToken ct = default)
-    {
-        if (dias < 1) dias = 1;
-        var ate = hoje.AddDays(dias - 1);
-
-        var contas = await new ContasService(_repo).EmAbertoAsync(ate, null, ct);
-
-        var fixas = await FixasPorVirAsync(hoje, ate, ct);
-
-        var depositos = await new RecebiveisService(_repo).EsperadosAsync(ate, ct);
-        var semData = await _repo.PrevistosSemVencimentoAsync(ct);
-
-        return DinheiroNaTela.Projetar(hoje, dias, contas, fixas, depositos, semData);
-    }
-
-    /// <summary>
-    /// As contas fixas que ainda vão nascer de <paramref name="hoje"/> até <paramref name="ate"/>. Público porque a
-    /// Gestão (<see cref="ResumoDoDinheiro"/>) conta a MESMA promessa do molde.
-    /// </summary>
-    public async Task<IReadOnlyList<(Clinica.Domain.Entities.LancamentoRecorrente Molde, DateOnly Vencimento)>> FixasPorVirAsync(
-        DateOnly hoje, DateOnly ate, CancellationToken ct = default)
-        => await FixasNaoGeradasAsync(_repo, hoje, ate, ct);
+        => DinheiroNaTela.Projetar(await resumo.EmAbertoAsync(hoje, ct), Math.Min(dias, ResumoDoDinheiro.DiasDasFixas));
 
     /// <summary>
     /// As contas fixas que o molde promete entre <paramref name="hoje"/> e <paramref name="ate"/> e que ainda não viraram
-    /// lançamento. A previsão de recebimento usa a mesma leitura (<see cref="LeituraDaPrevisaoService"/>).
+    /// lançamento (<c>VencimentosAte</c> + <c>OrigemDe</c>, os mesmos que a geração usa). O <see cref="ResumoDoDinheiro"/>
+    /// e a previsão de recebimento (<see cref="LeituraDaPrevisaoService"/>) usam a mesma leitura.
     /// </summary>
     public static async Task<List<(Domain.Entities.LancamentoRecorrente Molde, DateOnly Vencimento)>> FixasNaoGeradasAsync(
         IClinicaRepositorio repo, DateOnly hoje, DateOnly ate, CancellationToken ct = default)

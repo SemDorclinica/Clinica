@@ -30,7 +30,7 @@
 @inject IServiceScopeFactory Escopos
 @inject Dialogos Dialogos
 
-<Modal Titulo="@(Novo ? "Novo usuário" : "Editar usuário")"
+<Modal @ref="_modal" Titulo="@(Novo ? "Novo usuário" : "Editar usuário")"
        Subtitulo="Quem entra na suíte e o que pode fazer. Marque ou desmarque só as exceções ao padrão do perfil."
        Largura="grande" AoFechar="AoFechar">
     <ChildContent>
@@ -168,7 +168,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync"
                 disabled="@(_salvando || _carregando || _falhaAoAbrir is not null || _lendoCpf || !PodeGerenciar)"
                 title="@(PodeGerenciar ? null : "Seu acesso não permite gerenciar usuários.")">
@@ -178,6 +178,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>Zero = usuário novo.</summary>
     [Parameter] public int UsuarioId { get; set; }
     /// <summary>Usuário novo para quem já está no cadastro de atendimento (Pessoas › Dar acesso): nasce com o vínculo, o nome e o CPF dele.</summary>

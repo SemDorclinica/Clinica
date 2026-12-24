@@ -1,5 +1,6 @@
 using System.Globalization;
 using Clinica.Application.Formatacao;
+using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
@@ -533,6 +534,29 @@ public static class TelaDoEstoque
         return new PedidoConsumoProcedimento(materiais, semConsumo);
     }
 
+    /// <summary>
+    /// D241: a recusa do lote que nunca entrou no item, dizendo quais existem — quem digitou "L-2O" corrige na hora, em
+    /// vez de gravar um registro que nenhuma baixa resolve. Até cinco lotes com saldo, do que vence antes para o que vence depois.
+    /// </summary>
+    public static string LoteInexistente(ItemEstoque item, string lote, RazaoEstoque razao)
+    {
+        const int maximo = 5;
+        var inicio = $"O lote {lote} não existe em {item.Nome}. ";
+        var comSaldo = razao.Lotes.Where(l => l.Quantidade > 0).ToList();
+        var lotes = comSaldo.Where(l => !string.IsNullOrWhiteSpace(l.Entrada.Lote))
+            .GroupBy(l => l.Entrada.Lote!.Trim())
+            .Select(g => (Lote: g.Key, Saldo: g.Sum(l => l.Quantidade), Validade: g.Min(l => l.Entrada.Validade)))
+            .OrderBy(l => l.Validade ?? DateOnly.MaxValue).ThenBy(l => l.Lote, StringComparer.Ordinal).ToList();
+        if (lotes.Count == 0)
+            return inicio + (comSaldo.Count > 0 && !(item.ExigirLote || item.Grupo == GrupoEstoque.Medicamento)
+                ? "O saldo dele entrou sem lote: deixe o campo Lote em branco."
+                : "Nenhum lote deste material tem saldo: registre a entrada antes.");
+        var nomes = lotes.Take(maximo).Select(l =>
+            $"{l.Lote} ({QuantidadeComUnidade(l.Saldo, item.Unidade)}{(l.Validade is { } v ? $", vence em {v.ToString("dd/MM/yyyy", PtBr)}" : "")})");
+        var resto = lotes.Count > maximo ? $" e mais {Plural.Contar(lotes.Count - maximo, "lote", "lotes")}" : "";
+        return inicio + $"{(lotes.Count == 1 ? "O lote com saldo é" : "Os lotes com saldo são")} {string.Join(", ", nomes)}{resto}. Se ele chegou agora, registre a entrada antes.";
+    }
+
     /// <summary>D16: quantidade informada e "não houve consumo" marcado ao mesmo tempo.</summary>
     public const string MensagemQuantidadeESemConsumo =
         "Você informou quantidade e também marcou que não houve consumo. Apague as quantidades ou desmarque a caixa.";
@@ -551,6 +575,9 @@ public static class TelaDoEstoque
     /// </summary>
     public static string? AcaoDoRegistro(ConferenciaConsumoProcedimento r)
         => r.BaixadoEm is null ? "Tentar baixa novamente" : null;
+
+    /// <summary>D241: enquanto a baixa está pendente nada saiu do estoque, e o registro ainda se corrige.</summary>
+    public static bool RegistroSeCorrige(ConferenciaConsumoProcedimento r) => r.BaixadoEm is null;
 
     /// <summary>A situação de um registro já gravado: pendente com motivo, sem consumo ou baixado.</summary>
     public static string SituacaoDoRegistro(ConferenciaConsumoProcedimento r)

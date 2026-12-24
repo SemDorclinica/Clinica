@@ -10,7 +10,7 @@
 @inherits TelaBase
 @using Clinica.Application.Modelos
 
-<div class="pagina @(Carregando && _saude is not null ? "carregando" : null)">
+<div class="pagina acao-na-borda @(Carregando && _saude is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Gestão · Visão geral" Titulo="Saúde dos pacientes"
                      Subtitulo="Quem voltou, quem sumiu e quanto vale cada atendimento.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />

@@ -10,9 +10,10 @@
   e é ele que dá dono à dívida — sem ele a tela de inadimplência ficaria vazia para sempre.
   Trocar para "A pagar" depois de escolher alguém NÃO grava o paciente.
 *@
+@using Clinica.Domain.Regras
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(TipoFixo ? (_ehSaida ? "Conta a pagar nova" : "Conta a receber nova") : "Conta nova")" Subtitulo="A conta entra em aberto. Quando for paga ou recebida, registre na lista." Largura="grande" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="@(TipoFixo ? (_ehSaida ? "Conta a pagar nova" : "Conta a receber nova") : "Conta nova")" Subtitulo="A conta entra em aberto. Quando for paga ou recebida, registre na lista." Largura="grande" AoFechar="AoFechar">
     <ChildContent>
         @if (!TipoFixo)
         {
@@ -36,7 +37,7 @@
                 <input type="number" min="1" max="120" class="campo" @bind="_parcelas" @bind:event="oninput" />
             </Campo>
             <Campo Rotulo="Competência" Dica="O mês a que a conta se refere.">
-                <input type="date" class="campo" @bind="_competencia" />
+                <CampoDeData @bind-Valor="_competencia" />
             </Campo>
             <Campo Rotulo="@(_ehSaida ? "Fornecedor" : "Cliente")">
                 <input class="campo" @bind="_contraparte" maxlength="200" placeholder="@(_ehSaida ? "Ex.: Distribuidora Saúde Ltda." : "Ex.: Convênio, empresa parceira")" />
@@ -68,7 +69,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite lançar conta.")">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Registrar conta")
@@ -77,6 +78,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>Gravou: o argumento diz se foi a pagar (true) ou a receber (false).</summary>
     [Parameter] public EventCallback<bool> AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
@@ -129,6 +132,7 @@
         if (string.IsNullOrWhiteSpace(_descricao)) { _mensagem = "Diga o que é a conta (aluguel, fornecedor, convênio…)."; return; }
         if (!LeituraDeValores.TentarLerDecimal(_valor, out var valor) || valor <= 0m) { _mensagem = "Informe o valor da conta (ex.: 1.250,00)."; return; }
         if (_vencimento is not { } venc) { _mensagem = "Informe a data de vencimento — é ela que faz a conta aparecer na lista."; return; }
+        if (DatasDigitadas.Conferir(_competencia, "a competência", DateOnly.FromDateTime(DateTime.Today), aceitaFuturo: true) is { } semCompetencia) { _mensagem = semCompetencia; return; }
         if (!int.TryParse(_parcelas, out var parcelas)) { _mensagem = "Informe o número de parcelas mensais."; return; }
         try
         {

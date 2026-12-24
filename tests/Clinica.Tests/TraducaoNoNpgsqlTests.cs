@@ -46,6 +46,16 @@ public class TraducaoNoNpgsqlTests
     }
 
     [Fact]
+    public void O_filtro_de_quem_paga_na_consulta_de_guias_traduz_nos_dois_sentidos()
+    {
+        // D248: a regra lê o catálogo em memória; a consulta lê a coluna da sessão e a tabela de convênios.
+        using var db = Postgres();
+        var repo = new ClinicaRepositorio(db);
+        foreach (var f in new[] { new FiltroConsultaGuias { Particular = true }, new FiltroConsultaGuias { Convenio = Convenio.Personalizado } })
+            repo.ConsultaDeGuias(f).ToQueryString().Should().Contain("\"Particular\"").And.Contain("GeraGuia").And.Contain("LIMIT");
+    }
+
+    [Fact]
     public void Operador_pelo_nome_traduz_com_a_lista_de_logins()
     {
         // Rodada 2 (G9-D1): o trecho digitado OU um dos logins dos usuários cujo nome casa.
@@ -261,6 +271,24 @@ public class TraducaoNoNpgsqlTests
         using var db = Postgres();
         new ClinicaRepositorio(db).ConsultaAgendamentosComAtendimento(new(2026, 12, 1), new(2026, 12, 31))
             .ToQueryString().Should().NotContain("FotoMiniatura").And.Contain("\"NomeCurto\"").And.Contain("ProfissionalId");
+    }
+
+    [Fact]
+    public void Sessoes_fora_do_repasse_traduzem_e_trazem_so_o_numero()
+    {
+        // D250 (23/12/2026): o que nenhuma apuração viva pagou, separado no banco.
+        using var db = Postgres();
+        new ClinicaRepositorio(db).ConsultaSessoesForaDoRepasse(new(2026, 12, 1), new(2026, 12, 31)).ToQueryString()
+            .Should().Contain("ItensRepasse").And.Contain("ConsumosPacote").And.Contain("EstornadoEm").And.NotContain("\"Observacoes\"");
+    }
+
+    [Fact]
+    public void Atendimentos_pelo_numero_traduzem_com_os_codigos_e_o_paciente()
+    {
+        // D293 (24/12/2026): o que um fechamento pagou e já não está assim no mês, estornados inclusive.
+        using var db = Postgres();
+        new ClinicaRepositorio(db).ConsultaDeAtendimentosPorId([1, 2]).ToQueryString()
+            .Should().Contain("ANY (").And.Contain("\"Codigos\"").And.Contain("\"Pacientes\"");
     }
 
     [Fact]

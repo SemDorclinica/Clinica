@@ -477,8 +477,8 @@ else
                                 {
                                     <button type="button" class="wa-opcao" disabled="@_ocupado" @onclick="() => AgendarAsync(c, h.Quando)"><strong><Icone Nome="relogio" />@h.Rotulo</strong></button>
                                 }
-                                <div class="wa-agendar-campo"><input class="campo" type="datetime-local" aria-label="Dia e hora" @bind="_quandoAgendar" @bind:event="oninput" />
-                                    <button type="button" class="botao primario mini" disabled="@(_ocupado || _quandoAgendar is null)" @onclick="() => AgendarNoCampoAsync(c)">Agendar</button></div>
+                                <div class="wa-agendar-campo"><input class="campo" type="datetime-local" max="9999-12-31T23:59" aria-label="Dia e hora" @bind="_quandoAgendar" />
+                                    <button type="button" class="botao primario mini" disabled="@_ocupado" @onclick="() => AgendarNoCampoAsync(c)">Agendar</button></div>
                                 <p class="wa-dica">Fora das 24 h da última mensagem do paciente, só modelo aprovado.</p>
                             </div>
                         </div>
@@ -1868,13 +1868,14 @@ else
         return null;
     }
 
-    private async Task RemarcouAsync(IReadOnlyList<string> avisos)
+    private async Task RemarcouAsync(HorarioGravado gravado)
     {
         _horarioAberto = null;
         var rascunho = await HorarioMudouAsync();
-        Notificacoes.Sucesso(rascunho ? "Horário remarcado na agenda. A mensagem ficou pronta no campo: revise e envie."
-            : "Horário remarcado na agenda.");
-        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção, sobre este horário", string.Join("\n\n", avisos));
+        // D251: a mesma frase das outras portas; mudar só a sala dizia "remarcado". Os avisos vão à janela abaixo.
+        Notificacoes.Sucesso(AgendamentoNaTela.AvisoDoHorario(gravado with { Avisos = [] })
+            + (rascunho ? " A mensagem ficou pronta no campo: revise e envie." : ""));
+        if (gravado.Avisos.Count > 0) await Dialogos.AvisoAsync("Atenção, sobre este horário", string.Join("\n\n", gravado.Avisos));
     }
 
     /// <summary>Relê depois de remarcar e deixa a mensagem do que a clínica FEZ no campo. Verdadeiro = preparou o rascunho.</summary>

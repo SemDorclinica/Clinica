@@ -19,7 +19,7 @@
 @namespace Clinica.Ui.Blazor.Formularios
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(MetaId == 0 ? "Nova meta" : "Corrigir meta")"
+<Modal @ref="_modal" Titulo="@(MetaId == 0 ? "Nova meta" : "Corrigir meta")"
        Subtitulo="O alvo do mês."
        Largura="grande" AoFechar="AoFechar">
     <ChildContent>
@@ -142,7 +142,7 @@
         }
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync"
                 disabled="@(_carregando || _falhaAoAbrir is not null || _ocupado || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite definir metas.")">
@@ -152,6 +152,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>0 = meta nova.</summary>
     [Parameter] public int MetaId { get; set; }
     [Parameter] public int Ano { get; set; } = DateTime.Today.Year;

@@ -93,7 +93,40 @@ public sealed class MargemTests : IDisposable
         m.Total.Repasse.Should().Be(80m);
         m.Total.Margem.Should().Be(120m);
         m.Total.MargemPorSessao.Should().Be(120m);
-        m.PorPagador.Single().Nome.Should().NotBeNullOrWhiteSpace();
+        // D289: a ficha é da Unimed e as duas sessões são particulares; quem paga é o particular.
+        m.PorPagador.Single().Nome.Should().Be("Particular");
+    }
+
+    /// <summary>D289: a linha do pagador da Margem é a mesma da DRE quando quem tem plano paga uma sessão particular.</summary>
+    [Fact]
+    public async Task Sessao_particular_de_quem_tem_plano_soma_em_Particular_e_nao_no_convenio()
+    {
+        var (paciente, profissional) = await BaseAsync();
+        var particular = await SessaoAsync(paciente, profissional, Inicio.AddDays(3));
+        var peloPlano = await SessaoAsync(paciente, profissional, Inicio.AddDays(4));
+        foreach (var a in _db.Atendimentos.Where(a => a.Id == peloPlano)) a.Particular = false;
+        foreach (var h in _db.Agendamentos.Where(h => h.AtendimentoId == peloPlano)) h.Particular = false;
+        // A sessão de convênio só conta como sessão com uma guia que valha (ContaComoSessao).
+        _db.Codigos.Add(new CodigoFaturamento
+        {
+            AtendimentoId = peloPlano, Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Primeiro,
+            DataPrevistaFaturamento = Inicio.AddDays(4), Status = StatusCodigo.Aberto
+        });
+        _db.PrecosConvenio.Add(new PrecoConvenio { ConvenioCodigo = nameof(Convenio.UnimedIntercambio), Tipo = TipoCodigo.Acupuntura, Valor = 100m });
+        await _db.SaveChangesAsync();
+        await _financeiro.LancarAsync(Inicio.AddDays(3), TipoLancamento.Entrada, "sessão", 150m,
+            StatusLancamento.Realizado, atendimentoId: particular);
+
+        var m = await _margem.CalcularAsync(Inicio, Fim);
+
+        m.PorPagador.Should().HaveCount(2);
+        var linha = m.PorPagador.Single(p => p.Nome == "Particular");
+        linha.Sessoes.Should().Be(1);
+        linha.Receita.Should().Be(150m);
+        var plano = m.PorPagador.Single(p => p.Nome != "Particular");
+        plano.Sessoes.Should().Be(1);
+        plano.Receita.Should().Be(100m);
+        m.Total.Receita.Should().Be(250m);
     }
 
     [Fact]

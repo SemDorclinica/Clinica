@@ -41,6 +41,32 @@ public sealed class RecepcaoBlazorNaTelaTests
         Assert.Equal("2026/0042", l.Numero);
     }
 
+    /// <summary>
+    /// D234 (homologação do PR 112, 23/12): a sessão PARTICULAR de quem tem plano na ficha aparecia com o plano — na
+    /// lista, no filtro e na planilha —, como se fosse do convênio. Vale para o lançado e para o marcado.
+    /// </summary>
+    [Fact]
+    public void A_sessao_particular_de_quem_tem_plano_nao_aparece_como_do_convenio()
+    {
+        var atendimento = Atendimento();
+        var plano = atendimento.Paciente!.ConvenioNome;
+        Agendamento Marcado(bool particular) => new()
+        {
+            DataHora = Hoje.ToDateTime(new TimeOnly(9, 0)), ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples,
+            Paciente = atendimento.Paciente, Particular = particular
+        };
+        Assert.Equal(plano, LancamentosNaTela.Montar(atendimento).Convenio);
+        Assert.Equal(plano, LancamentosNaTela.MontarMarcacao(Marcado(particular: false)).Convenio);
+
+        atendimento.Particular = true;
+        var lancado = LancamentosNaTela.Montar(atendimento);
+        Assert.Equal("Particular", lancado.Convenio);
+        Assert.Contains("Particular", LancamentosNaTela.LinhaCsv(lancado));
+        Assert.DoesNotContain(plano, LancamentosNaTela.LinhaCsv(lancado));
+        Assert.False(LancamentosNaTela.Passa(lancado, new FiltroLancamentos(plano, null, null)));
+        Assert.Equal("Particular", LancamentosNaTela.MontarMarcacao(Marcado(particular: true)).Convenio);
+    }
+
     [Fact]
     public void Sem_operador_vira_opcao_de_filtro()
     {

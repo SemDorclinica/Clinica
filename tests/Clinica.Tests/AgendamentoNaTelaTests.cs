@@ -122,10 +122,17 @@ public sealed class AgendamentoNaTelaTests
     }
 
     [Fact]
-    public void O_desfecho_carrega_os_avisos_das_guias()
+    public void O_desfecho_diz_marcado_remarcado_ou_atualizado_e_carrega_os_avisos_das_guias()
     {
-        Assert.Equal("Agenda atualizada.", AgendamentoNaTela.Desfecho([]));
-        Assert.Equal("Agenda atualizada — O atendimento foi registrado de novo.", AgendamentoNaTela.Desfecho(["O atendimento foi registrado de novo."]));
+        var dez = new DateTime(2026, 12, 24, 10, 0, 0);
+        Assert.Equal("Horário de Ana Teste marcado para 24/12/2026 às 10:00.",
+            AgendamentoNaTela.AvisoDoHorario(new HorarioGravado("Ana Teste", dez, null, [])));
+        Assert.Equal("Horário de Ana Teste remarcado para 24/12/2026 às 11:30.",
+            AgendamentoNaTela.AvisoDoHorario(new HorarioGravado("Ana Teste", dez.AddMinutes(90), dez, [])));
+        Assert.Equal("Horário de Ana Teste atualizado — O atendimento foi registrado de novo.",
+            AgendamentoNaTela.AvisoDoHorario(new HorarioGravado("Ana Teste", dez, dez.AddSeconds(20), ["O atendimento foi registrado de novo."])));
+        Assert.Equal("Horário de Ana Teste reaberto para 24/12/2026 às 10:00.",
+            AgendamentoNaTela.AvisoDoHorario(new HorarioGravado("Ana Teste", dez, dez, []), reaberto: true));
     }
 
     [Fact]

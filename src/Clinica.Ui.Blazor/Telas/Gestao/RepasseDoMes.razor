@@ -161,8 +161,13 @@
                                         }
                                         @if (l.SessoesDeMesesApurados > 0)
                                         {
-                                            @* D94: pagamento que chegou depois do fechamento do mês da sessão entra aqui, uma vez só. *@
+                                            @* D94 e D250: o que ficou fora do fechamento do mês da sessão entra aqui, uma vez só. *@
                                             <div class="suave">@ContaDoRepasseDoMes.PagasDepoisDaApuracao(l.SessoesDeMesesApurados)</div>
+                                        }
+                                        @foreach (var (mesDoRepasse, sessoes) in l.ForaDoFechamento)
+                                        {
+                                            @* D250: o mês fechado diz para onde foi o que ele não pagou, sem somar o valor. *@
+                                            <div class="suave">@ContaDoRepasseDoMes.ForaDesteFechamento(mesDoRepasse, sessoes)</div>
                                         }
                                     </td>
                                     <td class="direita numero">@l.Sessoes.ToString(Formato.PtBr)</td>
@@ -238,7 +243,7 @@
                                                         </td>
                                                         <td>@i.Convenio</td>
                                                         <td>@i.Tipo</td>
-                                                        <td class="direita numero nao-quebra">@(i.Motivo is null && i.Nota is null && i.Base <= 0m ? "sem preço" : Formato.Dinheiro(i.Base))</td>
+                                                        <td class="direita numero nao-quebra">@(i.Motivo is null && (i.Nota is null || i.SemPreco) && i.Base <= 0m ? "sem preço" : Formato.Dinheiro(i.Base))</td>
                                                         <td class="@(i.Regra is null && i.Motivo is null ? "tom-perigo" : "suave")">@(i.Regra ?? "sem valor definido")</td>
                                                         <td class="direita numero nao-quebra">@Formato.Dinheiro(i.Valor)</td>
                                                     </tr>

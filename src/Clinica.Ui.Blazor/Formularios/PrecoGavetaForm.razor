@@ -14,7 +14,7 @@
 @inject IServiceScopeFactory Escopos
 @inject Dialogos Dialogos
 
-<Modal Titulo="@($"{NomeDoPagador} · {NomeDoTipo}")" Subtitulo="@Atual" Largura="gaveta" AoFechar="FecharAsync">
+<Modal @ref="_modal" Titulo="@($"{NomeDoPagador} · {NomeDoTipo}")" Subtitulo="@Atual" Largura="gaveta" AoFechar="FecharAsync">
     <ChildContent>
         @if (_carregando)
         {
@@ -89,7 +89,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="FecharAsync">@(_mudou ? "Fechar" : "Cancelar")</button>
+        <FecharDoFormulario Janela="_modal">@(_mudou ? "Fechar" : "Cancelar")</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" title="@(PodeEditar ? null : SemAcesso)"
                 disabled="@(_carregando || _falhaAoAbrir is not null || _ocupado || !PodeEditar)">
             <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar preço")
@@ -104,6 +104,8 @@
 }
 
 @code {
+    private Modal? _modal;
+
     /// <summary>O código do convênio, ou o do Particular.</summary>
     [Parameter, EditorRequired] public string Pagador { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string NomeDoPagador { get; set; } = string.Empty;

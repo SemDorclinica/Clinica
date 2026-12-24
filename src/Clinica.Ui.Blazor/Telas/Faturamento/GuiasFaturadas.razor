@@ -12,7 +12,7 @@
 *@
 @inherits TelaBase
 
-<div class="pagina fat-faturados @(Carregando && _carregou ? "carregando" : null)">
+<div class="pagina fat-faturados acao-na-borda @(Carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Faturamento · Faturados" Titulo="Guias faturadas (baixadas)"
                      Subtitulo="As guias efetivadas no convênio no período, pela data da baixa. Daqui sai a guia impressa, a glosa que voltou e o estorno de uma baixa feita por engano.">
         <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(!PodeExportar)"

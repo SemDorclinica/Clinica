@@ -58,6 +58,8 @@ public sealed class ResultadoExameService
         if (dados.Data > hoje)
             throw new InvalidOperationException(
                 "A data do exame não pode ser futura — resultado é registro do que já foi medido.");
+        if (dados.Data == default)
+            throw new InvalidOperationException("Informe a data do exame."); // D259: o campo apagado chega como 01/01/0001
         if (dados.Data.Year < 1900)
             throw new InvalidOperationException("Confira a data do exame — o ano não é plausível.");
         // R1-A7 (homologação 11/12/2026): exame de 1900 para quem nasceu em 1980 era aceito.

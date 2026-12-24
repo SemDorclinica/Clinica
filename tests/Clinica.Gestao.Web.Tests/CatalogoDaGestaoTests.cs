@@ -158,7 +158,7 @@ public sealed class CatalogoDaGestaoTests
     {
         var abriu = 0;
         var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Recepcao), () => { }, () => abriu++);
-        Assert.Equal(["Recepção", "Meu dia"], m.Barra.Select(g => g.Rotulo));
+        Assert.Equal(["Recepção", "Abrir o consultório"], m.Barra.Select(g => g.Rotulo));
         m.Navegar(MolduraDaGestao.ChaveDoPosto);
         Assert.Equal(1, abriu);
     }
@@ -215,12 +215,12 @@ public sealed class CatalogoDaGestaoTests
     }
 
     [Fact]
-    public void Quem_tambem_atende_tem_a_porta_Meu_dia_no_fim_da_barra()
+    public void Quem_tambem_atende_tem_a_porta_Abrir_o_consultorio_no_fim_da_barra()
     {
         var abriu = 0;
         var m = new MolduraDaGestao(Catalogo, Sessao(PerfilAcesso.Gerente), () => { }, () => abriu++);
         var porta = m.Barra[^1];
-        Assert.Equal("Meu dia", porta.Rotulo);
+        Assert.Equal("Abrir o consultório", porta.Rotulo);
         Assert.Equal(MolduraDaGestao.ChaveDoPosto, porta.Direto?.Chave);
         Assert.Empty(porta.Itens);
         Assert.Equal("painel-direcao", m.ChaveAtual);   // a gestão continua abrindo na Mesa da direção
@@ -228,8 +228,9 @@ public sealed class CatalogoDaGestaoTests
         Assert.Equal(1, abriu);
         Assert.Equal("painel-direcao", m.ChaveAtual);
         Assert.Null(m.FalhaDaTela);
+        // D70: "Meu dia" é a tela do Clínico ("Hoje" de Minha agenda), e não mais o nome da porta.
         m.TextoPesquisa = "meu dia";
-        Assert.Empty(m.ResultadosPesquisa);
+        Assert.Equal("consultorio-meu-dia", Assert.Single(m.ResultadosPesquisa).Alvo);
     }
 
     [Fact]
