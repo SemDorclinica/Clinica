@@ -42,7 +42,12 @@ public sealed record LinhaDoAReceber(string ConvenioCodigo, DateOnly Mes, IReadO
 }
 
 public sealed record CartoesDoAReceber(decimal Produzido, int Atendimentos, int SemPreco, decimal Recebido, string QuemPagou,
-    decimal NoPrazo, string NotaDoPrazo, decimal Atrasado, string NotaDoAtraso);
+    decimal NoPrazo, string NotaDoPrazo, decimal Atrasado, string NotaDoAtraso)
+{
+    /// <summary>"41 atendimentos pela tabela" ou, com atendimento fora da soma, "264 atendimentos · 4 sem preço, fora da soma" (D292).</summary>
+    public string NotaDoProduzido => ConveniosAReceberNaTela.Atendimentos(Atendimentos) + ConveniosAReceberNaTela.PelaTabela(SemPreco)
+        + (SemPreco > 0 ? $" · {ConveniosAReceberNaTela.ForaDaSoma(SemPreco)}" : "");
+}
 
 /// <summary>A faixa do topo: atendidos, com preço na tabela e de convênio que já pagou algo do mês. Nenhuma etapa tem mais atendimentos que a anterior.</summary>
 public sealed record FaixaDoAReceber(int Atendidos, int ComPreco, int Pagos)
@@ -173,18 +178,26 @@ public static class ConveniosAReceberNaTela
         _ => "neutro"
     };
 
-    /// <summary>"41 atendimentos de novembro pela tabela: R$ 4.822,60 · entrou R$ 4.610,00 · média de R$ 117,62 por atendimento".</summary>
+    /// <summary>
+    /// "41 atendimentos de novembro pela tabela: R$ 4.822,60 · entrou R$ 4.610,00 · média de R$ 117,62 por atendimento".
+    /// Com atendimento sem preço, "pela tabela" sai e a frase termina em "4 sem preço, fora da soma" (D292).
+    /// </summary>
     public static string Conta(LinhaDoAReceber l)
     {
         var partes = new List<string>
         {
-            $"{Atendimentos(l.Atendimentos.Count)} de {l.Mes.ToString("MMMM", PtBr)} pela tabela: {l.Produzido.ToString("C2", PtBr)}",
+            $"{Atendimentos(l.Atendimentos.Count)} de {l.Mes.ToString("MMMM", PtBr)}{PelaTabela(l.SemPreco)}: {l.Produzido.ToString("C2", PtBr)}",
             l.Recebido > 0m ? $"entrou {l.Recebido.ToString("C2", PtBr)}" : "nada recebido ainda"
         };
         if (l.MediaPorAtendimento is { } media) partes.Add($"média de {media.ToString("C2", PtBr)} por atendimento");
-        if (l.SemPreco > 0) partes.Add($"{l.SemPreco.ToString(PtBr)} sem preço, fora da soma");
+        if (l.SemPreco > 0) partes.Add(ForaDaSoma(l.SemPreco));
         return string.Join(" · ", partes);
     }
+
+    /// <summary>"pela tabela" só quando todos os atendimentos têm preço: o cartão e a linha aberta usam a mesma regra (D292).</summary>
+    internal static string PelaTabela(int semPreco) => semPreco > 0 ? "" : " pela tabela";
+
+    internal static string ForaDaSoma(int semPreco) => $"{semPreco.ToString(PtBr)} sem preço, fora da soma";
 
     public static string Atendimentos(int n) => n == 1 ? "1 atendimento" : $"{n.ToString(PtBr)} atendimentos";
 

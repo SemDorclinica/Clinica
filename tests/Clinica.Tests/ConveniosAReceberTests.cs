@@ -111,6 +111,25 @@ public sealed class ConveniosAReceberTests : IDisposable
         (painel.Cartoes.Produzido, painel.Cartoes.SemPreco).Should().Be((120m, 2));
     }
 
+    /// <summary>D292: "3 atendimentos pela tabela · 1 sem preço, fora da soma" se contradizia. O cartão e a linha aberta seguem a mesma regra.</summary>
+    [Fact]
+    public void Pela_tabela_so_quando_todos_os_atendimentos_tem_preco()
+    {
+        AtendimentoNoDemonstrativo[] comPreco = [Atendido(1, "Amil", new(2026, 11, 3), 120m), Atendido(2, "Amil", new(2026, 11, 4), 80m)];
+
+        var todos = Painel(comPreco);
+        todos.Cartoes.NotaDoProduzido.Should().Be("2 atendimentos pela tabela");
+        SemEspacoQueNaoQuebra(ConveniosAReceberNaTela.Conta(todos.DoMes.Single()))
+            .Should().Be("2 atendimentos de novembro pela tabela: R$ 200,00 · nada recebido ainda · média de R$ 100,00 por atendimento");
+
+        var falta = Painel([.. comPreco, Atendido(3, "Amil", new(2026, 11, 5), 0m, semPreco: true)]);
+        falta.Cartoes.NotaDoProduzido.Should().Be("3 atendimentos · 1 sem preço, fora da soma");
+        SemEspacoQueNaoQuebra(ConveniosAReceberNaTela.Conta(falta.DoMes.Single()))
+            .Should().Be("3 atendimentos de novembro: R$ 200,00 · nada recebido ainda · média de R$ 100,00 por atendimento · 1 sem preço, fora da soma");
+    }
+
+    private static string SemEspacoQueNaoQuebra(string texto) => texto.Replace('\u00a0', ' ');
+
     [Fact]
     public void O_atraso_soma_os_meses_anteriores_e_o_que_ja_foi_pago_nao_volta()
     {
