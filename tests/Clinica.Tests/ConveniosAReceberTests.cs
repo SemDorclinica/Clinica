@@ -128,6 +128,33 @@ public sealed class ConveniosAReceberTests : IDisposable
             .Should().Be("3 atendimentos de novembro: R$ 200,00 · nada recebido ainda · média de R$ 100,00 por atendimento · 1 sem preço, fora da soma");
     }
 
+    /// <summary>D294: o atendimento com parte do valor na soma não está "fora da soma"; fora dela ficou só a parte sem preço.</summary>
+    [Fact]
+    public void Com_parte_do_valor_na_soma_a_frase_diz_que_so_a_parte_ficou_fora()
+    {
+        AtendimentoNoDemonstrativo parte = Atendido(1, "Amil", new(2026, 11, 3), 120m, semPreco: true), inteiro = Atendido(2, "Amil", new(2026, 11, 4), 0m, semPreco: true),
+            outroConvenio = Atendido(3, "Petrobras", new(2026, 11, 5), 0m, semPreco: true);
+
+        var soParte = Painel([parte]);
+        soParte.Cartoes.NotaDoProduzido.Should().Be("1 atendimento · 1 com parte sem preço, fora da soma");
+        SemEspacoQueNaoQuebra(ConveniosAReceberNaTela.Conta(soParte.DoMes.Single()))
+            .Should().Be("1 atendimento de novembro: R$ 120,00 · nada recebido ainda · 1 com parte sem preço, fora da soma");
+
+        // Misturado, basta um com parte na soma. A linha do convênio em que todos estão inteiros sem preço não muda.
+        var misturado = Painel([parte, inteiro, outroConvenio]);
+        misturado.Cartoes.NotaDoProduzido.Should().Be("3 atendimentos · 3 com parte sem preço, fora da soma");
+        ConveniosAReceberNaTela.Conta(misturado.DoMes.Single(l => l.ConvenioCodigo == "Amil")).Should().EndWith("2 com parte sem preço, fora da soma");
+        ConveniosAReceberNaTela.Conta(misturado.DoMes.Single(l => l.ConvenioCodigo == "Petrobras")).Should().EndWith(" · 1 sem preço, fora da soma");
+        misturado.Cartoes.Produzido.Should().Be(120m, "a frase não mexe na conta");
+
+        static string? EmContas(params AtendimentoNoDemonstrativo[] atendimentos) => DinheiroDaClinica.NotaDoSemPreco(new("Amil", Nov, atendimentos, [], [], []));
+        EmContas(parte).Should().Be("1 atendimento tem parte sem preço, que não entrou na soma");
+        EmContas(parte, inteiro).Should().Be("2 atendimentos têm parte sem preço, que não entrou na soma");
+        EmContas(inteiro).Should().Be("1 atendimento está sem preço na tabela e não entrou na soma");
+        EmContas(inteiro, outroConvenio).Should().Be("2 atendimentos estão sem preço na tabela e não entraram na soma");
+        EmContas(Atendido(4, "Amil", new(2026, 11, 6), 80m)).Should().BeNull();
+    }
+
     private static string SemEspacoQueNaoQuebra(string texto) => texto.Replace('\u00a0', ' ');
 
     [Fact]

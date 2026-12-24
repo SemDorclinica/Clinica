@@ -24,6 +24,8 @@ public sealed record LinhaDoAReceber(string ConvenioCodigo, DateOnly Mes, IReadO
     public decimal Recebido => Atendimentos.Sum(a => a.RecebidoVinculado) + Pagamentos.Sum(p => p.Valor);
     public int SemPreco => Atendimentos.Count(a => a.SemPreco);
     public int ComPreco => Atendimentos.Count - SemPreco;
+    /// <summary>Algum dos sem preço tem o resto do valor na soma: a frase diz "com parte sem preço" (D294).</summary>
+    public bool TemParteSemPreco => Atendimentos.Any(a => a.ParteSemPreco);
 
     /// <summary>O que faltou do produzido, antes da glosa. Pagar a mais não vira falta negativa.</summary>
     public decimal Falta => Math.Max(0m, Produzido - Recebido);
@@ -41,12 +43,12 @@ public sealed record LinhaDoAReceber(string ConvenioCodigo, DateOnly Mes, IReadO
     public bool PodeDecidir => Aberto > 0m && Situacao is SituacaoDoAReceber.PagouMenos or SituacaoDoAReceber.Atrasado;
 }
 
-public sealed record CartoesDoAReceber(decimal Produzido, int Atendimentos, int SemPreco, decimal Recebido, string QuemPagou,
+public sealed record CartoesDoAReceber(decimal Produzido, int Atendimentos, int SemPreco, bool TemParteSemPreco, decimal Recebido, string QuemPagou,
     decimal NoPrazo, string NotaDoPrazo, decimal Atrasado, string NotaDoAtraso)
 {
     /// <summary>"41 atendimentos pela tabela" ou, com atendimento fora da soma, "264 atendimentos · 4 sem preço, fora da soma" (D292).</summary>
     public string NotaDoProduzido => ConveniosAReceberNaTela.Atendimentos(Atendimentos) + ConveniosAReceberNaTela.PelaTabela(SemPreco)
-        + (SemPreco > 0 ? $" · {ConveniosAReceberNaTela.ForaDaSoma(SemPreco)}" : "");
+        + (SemPreco > 0 ? $" · {ConveniosAReceberNaTela.ForaDaSoma(SemPreco, TemParteSemPreco)}" : "");
 }
 
 /// <summary>A faixa do topo: atendidos, com preço na tabela e de convênio que já pagou algo do mês. Nenhuma etapa tem mais atendimentos que a anterior.</summary>
@@ -141,7 +143,7 @@ public static class ConveniosAReceberNaTela
         var noPrazo = abertas.Except(atrasadas).OrderBy(l => l.VenceEm ?? DateOnly.MaxValue).ToList();
         var pagaram = doMes.Where(l => l.Recebido > 0m).Select(l => l.Convenio).ToList();
         return new CartoesDoAReceber(
-            doMes.Sum(l => l.Produzido), doMes.Sum(l => l.Atendimentos.Count), doMes.Sum(l => l.SemPreco),
+            doMes.Sum(l => l.Produzido), doMes.Sum(l => l.Atendimentos.Count), doMes.Sum(l => l.SemPreco), doMes.Any(l => l.TemParteSemPreco),
             doMes.Sum(l => l.Recebido), pagaram.Count == 0 ? "nenhum convênio pagou este mês ainda" : Lista(pagaram),
             noPrazo.Sum(l => l.Aberto),
             noPrazo.Count == 0 ? "nada a vencer" : Lista(noPrazo.Select(l => l.VenceEm is { } v ? $"{l.Convenio} vence {v.ToString("dd/MM", PtBr)}" : $"{l.Convenio} sem data").ToList()),
@@ -190,14 +192,19 @@ public static class ConveniosAReceberNaTela
             l.Recebido > 0m ? $"entrou {l.Recebido.ToString("C2", PtBr)}" : "nada recebido ainda"
         };
         if (l.MediaPorAtendimento is { } media) partes.Add($"média de {media.ToString("C2", PtBr)} por atendimento");
-        if (l.SemPreco > 0) partes.Add(ForaDaSoma(l.SemPreco));
+        if (l.SemPreco > 0) partes.Add(ForaDaSoma(l.SemPreco, l.TemParteSemPreco));
         return string.Join(" · ", partes);
     }
 
     /// <summary>"pela tabela" só quando todos os atendimentos têm preço: o cartão e a linha aberta usam a mesma regra (D292).</summary>
     internal static string PelaTabela(int semPreco) => semPreco > 0 ? "" : " pela tabela";
 
-    internal static string ForaDaSoma(int semPreco) => $"{semPreco.ToString(PtBr)} sem preço, fora da soma";
+    /// <summary>
+    /// "4 sem preço, fora da soma". Quando algum deles tem parte do valor na soma, "4 com parte sem preço, fora da soma",
+    /// como nos Demonstrativos: o atendimento está na conta, e só a parte sem preço ficou de fora (D294).
+    /// </summary>
+    internal static string ForaDaSoma(int semPreco, bool temParte)
+        => $"{semPreco.ToString(PtBr)} {(temParte ? "com parte sem preço" : "sem preço")}, fora da soma";
 
     public static string Atendimentos(int n) => n == 1 ? "1 atendimento" : $"{n.ToString(PtBr)} atendimentos";
 

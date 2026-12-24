@@ -388,7 +388,7 @@
     {
         <ol class="contas-historia">
             <li><span>@DinheiroDaClinica.Atendimentos(c.Atendimentos.Count) em @DinheiroDaClinica.MesNaFrase(c.Mes)</span>
-                @if (c.SemPreco > 0) { <small>@(c.SemPreco == 1 ? "1 atendimento está sem preço na tabela e não entrou na soma" : $"{c.SemPreco} atendimentos estão sem preço na tabela e não entraram na soma")</small> }</li>
+                @if (DinheiroDaClinica.NotaDoSemPreco(c) is { } semPreco) { <small>@semPreco</small> }</li>
             @foreach (var p in c.Pagamentos)
             {
                 <li class="feito"><span>Entrou @Formato.Dinheiro(p.Valor)</span>

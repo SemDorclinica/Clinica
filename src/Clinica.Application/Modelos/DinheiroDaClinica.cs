@@ -364,6 +364,15 @@ public static class DinheiroDaClinica
     }
 
     /// <summary>
+    /// Os atendimentos sem preço na história do convênio. Quando algum deles tem parte do valor na soma, a frase diz que só
+    /// a parte sem preço ficou de fora, a mesma regra de Convênios › A receber (D294). Nula quando todos têm preço.
+    /// </summary>
+    public static string? NotaDoSemPreco(ConvenioNoMes c) => c.SemPreco == 0 ? null
+        : c.Atendimentos.Any(a => a.ParteSemPreco)
+            ? $"{Atendimentos(c.SemPreco)} {(c.SemPreco == 1 ? "tem" : "têm")} parte sem preço, que não entrou na soma"
+            : $"{Atendimentos(c.SemPreco)} {(c.SemPreco == 1 ? "está sem preço na tabela e não entrou na soma" : "estão sem preço na tabela e não entraram na soma")}";
+
+    /// <summary>
     /// As contas lançadas que o mês do convênio já cobre: dizer quantas são e por que não somam. Nula sem nenhuma.
     /// </summary>
     public static string? NotaDasLancadas(ConvenioNoMes c) => c.Lancadas.Count == 0 ? null

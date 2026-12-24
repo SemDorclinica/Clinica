@@ -29,8 +29,11 @@ public sealed record AtendimentoNoDemonstrativo(
         }
     }
 
+    /// <summary>Falta preço só em parte dele: o resto do valor está na soma.</summary>
+    public bool ParteSemPreco => SemPreco && Previsto > 0m;
+
     /// <summary>O que a coluna do valor diz quando falta preço: tudo ("sem preço") ou parte ("parte sem preço").</summary>
-    public string? NotaDePreco => !SemPreco ? null : Previsto > 0m ? "parte sem preço" : "sem preço";
+    public string? NotaDePreco => !SemPreco ? null : ParteSemPreco ? "parte sem preço" : "sem preço";
 }
 
 /// <summary>
