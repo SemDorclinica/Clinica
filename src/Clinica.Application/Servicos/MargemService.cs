@@ -114,7 +114,8 @@ public sealed class MargemService(IClinicaRepositorio repo, EstoqueService estoq
                 id,
                 h?.Profissional?.Rotulo ?? "Sem profissional",
                 CatalogoModalidades.Nome(h?.ModalidadeCodigo ?? (h?.ModalidadePrevista ?? a.Modalidade).ToString()),
-                a.Paciente?.ConvenioNome ?? "Sem convênio",
+                // D289: quem PAGA a sessão, pela mesma pergunta da DRE; a particular de quem tem plano não é do convênio.
+                SessaoParticular.Eh(a.Paciente, a.Particular) ? "Particular" : a.Paciente?.ConvenioNome ?? "Sem convênio",
                 temReceita ? it.Base : 0m,
                 temReceita ? deducoes.GetValueOrDefault(id) : 0m,
                 custo?.Custo ?? 0m,
