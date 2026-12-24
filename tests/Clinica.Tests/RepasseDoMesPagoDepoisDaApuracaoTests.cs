@@ -301,6 +301,43 @@ public sealed class RepasseDoMesPagoDepoisDaApuracaoTests : IDisposable
         fevereiro.Calculado.Should().Be(0m);
     }
 
+    /// <summary>
+    /// D293 (24/12/2026): a sessão de valor fixo de um mês fechado, paga em partes em dois meses ainda abertos, contava o
+    /// fixo nos dois. A previsão conta só no primeiro, que é o que o fechamento em ordem já gravava. Fechando antes o mês
+    /// seguinte, ele leva o pagamento com R$ 0,00 e o fixo sai no outro: uma vez só, nas duas ordens.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task D293_com_dois_meses_abertos_o_valor_fixo_conta_so_no_primeiro(bool emOrdem)
+    {
+        await PrepararAsync(fixo: 80m);
+        var sessao = await SessaoAsync("Iris", new DateOnly(2026, 12, 12));
+        await PagarAsync(await SessaoAsync("Julia", new DateOnly(2026, 12, 13)), 100m, new DateOnly(2026, 12, 13));
+        await ApurarAsync(Dezembro);
+        // A segunda parte é lançada antes da primeira: quem decide é o mês do pagamento, não a ordem em que foi lançado.
+        await PagarAsync(sessao, 50m, new DateOnly(2027, 2, 3));
+        await PagarAsync(sessao, 100m, new DateOnly(2027, 1, 5));
+        // Uma sessão de fevereiro, para o mês ter o que fechar mesmo quando o fixo da Iris não é dele.
+        await PagarAsync(await SessaoAsync("Lia", new DateOnly(2027, 2, 8)), 100m, new DateOnly(2027, 2, 8));
+
+        async Task ConferirAsync(string quando)
+        {
+            (await LinhaAsync(Janeiro))!.Itens.Single(i => i.AtendimentoId == sessao.Id)
+                .Should().Match<ItemDoRepasseDoMes>(i => i.Base == 100m && i.Valor == 80m, quando);
+            (await LinhaAsync(Fevereiro))!.Itens.Single(i => i.AtendimentoId == sessao.Id)
+                .Should().Match<ItemDoRepasseDoMes>(i => i.Base == 50m && i.Valor == 0m && i.Motivo == null, quando);
+        }
+
+        await ConferirAsync("com os dois abertos");
+        (await ApurarAsync(emOrdem ? Janeiro : Fevereiro)).Valor.Should().Be(80m);
+        await ConferirAsync("com um fechado");
+        (await ApurarAsync(emOrdem ? Fevereiro : Janeiro)).Valor.Should().Be(80m);
+        await ConferirAsync("com os dois fechados");
+        (await _db.ItensRepasseApurado.Where(i => i.AtendimentoId == sessao.Id && i.CanceladoEm == null).Select(i => i.Valor).ToListAsync())
+            .Sum().Should().Be(80m, "o fixo da sessão é pago uma vez só");
+    }
+
     [Fact]
     public async Task Apuracao_antiga_sem_itens_cobre_o_periodo_e_os_pagamentos_ate_o_dia_em_que_foi_gravada()
     {

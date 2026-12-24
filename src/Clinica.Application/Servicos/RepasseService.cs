@@ -645,7 +645,8 @@ public sealed class RepasseService
     ///
     /// D293 (24/12/2026): a lista do mês FECHADO é o que o fechamento gravou, com o valor gravado, e a soma dela é o valor
     /// fechado. Mudar a regra, o preço ou a sessão depois, ou reabrir o mês de uma sessão, não refaz a conta de um mês
-    /// fechado (<see cref="ComOGravado"/>). A apuração antiga, sem itens, continua como estava.
+    /// fechado (<see cref="ComOGravado"/>). A apuração antiga, sem itens, continua como estava. E, na PREVISÃO, a sessão de
+    /// valor fixo paga em partes, em dois meses abertos, conta o fixo só no primeiro deles.
     /// </summary>
     public async Task<IReadOnlyList<Modelos.LinhaDoRepasseDoMes>> DoMesAsync(DateOnly mes, CancellationToken ct = default)
     {
@@ -791,17 +792,16 @@ public sealed class RepasseService
                 // Nula só com este mês fechado e o da sessão reaberto (D293): aí quem responde é a apuração deste mês.
                 var daSessao = cobertura.DaSessao(profissionalId, dia)!;
                 var apuracao = cobertura.DoMes(profissionalId, inicio, fim);
+                // O mês aberto em que o pagamento entra; nulo no que uma apuração já pagou.
+                DateOnly? EntraEm(LancamentoFinanceiro l)
+                    => cobertura.PagaEmOutra(ItemRepasseApurado.ChaveDoPagamento(l.Id), null) is null
+                       && !CoberturaDoRepasse.Cobre(daSessao, ItemRepasseApurado.ChaveDoPagamento(l.Id), PagoEm(l))
+                        ? cobertura.MesDeEntrada(profissionalId, dia, PagoEm(l)) : null;
                 var pagos = new List<LancamentoFinanceiro>();
                 foreach (var l in pagosAntes[atendimentoId])
                 {
-                    var chave = ItemRepasseApurado.ChaveDoPagamento(l.Id);
                     // Mês apurado: mostra o que a apuração dele pagou. Mês aberto: o que ninguém pagou e entra aqui.
-                    if (apuracao is not null)
-                    {
-                        if (CoberturaDoRepasse.TemItem(apuracao, chave)) pagos.Add(l);
-                    }
-                    else if (cobertura.PagaEmOutra(chave, null) is null && !CoberturaDoRepasse.Cobre(daSessao, chave, PagoEm(l))
-                             && cobertura.MesDeEntrada(profissionalId, dia, PagoEm(l)) == inicio)
+                    if (apuracao is not null ? CoberturaDoRepasse.TemItem(apuracao, ItemRepasseApurado.ChaveDoPagamento(l.Id)) : EntraEm(l) == inicio)
                         pagos.Add(l);
                 }
                 if (pagos.Count == 0) continue;
@@ -809,7 +809,9 @@ public sealed class RepasseService
                 var modalidade = ag.ModalidadeCodigo ?? ag.ModalidadePrevista.ToString();
                 var regra = RegraDaSessaoParticular(regras, ag, profissionalId, dia, modalidade);
                 var recebido = pagos.Sum(l => l.Valor);
-                var fixoJaPago = cobertura.FixoJaPago(profissionalId, atendimentoId, dia, pagosAntes[atendimentoId], apuracao);
+                // D293: com outro pagamento dela a entrar num mês aberto anterior, o fixo é daquele mês, e aqui já conta como pago.
+                var fixoJaPago = cobertura.FixoJaPago(profissionalId, atendimentoId, dia, pagosAntes[atendimentoId], apuracao)
+                    || (apuracao is null && pagosAntes[atendimentoId].Any(l => EntraEm(l) is { } entrada && entrada < inicio));
                 // A sessão dupla de valor fixo paga também o segundo componente (21/12/2026, RegraDaSessao).
                 var valor = regra?.Valor(recebido, fixoJaPago) ?? 0m;
                 ItensDe(ag).Add(ComOGravado(new Modelos.ItemDoRepasseDoMes(atendimentoId, dia, ag.Paciente?.Nome ?? "—",
