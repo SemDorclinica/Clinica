@@ -182,10 +182,10 @@ public static class ConciliacaoAgendaNaTela
     public static string DesfechoFalta(IReadOnlyList<string> avisos) => ComAvisos("Falta registrada.", avisos);
 
     public static string DesfechoLancamento(Atendimento atendimento, IReadOnlyList<string> avisos)
-        => ComAvisos($"Atendimento nº {atendimento.Numero} lançado com {Plural.Contar(atendimento.Codigos.Count, "código", "códigos")}.", avisos);
+        => ComAvisos($"Atendimento {NumeroDoAtendimento.Escrever(atendimento)} lançado com {Plural.Contar(atendimento.Codigos.Count, "código", "códigos")}.", avisos);
 
     public static string DesfechoSubstituicao(SessaoLancadaNoDia sessao, IReadOnlyList<string> avisos)
-        => ComAvisos($"Horário encerrado pela sessão nº {sessao.Numero}.", avisos);
+        => ComAvisos($"Horário encerrado pela sessão {NumeroDoAtendimento.Escrever(sessao.Numero)}.", avisos);
 
     private static string ComAvisos(string frase, IReadOnlyList<string> avisos)
         => avisos.Count > 0 ? frase + " " + string.Join(" ", avisos) : frase;

@@ -1689,7 +1689,7 @@
             _avisos = lancamento.Avisos.ToList();
             _ultimoAtendimentoId = lancamento.Atendimento.Id;
             _numeroAtendimento = lancamento.Atendimento.Numero;
-            _tituloResultado = $"Atendimento nº {lancamento.Atendimento.Numero} lançado"
+            _tituloResultado = $"Atendimento {NumeroDoAtendimento.Escrever(lancamento.Atendimento)} lançado"
                                + (horarioUsado is not null ? $" no horário das {agendamento.DataHora:HH'h'mm}" : "");
             Gravado();
             Disparar(() => VerificarHorarioDoDiaAsync(paciente.Id));
@@ -1801,7 +1801,7 @@
             {
                 _ultimoAtendimentoId = atendimento.Id;
                 _numeroAtendimento = atendimento.Numero;
-                _tituloResultado = $"Atendimento nº {atendimento.Numero} marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}";
+                _tituloResultado = $"Atendimento {NumeroDoAtendimento.Escrever(atendimento)} marcado para {dataHora:dd/MM/yyyy 'às' HH:mm}";
                 Gravado();
                 Avisar(AtendimentoDoBalcaoNaTela.DesfechoDaMarcacao(dataHora, atendimentoRegistrado: true, TitularParticular), "sucesso");
             }

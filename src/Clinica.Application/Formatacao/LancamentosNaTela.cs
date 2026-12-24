@@ -275,7 +275,7 @@ public static class LancamentosNaTela
     /// <summary>O recado depois do estorno, com os avisos das reversões de fora — eles não podem sumir com a janela.</summary>
     public static string RecadoDoEstorno(string numero, IReadOnlyList<string> avisos)
     {
-        var recado = $"Atendimento nº {numero} estornado. O horário dele, se houver, voltou para \"Agendado\" e pode ser lançado de novo.";
+        var recado = $"Atendimento {NumeroDoAtendimento.Escrever(numero)} estornado. O horário dele, se houver, voltou para \"Agendado\" e pode ser lançado de novo.";
         return avisos.Count > 0 ? recado + " " + string.Join(" ", avisos) : recado;
     }
 }

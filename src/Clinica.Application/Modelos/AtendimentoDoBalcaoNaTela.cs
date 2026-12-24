@@ -234,7 +234,7 @@ public static class AtendimentoDoBalcaoNaTela
     public static string? AvisoJaLancado(IReadOnlyList<CapaDoDia> capas, DateOnly data, bool marcar, bool criaAtendimento)
     {
         if (capas.Count == 0) return null;
-        var lista = string.Join(" · ", capas.Select(c => $"nº {c.Numero} ({c.Descricao})"));
+        var lista = string.Join(" · ", capas.Select(c => $"{NumeroDoAtendimento.Escrever(c.Numero)} ({c.Descricao})"));
         if (!marcar)
             return $"Já lançado em {data:dd/MM}: {lista}. Lançar de novo cria OUTRO atendimento.";
         return $"Já tem atendimento em {data:dd/MM}: {lista}. "
@@ -253,13 +253,13 @@ public static class AtendimentoDoBalcaoNaTela
         if (marcar && !criaAtendimento)
         {
             var itens = string.Join("\n", capas.Take(4).Select(c =>
-                $"  • Nº {c.Numero}: {c.Descricao}"));
+                $"  • {NumeroDoAtendimento.EscreverNoInicio(c.Numero)}: {c.Descricao}"));
             if (capas.Count > 4) itens += $"\n  • … e mais {Plural.Contar(capas.Count - 4, "atendimento", "atendimentos")}";
             return $"{paciente} já tem atendimento em {dia:dd/MM/yyyy}:\n\n{itens}\n\n"
                    + "Marcar de novo cria um SEGUNDO horário no mesmo dia.\n\nMarcar mesmo assim?";
         }
         var linhas = string.Join("\n", capas.Take(4).Select(c =>
-            $"  • Nº {c.Numero}: {c.Descricao}"));
+            $"  • {NumeroDoAtendimento.EscreverNoInicio(c.Numero)}: {c.Descricao}"));
         if (capas.Count > 4) linhas += $"\n  • … e mais {Plural.Contar(capas.Count - 4, "atendimento", "atendimentos")}";
         var verbo = marcar ? "Marcar" : "Lançar";
         return $"{paciente} já tem atendimento em {dia:dd/MM/yyyy}:\n\n{linhas}\n\n"

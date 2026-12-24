@@ -1,4 +1,5 @@
 using Clinica.Application.Abstracoes;
+using Clinica.Application.Formatacao;
 using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -168,7 +169,7 @@ public sealed class CapaFaturamentoService
                                 .FontColor(concluido ? VerdeForte : LaranjaForte);
 
                             c.Item().AlignRight().PaddingTop(6)
-                                .Text($"Atendimento nº {atendimento.Numero ?? atendimento.Id.ToString()}")
+                                .Text($"Atendimento {NumeroDoAtendimento.Escrever(atendimento)}")
                                 .Bold().FontSize(11);
                             c.Item().AlignRight()
                                 .Text($"Atendido em {atendimento.Data:dd/MM/yyyy}  ·  Emitido em {DateTime.Now:dd/MM/yyyy HH:mm}")

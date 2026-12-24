@@ -1,3 +1,4 @@
+using Clinica.Application.Formatacao;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -162,7 +163,7 @@ public static class AgendamentoNaTela
         => capas.Count == 0
             ? null
             : $"Já lançado em {data:dd/MM}: "
-              + string.Join(" · ", capas.Select(c => $"nº {c.Numero} ({c.Descricao})"))
+              + string.Join(" · ", capas.Select(c => $"{NumeroDoAtendimento.Escrever(c.Numero)} ({c.Descricao})"))
               + ". Marcar de novo cria OUTRO atendimento.";
 
     public const string ElegibilidadeNaoConferida = "Não foi possível conferir carteirinha e cota agora.";
