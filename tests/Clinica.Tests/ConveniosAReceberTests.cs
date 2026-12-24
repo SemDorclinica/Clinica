@@ -2,6 +2,7 @@ using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 using Clinica.Infrastructure;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
@@ -170,6 +171,23 @@ public sealed class ConveniosAReceberTests : IDisposable
         painel.Cartoes.Atrasado.Should().Be(1120m);
         painel.Cartoes.NotaDoAtraso.Should().Contain("outubro · venceu há 21 dias");
         painel.Cartoes.NoPrazo.Should().Be(800m);
+    }
+
+    /// <summary>D295: "Unimed sem data, Unimed sem data e mais 1" era o mesmo convênio em três meses. Com prazo, cada mês é um vencimento.</summary>
+    [Fact]
+    public void O_convenio_sem_data_aparece_uma_vez_na_nota_do_prazo()
+    {
+        AtendimentoNoDemonstrativo[] semData = [Atendido(1, "Unimed", new(2026, 9, 5), 100m), Atendido(2, "Unimed", new(2026, 10, 5), 100m), Atendido(3, "Unimed", new(2026, 11, 5), 100m)];
+        var nome = Painel(semData).DoMes.Single().Convenio;
+        var petrobras = CatalogoConvenios.NomeOuCodigo("Petrobras");
+
+        var so = Painel(semData).Cartoes;
+        (so.NotaDoPrazo, so.NoPrazo).Should().Be(($"{nome} sem data", 300m));
+
+        // "e mais N" conta o que sobra depois de juntar: dois vencimentos da Petrobras, a Unimed e a SulAmérica.
+        var todos = Painel([.. semData, Atendido(4, "Petrobras", new(2026, 10, 5), 50m), Atendido(5, "Petrobras", new(2026, 11, 5), 50m),
+            Atendido(6, "SulAmerica", new(2026, 10, 5), 10m), Atendido(7, "SulAmerica", new(2026, 11, 5), 10m)]).Cartoes;
+        (todos.NotaDoPrazo, todos.NoPrazo).Should().Be(($"{petrobras} vence 30/12, {petrobras} vence 29/01 e mais 2", 420m));
     }
 
     [Fact]

@@ -146,7 +146,8 @@ public static class ConveniosAReceberNaTela
             doMes.Sum(l => l.Produzido), doMes.Sum(l => l.Atendimentos.Count), doMes.Sum(l => l.SemPreco), doMes.Any(l => l.TemParteSemPreco),
             doMes.Sum(l => l.Recebido), pagaram.Count == 0 ? "nenhum convênio pagou este mês ainda" : Lista(pagaram),
             noPrazo.Sum(l => l.Aberto),
-            noPrazo.Count == 0 ? "nada a vencer" : Lista(noPrazo.Select(l => l.VenceEm is { } v ? $"{l.Convenio} vence {v.ToString("dd/MM", PtBr)}" : $"{l.Convenio} sem data").ToList()),
+            // O convênio sem data devendo dois meses aparece uma vez só; com data, cada vencimento é um item (D295).
+            noPrazo.Count == 0 ? "nada a vencer" : Lista(noPrazo.Select(l => l.VenceEm is { } v ? $"{l.Convenio} vence {v.ToString("dd/MM", PtBr)}" : $"{l.Convenio} sem data").Distinct().ToList()),
             atrasadas.Sum(l => l.Aberto),
             atrasadas.Count == 0 ? "nenhum convênio em atraso" : TextoDoAtraso(atrasadas, hoje));
     }
