@@ -69,6 +69,8 @@ const parteA = async () => {
   // Ritmo comum e paradas no meio, com a resposta caindo antes, durante e depois do resto da digitação.
   const casos = [
     { id: 'data', teclas: '05022027', certo: '2027-02-05', paradas: [2, 4, 6] },
+    // O 1 do dia 10 e o 1 do mês 12 já são data completa: a parada ali solta o aviso com o número pela metade.
+    { id: 'data', teclas: '10122027', certo: '2027-12-10', paradas: [1, 3] },
     { id: 'hora', teclas: '050220271430', certo: '2027-02-05T14:30', paradas: [4, 8, 10] },
   ];
   for (const { id, teclas, certo, paradas } of casos) {
