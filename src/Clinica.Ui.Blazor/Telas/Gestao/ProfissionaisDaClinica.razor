@@ -14,7 +14,7 @@
 @using Clinica.Domain.Regras
 @inherits TelaBase
 
-<div class="pagina profissionais-gestao @(Carregando && _painel is not null ? "carregando" : null)">
+<div class="pagina profissionais-gestao acao-na-borda @(Carregando && _painel is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Gestão · Equipe e repasse" Titulo="Profissionais"
                      Subtitulo="Quem atende, onde, em que horário e quem está fora.">
         <button type="button" class="botao" disabled="@(!PodeFecharAgenda)" title="@(PodeFecharAgenda ? null : "Seu acesso não permite fechar a agenda.")" @onclick="() => Fechar(null, null)"><Icone Nome="calendario" />Lançar folga ou férias</button>
