@@ -26,7 +26,7 @@
   function lerPendente() {
     try {
       const p = JSON.parse(localStorage.getItem(PENDENTE) || 'null');
-      if (p && typeof p.id === 'string' && Date.now() - Number(p.em) < PRAZO_PENDENTE) return p;
+      if (p && typeof p.id === 'string' && Number(p.em) <= Date.now() && Date.now() - Number(p.em) < PRAZO_PENDENTE) return p;
       if (p) localStorage.removeItem(PENDENTE);
     } catch { /* nada */ }
     return null;
@@ -130,12 +130,12 @@ dialog.assinatura-gestao .ag-acoes{display:flex;flex-wrap:wrap;gap:var(--space-2
     d.addEventListener('close', () => URL.revokeObjectURL(url));
     let arquivoPdf = null;
     try { arquivoPdf = new File([blob], arquivo, { type: 'application/pdf' }); } catch { /* navegador sem File */ }
-    if (arquivoPdf && navigator.canShare?.({ files: [arquivoPdf] })) botao(d, 'Compartilhar', false, async () => {
+    if (arquivoPdf && typeof navigator.share === 'function' && navigator.canShare?.({ files: [arquivoPdf] })) botao(d, 'Compartilhar', false, async () => {
       try { await navigator.share({ files: [arquivoPdf], title: arquivo }); }
       catch (e) { if (e?.name !== 'AbortError') throw new Error('Não foi possível compartilhar agora. Use Abrir PDF.'); }
     });
     if (ios) botao(d, 'Abrir PDF', false, async () => { location.assign(pdf(documento)); });
-    else botao(d, 'Baixar PDF', false, async () => {
+    botao(d, 'Baixar PDF', false, async () => {
       const a = document.createElement('a'); a.href = url; a.download = arquivo; document.body.appendChild(a); a.click(); a.remove();
     });
     botao(d, 'Fechar', true, async () => d.close());
