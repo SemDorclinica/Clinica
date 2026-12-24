@@ -46,6 +46,8 @@ public sealed class InfusaoExternaNaTela
     public string Volume { get; set; } = "";
     public string Tempo { get; set; } = "1h";
     public string? Mensagem { get; private set; }
+    /// <summary>D279: a frase da sessão escolhida, que a tela mostra junto do campo do médico. Sai ao trocar de sessão.</summary>
+    public string? AvisoDoMedico { get; private set; }
     public string? Alertas { get; private set; }
     public bool ConfirmouAlergia { get; set; }
     public bool Carregando { get; private set; }
@@ -105,9 +107,7 @@ public sealed class InfusaoExternaNaTela
     public void EscolherSessao(OpcaoSessaoInfusao? sessao)
     {
         Sessao = sessao;
-        var (medico, aviso) = MedicoDaSessao(sessao, Medicos, Medico, SessaoUsuario.Atual.ProfissionalId);
-        Medico = medico;
-        if (aviso is not null) Mensagem = aviso;
+        (Medico, AvisoDoMedico) = MedicoDaSessao(sessao, Medicos, Medico, SessaoUsuario.Atual.ProfissionalId);
     }
 
     /// <summary>D105: a frase de quando a sessão escolhida é de quem está registrando.</summary>

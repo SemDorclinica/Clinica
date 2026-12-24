@@ -50,6 +50,12 @@
                         }
                     </select>
                 </Campo>
+                @* D279: a frase fala deste campo e aparece junto dele; no pé da janela ela nascia abaixo da dobra.
+                   Ela só rola até a vista quando a pessoa escolheu a sessão, nunca ao abrir. *@
+                @if (_estado.AvisoDoMedico is { } avisoDoMedico)
+                {
+                    <div class="largo"><Aviso Tom="atencao" Texto="@avisoDoMedico" TrazerAVista="_escolheuSessao" /></div>
+                }
                 <Campo Rotulo="Orientação recebida fora do sistema" Classe="largo">
                     <textarea class="campo" rows="3" maxlength="2000" @bind="_estado.Orientacao"></textarea>
                 </Campo>
@@ -83,6 +89,7 @@
 
     private InfusaoExternaNaTela _estado = default!;
     private bool _salvando;
+    private bool _escolheuSessao;
 
     protected override void OnInitialized()
     {
@@ -103,8 +110,9 @@
 
     private void EscolherSessao(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out var i) && i >= 0 && i < _estado.Sessoes.Count)
-            _estado.EscolherSessao(_estado.Sessoes[i]);
+        if (!int.TryParse(e.Value?.ToString(), out var i) || i < 0 || i >= _estado.Sessoes.Count) return;
+        _escolheuSessao = true;
+        _estado.EscolherSessao(_estado.Sessoes[i]);
     }
 
     private void EscolherMedico(ChangeEventArgs e)
