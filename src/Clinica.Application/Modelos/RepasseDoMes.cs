@@ -49,10 +49,16 @@ public sealed record ItemDoRepasseDoMes(
     public DateOnly? NoRepasseDe { get; init; }
 
     /// <summary>
-    /// O repasse da guia que está em outro repasse (D250): fora do valor deste mês, e a Margem o desconta da receita da
-    /// própria sessão.
+    /// O repasse do que está em outro repasse, a guia (D250) ou o recebimento que chegou depois da apuração (D290): fora do
+    /// valor deste mês, e a Margem o desconta da receita da própria sessão.
     /// </summary>
     public decimal ValorNoOutroRepasse { get; init; }
+
+    /// <summary>
+    /// O que o paciente pagou por esta sessão e entrou em outro repasse (D290): fora da <see cref="Base"/>, que é só o que
+    /// este repasse paga. A Margem soma os dois, porque a receita é da sessão, e não do mês em que o repasse sai.
+    /// </summary>
+    public decimal BaseNoOutroRepasse { get; init; }
 }
 
 /// <summary>

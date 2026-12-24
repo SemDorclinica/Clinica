@@ -149,6 +149,52 @@ public sealed class RepasseDoMesPagoDepoisDaApuracaoTests : IDisposable
         (await LinhaAsync(Janeiro))!.Itens.Single().Valor.Should().Be(60m, "janeiro apurado continua mostrando o que pagou");
     }
 
+    /// <summary>
+    /// D290: a receita é da sessão. Paga depois da apuração, inteira ou em parte, ela conta na Margem do mês da sessão, com o
+    /// repasse que gerou, antes e depois de janeiro ser apurado; em dezembro com janeiro conta uma vez só.
+    /// </summary>
+    [Theory]
+    [InlineData(null, 220, 110)]
+    [InlineData(80, 220, 160)]
+    public async Task D290_a_margem_do_mes_da_sessao_conta_o_que_foi_pago_depois_da_apuracao(int? fixo, int receita, int repasse)
+    {
+        await PrepararAsync(fixo);
+        var emParte = await SessaoAsync("Ana Pagou em Duas", new DateOnly(2026, 12, 3));
+        var depois = await SessaoAsync("Bia Paga Depois", new DateOnly(2026, 12, 8));
+        await PagarAsync(emParte, 70m, new DateOnly(2026, 12, 3));
+        await ApurarAsync(Dezembro);
+        await PagarAsync(emParte, 30m, new DateOnly(2027, 1, 9));
+        await PagarAsync(depois, 120m, new DateOnly(2027, 1, 10));
+
+        async Task ConferirAsync(string quando)
+        {
+            foreach (var fim in new[] { new DateOnly(2026, 12, 31), new DateOnly(2027, 1, 31) })
+            {
+                _db.ChangeTracker.Clear();
+                var repo = new ClinicaRepositorio(_db);
+                var m = await new MargemService(repo, new EstoqueService(repo), _repasses).CalcularAsync(Dezembro, fim);
+                m.SessoesSemReceita.Should().Be(0, "as duas estão pagas ({0}, até {1})", quando, fim);
+                m.Total.Receita.Should().Be(receita, "{0}, até {1}", quando, fim);
+                m.Total.Repasse.Should().Be(repasse, "{0}, até {1}", quando, fim);
+            }
+        }
+
+        // O valor de cada repasse não muda: dezembro segue com o que a apuração dele pagou e janeiro paga só o que chegou
+        // depois, uma vez (D94 e D250). O fixo da Ana já saiu em dezembro.
+        async Task ConferirRepassesAsync()
+        {
+            (await LinhaAsync(Dezembro))!.Calculado.Should().Be(fixo ?? 35m);
+            (await LinhaAsync(Janeiro))!.Calculado.Should().Be(repasse - (fixo ?? 35m));
+            (await LinhaAsync(Fevereiro)).Should().BeNull("cada pagamento entra uma vez só");
+        }
+
+        await ConferirAsync("janeiro aberto");
+        await ConferirRepassesAsync();
+        (await ApurarAsync(Janeiro)).Valor.Should().Be(repasse - (fixo ?? 35m));
+        await ConferirAsync("janeiro apurado");
+        await ConferirRepassesAsync();
+    }
+
     [Fact]
     public async Task Cancelar_e_refazer_a_apuracao_nao_paga_duas_vezes_o_pagamento_que_outro_mes_ja_pagou()
     {

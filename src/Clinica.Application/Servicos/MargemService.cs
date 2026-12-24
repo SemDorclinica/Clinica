@@ -97,11 +97,11 @@ public sealed class MargemService(IClinicaRepositorio repo, EstoqueService estoq
             foreach (var linha in await repasse.DoMesAsync(mes, ct))
                 foreach (var item in linha.Itens.Where(x => x.Data >= inicio && x.Data <= fim))
                 {
-                    // A guia que o fechamento do mês dela não alcançou (D250) conta inteira no mês da sessão, o preço e o
-                    // repasse que ela gerou; no mês em que o repasse entra ela não conta de novo.
-                    if (item is { DeOutroMes: true, TipoCodigo: not null }) continue;
+                    // A guia que o fechamento do mês dela não alcançou (D250) e a particular paga depois dele (D290) contam
+                    // inteiras no mês da sessão, a receita e o repasse; no mês em que o repasse entra não contam de novo.
+                    if (item.DeOutroMes) continue;
                     itens.TryGetValue(item.AtendimentoId, out var soma);
-                    itens[item.AtendimentoId] = (soma.Base + item.Base, soma.Repasse + item.Valor + item.ValorNoOutroRepasse);
+                    itens[item.AtendimentoId] = (soma.Base + item.Base + item.BaseNoOutroRepasse, soma.Repasse + item.Valor + item.ValorNoOutroRepasse);
                 }
 
         var sessoes = new List<SessaoParaMargem>();

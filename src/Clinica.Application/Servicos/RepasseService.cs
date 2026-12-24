@@ -721,14 +721,15 @@ public sealed class RepasseService
             // Passos 2 e 3: cada pagamento entra uma vez só. O que outra apuração viva já pagou fica lá; com o
             // mês apurado, o que a apuração não pagou chegou depois dela e vai para o primeiro mês aberto.
             var aqui = new List<LancamentoFinanceiro>();
+            var emOutroRepasse = 0m;
             RepasseApurado? pagaEmOutra = null;
             DateOnly? entraEm = null;
             foreach (var l in pagamentos[atendimentoId])
             {
                 var chave = ItemRepasseApurado.ChaveDoPagamento(l.Id);
-                if (cobertura.PagaEmOutra(chave, apuracao) is { } outra) { pagaEmOutra ??= outra; continue; }
+                if (cobertura.PagaEmOutra(chave, apuracao) is { } outra) { pagaEmOutra ??= outra; emOutroRepasse += l.Valor; continue; }
                 if (apuracao is null || CoberturaDoRepasse.Cobre(apuracao, chave, PagoEm(l))) aqui.Add(l);
-                else entraEm ??= cobertura.MesDeEntrada(profissionalId, dia, PagoEm(l));
+                else { entraEm ??= cobertura.MesDeEntrada(profissionalId, dia, PagoEm(l)); emOutroRepasse += l.Valor; }
             }
             var motivo = aqui.Count > 0 ? null
                 : pagaEmOutra is not null ? Modelos.ContaDoRepasseDoMes.PagaNoRepasseDe(pagaEmOutra.Inicio)
@@ -741,10 +742,19 @@ public sealed class RepasseService
                     aqui, SessaoParticular.Eh(paciente, ag.Particular), dePacote.Contains(atendimentoId),
                     cobertura.FixoJaPago(profissionalId, atendimentoId, dia, pagamentos[atendimentoId], apuracao), motivo,
                     pacotePago) is { } item)
+            {
+                // D290: a receita da sessão que entrou em outro repasse; o fixo conta uma vez, aqui ou lá.
+                if (emOutroRepasse > 0m)
+                    item = item with
+                    {
+                        BaseNoOutroRepasse = emOutroRepasse,
+                        ValorNoOutroRepasse = regraP?.Valor(emOutroRepasse, item.Valor > 0m || pacotePago is not null) ?? 0m
+                    };
                 itens.Add(item.PartesGravadas.Any(p => p.Chave == chaveDaSessao) && FicouFora(cobertura, apuracao, chaveDaSessao, item)
                     ? ParaOPrimeiroMesAberto(cobertura, profissionalId, dia, item)
                     : item.Motivo is null || item.AguardandoPagamento ? item
                     : item with { NoRepasseDe = pagaEmOutra?.Inicio ?? entraEm ?? OutroMes(pacotePago, apuracao) });
+            }
         }
 
         // Passo 3: os pagamentos de sessões de meses JÁ APURADOS que chegaram depois da apuração e entram neste mês.
