@@ -71,6 +71,9 @@ public sealed class ChatDaEquipeBlazorTests : IDisposable
         return await escopo.ServiceProvider.GetRequiredService<IChatEquipeService>().EnviarAsync(autor.Id, conversa, new(texto));
     }
 
+    // Achar e acionar SEMPRE na fila da tela (await tela.InvokeAsync(() => tela.Find(...).Click())): o chat relê
+    // sozinho, e a releitura trocava o elemento entre o achar e o clicar (CI 21/12/2026) ou segurava a fila, e o
+    // teste lia a tela antes de o clique ser tratado (CI 24/12/2026).
     private static void Esperar(Func<bool> condicao, string oQue)
     {
         // O chat espera 2 s antes da primeira leitura (a abertura do app é da tela de trabalho).
@@ -94,11 +97,10 @@ public sealed class ChatDaEquipeBlazorTests : IDisposable
         tela.FindAll(".chat-conv.sistema").Should().ContainSingle("o sistema fica no topo da lista");
         tela.FindAll(".chat-linha button").Should().NotContain(b => b.TextContent.Contains("Arquivo"), "não se anexa arquivo ao sistema");
 
-        tela.FindAll(".chat-card-sug.compor .chat-chip").First(b => b.TextContent.Contains("Meus pedidos")).Click();
+        await tela.InvokeAsync(() => tela.FindAll(".chat-card-sug.compor .chat-chip").First(b => b.TextContent.Contains("Meus pedidos")).Click());
         Esperar(() => tela.Markup.Contains("Seus pedidos à recepção"), "o cartão da resposta");
         tela.FindAll(".chat-card").Should().NotBeEmpty();
 
-        // Achar e acionar na fila da tela: a lista relê sozinha e trocava o elemento entre um e outro (CI 21/12/2026).
         await tela.InvokeAsync(() => tela.FindAll(".chat-linha button").First(b => b.TextContent.Contains("Pedir à recepção")).Click());
         tela.Find(".chat-pop.pedido-recepcao").Should().NotBeNull();
         await tela.InvokeAsync(() => tela.FindAll(".chat-pedido-tipos .chat-chip").First(b => b.TextContent.Contains("Avisar o paciente")).Click());
@@ -160,35 +162,35 @@ public sealed class ChatDaEquipeBlazorTests : IDisposable
 
         // O laudo veio só pelo começo; "Ver inteiro" busca o resto.
         tela.Markup.Should().NotContain("Linha 80 do laudo");
-        tela.FindAll(".chat-rodape-longa button").First(b => b.TextContent.Contains("Ver inteiro")).Click();
+        await tela.InvokeAsync(() => tela.FindAll(".chat-rodape-longa button").First(b => b.TextContent.Contains("Ver inteiro")).Click());
         Esperar(() => tela.Markup.Contains("Linha 80 do laudo"), "o laudo inteiro");
 
         // @ abre a sugestão com as pessoas da conversa; escolher escreve a citação.
-        tela.Find("textarea.chat-campo").Input("Pode ver, @pa");
+        await tela.InvokeAsync(() => tela.Find("textarea.chat-campo").Input("Pode ver, @pa"));
         tela.FindAll(".chat-mencao").Select(b => b.TextContent.Trim()).Should().Contain(t => t.EndsWith("Paulo Lima"));
-        tela.FindAll(".chat-mencao").First(b => b.TextContent.Contains("Paulo Lima")).Click();
+        await tela.InvokeAsync(() => tela.FindAll(".chat-mencao").First(b => b.TextContent.Contains("Paulo Lima")).Click());
         tela.Find("textarea.chat-campo").GetAttribute("value").Should().Be("Pode ver, @Paulo ");
         tela.FindAll(".chat-mencoes").Should().BeEmpty();
 
         // Esc fecha a sugestão aberta, uma coisa de cada vez.
-        tela.Find("textarea.chat-campo").Input("@jo");
+        await tela.InvokeAsync(() => tela.Find("textarea.chat-campo").Input("@jo"));
         tela.FindAll(".chat-mencoes").Should().ContainSingle();
         await tela.InvokeAsync(() => tela.Instance.Escape());
         tela.FindAll(".chat-mencoes").Should().BeEmpty();
 
         // Enter envia a citação: a mensagem aparece e quem foi citado é avisado.
-        tela.Find("textarea.chat-campo").Input("@Paulo pode ver o exame?");
+        await tela.InvokeAsync(() => tela.Find("textarea.chat-campo").Input("@Paulo pode ver o exame?"));
         await tela.InvokeAsync(() => tela.Instance.EnviarPeloEnter());
         Esperar(() => tela.Markup.Contains("@Paulo pode ver o exame?"), "a mensagem enviada");
 
         // A busca acha sem acento e abre a conversa NA mensagem, destacada.
-        tela.Find("button[aria-label='Procurar nas mensagens']").Click();
-        tela.Find(".chat-busca input").Input("lucia");
+        await tela.InvokeAsync(() => tela.Find("button[aria-label='Procurar nas mensagens']").Click());
+        await tela.InvokeAsync(() => tela.Find(".chat-busca input").Input("lucia"));
         Esperar(() => tela.FindAll(".chat-resultado").Count == 1, "o resultado da busca");
-        tela.Find(".chat-resultado").Click();
+        await tela.InvokeAsync(() => tela.Find(".chat-resultado").Click());
         Esperar(() => tela.FindAll(".chat-historico").Count == 1, "a mensagem achada");
         tela.FindAll(".chat-m.achada").Should().ContainSingle().Which.TextContent.Should().Contain("O exame da Lúcia");
-        tela.Find(".chat-historico button").Click();
+        await tela.InvokeAsync(() => tela.Find(".chat-historico button").Click());
         Esperar(() => tela.FindAll(".chat-historico").Count == 0 && tela.Markup.Contains("@Paulo pode ver o exame?"), "a volta ao fim");
     }
 
@@ -240,7 +242,7 @@ public sealed class ChatDaEquipeBlazorTests : IDisposable
         var tela = ctx.RenderComponent<ChatDaEquipe>();
         Esperar(() => tela.Markup.Contains("bom dia"), "a conversa aberta");
 
-        tela.FindAll(".chat-linha button").First(b => b.TextContent.Contains("Ampliar")).Click();
+        await tela.InvokeAsync(() => tela.FindAll(".chat-linha button").First(b => b.TextContent.Contains("Ampliar")).Click());
         tela.FindAll(".chat-painel.ampliado").Should().ContainSingle("o próprio chat cresce");
         tela.FindAll(".modal-fundo, .chat-editor").Should().BeEmpty("nada de janela por cima do chat (ela ficava atrás do painel e escondia o Enviar)");
         tela.Find("textarea.chat-campo").GetAttribute("rows").Should().Be("14");
@@ -249,7 +251,7 @@ public sealed class ChatDaEquipeBlazorTests : IDisposable
         tela.Find(".chat-enviar").Should().NotBeNull("o Enviar continua à vista");
 
         // A sugestão de @ funciona ampliado (o campo é o mesmo).
-        tela.Find("textarea.chat-campo").Input("@pa");
+        await tela.InvokeAsync(() => tela.Find("textarea.chat-campo").Input("@pa"));
         tela.FindAll(".chat-mencoes").Should().ContainSingle();
         await tela.InvokeAsync(() => tela.Instance.Escape());
         await tela.InvokeAsync(() => tela.Instance.Escape());
@@ -272,7 +274,7 @@ public sealed class ChatDaEquipeBlazorTests : IDisposable
 
         // Aberto em janelinha, a janela tem a sua própria posição; ampliado, não usa nenhuma.
         await tela.InvokeAsync(() => tela.Instance.Posicionar("janela", 50, 60));
-        tela.Find(".chat-bola").Click();
+        await tela.InvokeAsync(() => tela.Find(".chat-bola").Click());
         Esperar(() => tela.FindAll(".chat-painel.janela").Count == 1, "a janelinha");
         tela.Find(".chat-painel").GetAttribute("style").Should().Contain("min(50px");
         await tela.InvokeAsync(() => tela.Instance.Posicionar("outra", 1, 1));
