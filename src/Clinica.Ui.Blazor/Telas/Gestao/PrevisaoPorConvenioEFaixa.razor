@@ -77,7 +77,7 @@
                 <button type="button" class="link" @onclick='() => IrAsync("demonstrativos-convenio")'>Ver por convênio<Icone Nome="direita" /></button>
             </Kpi>
             <Kpi Rotulo="Diferença" Valor="@Formato.Dinheiro(doMes.FaltaReceber)" Icone="cofre" Tom="@(doMes.FaltaReceber > 0m ? "aviso" : "sucesso")"
-                 Nota="@(doMes.PagoAlemDoPrevisto > 0m ? $"ainda a receber · {Formato.Dinheiro(doMes.PagoAlemDoPrevisto)} pago além do previsto, à parte" : "ainda a receber")" />
+                 Nota="@(PagoAParte(doMes) is { } aParte ? $"ainda a receber · {aParte}" : "ainda a receber")" />
             <Kpi Rotulo="@DemonstrativosDoMes.RotuloSemPreco" Valor="@doMes.SemPreco.ToString(Formato.PtBr)" Icone="alerta" Tom="@(doMes.SemPreco > 0 ? "aviso" : "neutro")" Nota="a parte sem preço fica fora da previsão" />
         </section>
 
@@ -141,7 +141,9 @@
                                 <td class="direita numero" data-rotulo="Atendimentos">@daTabela.Atendimentos</td>
                                 <td class="direita numero" data-rotulo="Previsto">@Formato.Dinheiro(daTabela.Previsto)</td>
                                 <td class="direita numero" data-rotulo="Recebido">@Formato.Dinheiro(daTabela.Recebido)</td>
-                                <td class="direita numero" data-rotulo="Diferença">@Formato.Dinheiro(daTabela.FaltaReceber)</td>
+                                @* D288: a conta é convênio a convênio; o pago a mais fica dito aqui, senão a coluna não soma este total. *@
+                                <td class="direita numero" data-rotulo="Diferença">@Formato.Dinheiro(daTabela.FaltaReceber)
+                                    @if (PagoAParte(daTabela) is { } pagoAParte) { <span class="secundario">@pagoAParte</span> }</td>
                                 <td></td>
                             </tr>
                         </tfoot>
@@ -213,6 +215,10 @@
         // D68: o pago além do previsto não é selo de quitado (verde): é dinheiro à parte, sem previsto para comparar.
         _ => "neutro"
     };
+
+    /// <summary>O que um convênio pagou além do previsto, fora da diferença: a mesma frase no cartão e no total.</summary>
+    private static string? PagoAParte(TotaisDaPrevisao t)
+        => t.PagoAlemDoPrevisto > 0m ? $"{Formato.Dinheiro(t.PagoAlemDoPrevisto)} pago além do previsto, à parte" : null;
 
     private static string Reais(double v) => Formato.Dinheiro((decimal)v);
 

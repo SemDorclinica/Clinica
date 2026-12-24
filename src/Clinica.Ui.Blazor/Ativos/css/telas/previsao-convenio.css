@@ -5,6 +5,7 @@
 @media (max-width:720px){.previsao-convenio .previsao-graficos{grid-template-columns:1fr}}
 /* O total é td para virar cartão no celular (D284); na tabela larga ele guarda o desenho de sempre, o do cabeçalho. */
 .previsao-convenio tfoot td{font-weight:600}
+.previsao-convenio tfoot .secundario{font-weight:400}
 @media (min-width:641px){
   .previsao-convenio tfoot td{background:var(--cinza-50);color:var(--texto-secundario);font-size:var(--text-small-size);border-bottom-color:var(--borda)}
 }
