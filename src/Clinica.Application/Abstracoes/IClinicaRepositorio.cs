@@ -1657,6 +1657,13 @@ public interface IClinicaRepositorio
         string termo, int teto, CancellationToken ct = default);
 
     /// <summary>
+    /// Estes atendimentos, com o paciente e os códigos, estornados inclusive: a lista do repasse fechado mostra o que ele
+    /// pagou mesmo que a sessão tenha mudado depois (D293). Leitura pura, sem rastreio.
+    /// </summary>
+    Task<IReadOnlyList<Atendimento>> AtendimentosPorIdAsync(
+        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default);
+
+    /// <summary>
     /// Tudo o que há sobre UM atendimento, para a ficha dele: o horário com quem atendeu, o
     /// dinheiro (ligado à sessão OU a uma guia dela, cancelado inclusive), o pacote debitado,
     /// o insumo e SE há evolução (nunca o conteúdo). Leitura pura, sem rastreio.

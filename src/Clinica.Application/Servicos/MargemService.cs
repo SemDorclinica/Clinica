@@ -99,9 +99,11 @@ public sealed class MargemService(IClinicaRepositorio repo, EstoqueService estoq
                 {
                     // A guia que o fechamento do mês dela não alcançou (D250) e a particular paga depois dele (D290) contam
                     // inteiras no mês da sessão, a receita e o repasse; no mês em que o repasse entra não contam de novo.
-                    if (item.DeOutroMes) continue;
+                    if (item.DeOutroMes || item.SoNoFechamento) continue;
                     itens.TryGetValue(item.AtendimentoId, out var soma);
-                    itens[item.AtendimentoId] = (soma.Base + item.Base + item.BaseNoOutroRepasse, soma.Repasse + item.Valor + item.ValorNoOutroRepasse);
+                    // D293: a receita é a de hoje, como na DRE, mesmo quando o fechamento gravou outra; o repasse é o gravado.
+                    itens[item.AtendimentoId] = (soma.Base + (item.BaseDeHoje ?? item.Base) + item.BaseNoOutroRepasse,
+                        soma.Repasse + item.Valor + item.ValorNoOutroRepasse);
                 }
 
         var sessoes = new List<SessaoParaMargem>();

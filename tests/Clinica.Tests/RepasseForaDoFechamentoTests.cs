@@ -15,6 +15,8 @@ namespace Clinica.Tests;
 /// fechamento não entravam em repasse nenhum, e a lista de dezembro as mostrava com valor, sem bater com o apurado. A
 /// regra é a da D94 para o recebimento atrasado: entram uma vez só, no primeiro mês aberto a partir do mês da sessão, com
 /// a regra e o preço do dia dela; a linha do mês fechado diz para onde foram e não soma. Um teste por caso da decisão.
+/// D293 (24/12/2026): e a lista do mês fechado é o que o fechamento gravou, somando o valor fechado, mesmo que o mês da
+/// sessão seja reaberto ou que a sessão, a regra ou o preço mudem depois.
 /// </summary>
 public sealed class RepasseForaDoFechamentoTests : IDisposable
 {
@@ -352,7 +354,14 @@ public sealed class RepasseForaDoFechamentoTests : IDisposable
 
         (await LinhaAsync(Janeiro)).Should().BeNull();
         var dezembro = (await LinhaAsync(Dezembro))!;
-        dezembro.Itens.Should().ContainSingle().Which.Motivo.Should().Be("Paga no repasse de dezembro de 2026");
+        // D293: a guia fica com R$ 0,00 e o motivo, e o recebimento que o fechamento pagou soma ao lado dela. Antes a lista
+        // tinha só a guia: somava R$ 0,00 com R$ 60,00 fechados.
+        dezembro.Itens.Should().HaveCount(2);
+        dezembro.Itens.Single(i => i.TipoCodigo is not null).Should().Match<ItemDoRepasseDoMes>(i =>
+            i.Valor == 0m && i.Motivo == "Paga no repasse de dezembro de 2026");
+        dezembro.Itens.Single(i => i.TipoCodigo is null).Should().Match<ItemDoRepasseDoMes>(i =>
+            i.Base == 200m && i.Valor == 60m && i.Motivo == null && i.Nota == "Paga neste fechamento; a sessão mudou depois");
+        dezembro.Sessoes.Should().Be(1, "é uma sessão só");
         dezembro.ForaDoFechamento.Should().BeEmpty("foi paga neste mesmo repasse");
     }
 
@@ -408,6 +417,157 @@ public sealed class RepasseForaDoFechamentoTests : IDisposable
         }
     }
 
+    // ── D293: a lista do mês fechado é o que o fechamento gravou ──────────────────────────────────────────────────
+
+    /// <summary>A lista do mês fechado: soma o valor fechado e traz cada chave gravada uma vez, com a base e o valor dela.</summary>
+    private async Task<LinhaDoRepasseDoMes> ConferirFechadoAsync(DateOnly mes, string quando)
+    {
+        var linha = (await LinhaAsync(mes))!;
+        linha.Should().NotBeNull("o fechamento pagou ({0})", quando);
+        var gravados = linha.Apuracao!.Itens.Where(i => i.CanceladoEm is null).ToList();
+        linha.Itens.Sum(i => i.Valor).Should().Be(linha.Apuracao.Valor, "a lista soma o valor fechado ({0})", quando);
+        linha.Itens.SelectMany(i => i.PartesGravadas).Select(p => (p.Chave, p.Base, p.Valor))
+            .Should().BeEquivalentTo(gravados.Select(i => (i.Chave, i.Base, i.Valor)), "cada item gravado aparece uma vez ({0})", quando);
+        return linha;
+    }
+
+    /// <summary>
+    /// A Margem e a DRE do mesmo mês: a mesma receita por pagador e, quando nada da sessão saiu no repasse de outro mês, o
+    /// mesmo repasse (a Margem conta no mês da sessão o que a DRE conta no mês em que o repasse sai, D290).
+    /// </summary>
+    private async Task ConferirMargemEDreAsync(DateOnly mes, string quando, bool comRepasse = true)
+    {
+        _db.ChangeTracker.Clear();
+        var repo = new ClinicaRepositorio(_db);
+        var margem = await new MargemService(repo, new EstoqueService(repo), _repasses).SessoesAsync(mes, mes.AddMonths(1).AddDays(-1));
+        var dre = await new DreGerencialService(repo, new ValorDoAtendimentoService(repo, new PrecoConvenioService(repo)), _repasses)
+            .CalcularAsync(mes.Year, mes.Month);
+        dre.Pagadores.Where(p => p.Atendimentos > 0).Select(p => (p.Nome, p.Receita, comRepasse ? p.Repasse : 0m)).Should().BeEquivalentTo(
+            margem.GroupBy(s => s.Pagador).Select(g => (g.Key, g.Sum(s => s.Receita), comRepasse ? g.Sum(s => s.Repasse) : 0m)), "{0}", quando);
+    }
+
+    [Theory]
+    [InlineData(null, 23.5)]
+    [InlineData(60, 60)]
+    public async Task D293_reabrir_o_mes_da_sessao_nao_tira_a_sessao_da_lista_do_mes_que_a_pagou(int? fixo, double pago)
+    {
+        await PrepararAsync(fixo, fixo is null ? 50m : null);
+        var fechamento = await FecharDezembroAsync();
+        var sessao = await SessaoAsync("Bia Paga Depois TESTE", new DateOnly(2026, 12, 8), particular: true);
+        await PagarAsync(sessao, 47m, new DateOnly(2027, 1, 10));
+        var valor = (decimal)pago;
+        (await ApurarAsync(Janeiro)).Valor.Should().Be(valor);
+        await ConferirFechadoAsync(Janeiro, "dezembro fechado");
+        await ConferirMargemEDreAsync(Dezembro, "dezembro fechado", comRepasse: false);
+
+        await _repasses.CancelarApuracaoAsync(fechamento.Id, "refazer", "gerente");
+        var janeiro = await ConferirFechadoAsync(Janeiro, "dezembro reaberto");
+        janeiro.Itens.Should().ContainSingle().Which.Should().Match<ItemDoRepasseDoMes>(i =>
+            i.AtendimentoId == sessao.Id && i.Base == 47m && i.Valor == valor && i.DeOutroMes && !i.SoNoFechamento
+            && i.Nota == "Paga depois da apuração de dezembro de 2026", "antes a lista ficava vazia com o valor fechado");
+        (await LinhaAsync(Dezembro))!.Itens.Single(i => i.AtendimentoId == sessao.Id).Motivo.Should().Be("Paga no repasse de janeiro de 2027");
+        await ConferirMargemEDreAsync(Dezembro, "dezembro reaberto", comRepasse: false);
+        await ConferirMargemEDreAsync(Janeiro, "dezembro reaberto");
+
+        await ApurarAsync(Dezembro);
+        (await ConferirFechadoAsync(Janeiro, "dezembro refeito")).Apuracao!.Valor.Should().Be(valor, "refazer dezembro não muda janeiro");
+        await ConferirFechadoAsync(Dezembro, "dezembro refeito");
+        await ConferirMargemEDreAsync(Dezembro, "dezembro refeito", comRepasse: false);
+    }
+
+    [Fact]
+    public async Task D293_reabrir_o_mes_da_guia_e_do_pacote_tambem_nao_os_tira_da_lista()
+    {
+        await PrepararAsync(fixo: 60m);
+        var fechamento = await FecharDezembroAsync();
+        await SessaoDePacoteAsync("Bia Pacote TESTE", Dia);
+        await GuiaDeConvenioAsync("Caio Guia TESTE", Dia);
+        await ApurarAsync(Janeiro);
+
+        await _repasses.CancelarApuracaoAsync(fechamento.Id, "refazer", "gerente");
+
+        (await ConferirFechadoAsync(Janeiro, "dezembro reaberto")).Itens.Should().HaveCount(2)
+            .And.OnlyContain(i => i.DeOutroMes && !i.SoNoFechamento && i.Valor == 60m && i.Nota!.Contains("Ficou fora do fechamento de dezembro de 2026"));
+        await ConferirMargemEDreAsync(Dezembro, "dezembro reaberto", comRepasse: false);
+    }
+
+    [Fact]
+    public async Task D293_mudar_a_regra_e_o_preco_depois_nao_refaz_a_conta_do_mes_fechado()
+    {
+        await PrepararAsync(percentual: 50m);
+        var paga = await SessaoAsync("Bia Particular TESTE", Dia, particular: true);
+        await PagarAsync(paga, 200m, Dia);
+        await FecharDezembroAsync();
+        await _db.RegrasRepasse.ExecuteUpdateAsync(s => s.SetProperty(r => r.Percentual, 10m));
+        await _db.PrecosConvenio.ExecuteUpdateAsync(s => s.SetProperty(p => p.Valor, 300m));
+
+        var dezembro = await ConferirFechadoAsync(Dezembro, "regra e preço novos");
+        dezembro.Apuracao!.Valor.Should().Be(150m, "50% de R$ 100,00 e de R$ 200,00");
+        var guia = dezembro.Itens.Single(i => i.TipoCodigo is not null);
+        guia.Should().Match<ItemDoRepasseDoMes>(i => i.Base == 100m && i.Valor == 50m && i.BaseDeHoje == 300m);
+        dezembro.Itens.Should().OnlyContain(i => i.Regra == dezembro.Apuracao.RegraDescricao, "a lista mostra o valor que pagou, e não o de hoje");
+        // A receita é a de hoje nas duas telas, e o repasse é o que foi pago.
+        await ConferirMargemEDreAsync(Dezembro, "regra e preço novos");
+    }
+
+    [Theory]
+    [InlineData("estornada", "Paga neste fechamento; a sessão foi estornada depois")]
+    [InlineData("recebimento cancelado", "Paga neste fechamento; a sessão mudou depois")]
+    [InlineData("outro profissional", "Paga neste fechamento; a sessão mudou depois")]
+    [InlineData("marco depois", null)]
+    public async Task D293_a_sessao_que_mudou_depois_continua_na_lista_do_fechamento(string mudanca, string? nota)
+    {
+        await PrepararAsync(percentual: 50m);
+        var sessao = await SessaoAsync("Bia Mudou TESTE", Dia, particular: true);
+        await PagarAsync(sessao, 80m, Dia);
+        await ApurarAsync(Dezembro);
+
+        switch (mudanca)
+        {
+            case "estornada":
+                await _db.Atendimentos.Where(a => a.Id == sessao.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.EstornadoEm, new DateTime(2027, 1, 4)));
+                break;
+            case "recebimento cancelado":
+                await _db.Lancamentos.Where(l => l.AtendimentoId == sessao.Id).ExecuteUpdateAsync(s => s.SetProperty(l => l.Status, StatusLancamento.Cancelado));
+                break;
+            case "outro profissional":
+                var outro = new Profissional { Nome = "Dra. Outra TESTE", RegistroConselho = "CRM-RJ 2" };
+                _db.Add(outro);
+                await _db.SaveChangesAsync();
+                await _db.Agendamentos.Where(a => a.AtendimentoId == sessao.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.ProfissionalId, outro.Id));
+                break;
+            default:
+                _db.Configuracoes.Add(new ConfiguracaoGlobal { Chave = RepasseService.ChaveRecebidosDesde, Valor = "2027-01-01" });
+                await _db.SaveChangesAsync();
+                break;
+        }
+        _db.ChangeTracker.Clear();
+
+        var linhas = await _repasses.DoMesAsync(Dezembro);
+        var dezembro = linhas.Single(l => l.ProfissionalId == _profissional);
+        dezembro.Itens.Sum(i => i.Valor).Should().Be(40m).And.Be(dezembro.Apuracao!.Valor);
+        var pago = dezembro.Itens.Single(i => i.Valor == 40m);
+        pago.Should().Match<ItemDoRepasseDoMes>(i => i.Base == 80m && i.Paciente == "Bia Mudou TESTE" && i.Data == Dia && !i.DeOutroMes && i.Motivo == null);
+        pago.Nota.Should().Be(nota);
+        dezembro.Sessoes.Should().Be(mudanca is "estornada" or "outro profissional" ? 0 : 1, "a lista mostra o que pagou sem contar sessão a mais");
+        await ConferirMargemEDreAsync(Dezembro, mudanca);
+    }
+
+    [Fact]
+    public async Task O_banco_devolve_os_atendimentos_pelo_numero_com_os_estornados()
+    {
+        await PrepararAsync(percentual: 50m);
+        var estornada = await GuiaDeConvenioAsync("Ana Estornada TESTE", Dia);
+        var outra = await GuiaDeConvenioAsync("Bia Fora TESTE", Dia);
+        await _db.Atendimentos.Where(a => a.Id == estornada.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.EstornadoEm, new DateTime(2027, 1, 4)));
+
+        var lidos = await _repo.AtendimentosPorIdAsync([estornada.Id]);
+        lidos.Should().ContainSingle().Which.Should().Match<Atendimento>(a =>
+            a.Id == estornada.Id && a.Estornado && a.Paciente!.Nome == "Ana Estornada TESTE" && a.Codigos.Count == 1);
+        (await _repo.AtendimentosPorIdAsync([])).Should().BeEmpty();
+        lidos.Should().NotContain(a => a.Id == outra.Id);
+    }
+
     [Fact]
     public async Task O_banco_devolve_so_as_sessoes_que_nenhuma_apuracao_viva_pagou()
     {
@@ -430,6 +590,9 @@ public sealed class RepasseForaDoFechamentoTests : IDisposable
     {
         ContaDoRepasseDoMes.ForaDesteFechamento(Janeiro, 1).Should().Be("1 sessão tem valor fora deste fechamento: vai no repasse de janeiro de 2027");
         ContaDoRepasseDoMes.ForaDesteFechamento(Janeiro, 3).Should().Be("3 sessões têm valor fora deste fechamento: vai no repasse de janeiro de 2027");
+        ContaDoRepasseDoMes.ValorDoFechamento("50% da receita").Should().Be("50% da receita");
+        foreach (var varios in new[] { null, "", "—", "3 valores diferentes" })
+            ContaDoRepasseDoMes.ValorDoFechamento(varios).Should().Be("valor do fechamento");
         ContaDoRepasseDoMes.PagasDepoisDaApuracao(1).Should().Be("1 sessão de mês já fechado, que ficou fora daquele fechamento");
         ContaDoRepasseDoMes.PagasDepoisDaApuracao(2).Should().Be("2 sessões de meses já fechados, que ficaram fora daqueles fechamentos");
     }
