@@ -59,7 +59,9 @@ O merge na `main` que mexe no portal publica aqui sozinho (`docs/deploy-automati
    `verificar-continuidade-hml.py` (dentro do pacote) roda o aceite com a credencial
    `/etc/clinica-posto-hml/aceite-hml.json`. Os relatórios `<pacote>-hml.json` e
    `<pacote>-aceite-hml.json` ficam em `/home/clinica-admin/tablet-stage`;
-3. a produção (`portal-promover`) só aceita um pacote que tenha os dois relatórios do mesmo SHA-256.
+3. a produção (`portal-promover`) só aceita um pacote que tenha os dois relatórios do mesmo SHA-256, e antes
+   dele aplica no banco `clinica` as migrations que faltam, com o mesmo migrador deste ensaio
+   (`docs/deploy-automatico.md`, "Migration na produção").
 
 Sem a credencial do aceite, o passo 2 falha com "falta /etc/clinica-posto-hml/aceite-hml.json" e a
 produção não recebe nada novo. O stage guarda os 3 pacotes aceitos mais novos.
@@ -121,7 +123,7 @@ ensaio da migration rodava como superusuário, então um `42501` que a produçã
 | dono do banco e das tabelas das migrations | `clinica` | `clinica-desktop-hml` |
 | senha | cofre da produção | `/etc/clinica-desktop-hml/desktop.env` (root, 0600), gerada na VPS |
 | entrada | `hostssl` com certificado de cliente | `127.0.0.1` (o `pg_hba` já aceita com senha); de fora, túnel SSH |
-| quem migra no ensaio | o app que abre primeiro | `PrepararHomologacao migrar`, com `SET ROLE` no dono do `__EFMigrationsHistory` |
+| quem migra | a publicação (`clinica-deploy migrar-producao`) ou, se abrir antes, o primeiro app novo; os dois como `clinica` | `PrepararHomologacao migrar`, com `SET ROLE` no dono do `__EFMigrationsHistory` |
 | gestão | `clinica-gestao` | `clinica-gestao-hml`, já no mínimo (`deploy/gestao/gestao-privilegio-minimo.sql`) |
 
 **Preparo (root na VPS, de um clone da `main`), e de novo depois de recriar a homologação:**

@@ -10,6 +10,7 @@
 # de homologação do mesmo SHA-256.
 #
 #   clinica-deploy migrar-hml     <preparar-hml-XXXXXXXXXXXX.tar.gz> <sha256>  (o ensaio da migration)
+#   clinica-deploy migrar-producao <preparar-hml-XXXXXXXXXXXX.tar.gz> <sha256> (a migration na produção, com backup)
 #   clinica-deploy portal-hml     <tablet-continuidade-….tar.gz> <sha256>     (homologação + aceite)
 #   clinica-deploy portal-promover <tablet-continuidade-….tar.gz> <sha256>    (produção: o pacote aceito)
 #   clinica-deploy gestao         <gestao-web-….tar.gz> <sha256>
@@ -20,7 +21,7 @@
 # motivo escrito — python3 atualizar-posto.py producao … --pular-hml "<motivo>" (fica no relatório).
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "rode com sudo" >&2; exit 1; }
-[ $# -eq 3 ] || { echo "uso: clinica-deploy migrar-hml|portal-hml|portal-promover|gestao|gestao-hml|site arquivo.tar.gz sha256" >&2; exit 2; }
+[ $# -eq 3 ] || { echo "uso: clinica-deploy migrar-hml|migrar-producao|portal-hml|portal-promover|gestao|gestao-hml|site arquivo.tar.gz sha256" >&2; exit 2; }
 alvo="$1"; arquivo="$2"; sha="$3"
 [[ "$sha" =~ ^[a-f0-9]{64}$ ]] || { echo "sha256 inválido" >&2; exit 2; }
 stage=/home/clinica-deploy/stage
@@ -49,19 +50,58 @@ guardar_relatorio() {
   return 0
 }
 
+# O PrepararHomologacao do pacote, em "$exe". O postgres só LÊ e executa (o dono é root): o socket local dele é
+# o único acesso ao banco.
+extrair_migrador() {
+  [[ "$nome" =~ ^preparar-hml-[a-f0-9]{12}\.tar\.gz$ ]] || { echo "nome do migrador inválido" >&2; exit 2; }
+  trabalho="$(mktemp -d)"; trap 'rm -rf "$trabalho"' EXIT
+  tar -xzf "$origem" -C "$trabalho" --no-same-owner --no-same-permissions
+  exe="$(find "$trabalho" -maxdepth 2 -type f -name PrepararHomologacao | head -1)"
+  [ -n "$exe" ] || { echo "PrepararHomologacao ausente no pacote" >&2; exit 2; }
+  chown -R root:root "$trabalho"; chmod -R a+rX,go-w "$trabalho"; chmod 0755 "$exe"
+}
+migrador() { runuser -u postgres -- env TZ=America/Sao_Paulo "$exe" "$@"; }
+
+# O dump do banco inteiro antes da migration, conferido (o pg_restore lê o índice e acha o histórico). Sem ele não
+# se migra. Fica em /var/backups/clinica-migracao-<data>/clinica.dump, só do root; ninguém o apaga sozinho.
+backup_producao() {
+  local pasta tamanho livre
+  tamanho="$(runuser -u postgres -- psql -p 45432 -d "$banco" -XAtc 'SELECT pg_database_size(current_database())')"
+  livre="$(df --output=avail -B1 /var/backups | tail -1 | tr -dc '0-9')"
+  # O dump comprimido é menor que o banco; a folga de 2G é do Postgres, que para se o disco enche.
+  [ "$livre" -gt $((tamanho + 2147483648)) ] || { echo "espaço insuficiente em /var/backups para o backup (livre: $livre, banco: $tamanho bytes)" >&2; exit 1; }
+  pasta="/var/backups/clinica-migracao-$(date +%Y%m%d-%H%M%S)"
+  (umask 077; mkdir "$pasta"; runuser -u postgres -- pg_dump -p 45432 --lock-wait-timeout=15000 -Fc -d "$banco" > "$pasta/$banco.dump"
+   pg_restore --list "$pasta/$banco.dump" > "$pasta/conteudo.txt")
+  grep -q 'TABLE DATA public __EFMigrationsHistory' "$pasta/conteudo.txt" || { echo "o backup não confere: $pasta" >&2; exit 1; }
+  echo "PRODUCAO_BACKUP; arquivo=$pasta/$banco.dump; bytes=$(stat -c %s "$pasta/$banco.dump")"
+}
+
 case "$alvo" in
   migrar-hml)
     conferir_origem
-    [[ "$nome" =~ ^preparar-hml-[a-f0-9]{12}\.tar\.gz$ ]] || { echo "nome do migrador inválido" >&2; exit 2; }
     banco="$(banco_hml)"
-    trabalho="$(mktemp -d)"; trap 'rm -rf "$trabalho"' EXIT
-    tar -xzf "$origem" -C "$trabalho" --no-same-owner --no-same-permissions
-    exe="$(find "$trabalho" -maxdepth 2 -type f -name PrepararHomologacao | head -1)"
-    [ -n "$exe" ] || { echo "PrepararHomologacao ausente no pacote" >&2; exit 2; }
-    # O postgres só LÊ e executa (o dono é root): o socket local dele é o único acesso ao banco.
-    chown -R root:root "$trabalho"; chmod -R a+rX,go-w "$trabalho"; chmod 0755 "$exe"
-    # Só o banco de homologação: o próprio PrepararHomologacao recusa outro nome.
-    runuser -u postgres -- env TZ=America/Sao_Paulo "$exe" migrar "$banco"
+    extrair_migrador
+    # Só o banco de homologação: o próprio PrepararHomologacao recusa outro nome neste modo.
+    migrador migrar "$banco"
+    ;;
+  migrar-producao)
+    # A PRODUÇÃO, antes de trocar o portal e a gestão: as migrations do pacote aceito na homologação. Qualquer
+    # falha sai com erro ANTES do portal-promover, e a web que está no ar continua. Nada é desfeito sozinho
+    # depois de aplicado: as migrations só acrescentam, e a web e os apps antigos seguem com o banco à frente.
+    conferir_origem
+    banco=clinica
+    extrair_migrador
+    migrador pendentes-producao "$banco" | tee "$trabalho/pendentes.log"
+    faltam="$(sed -nE 's/^PRODUCAO_PENDENTES; total=([0-9]+);.*/\1/p' "$trabalho/pendentes.log")"
+    [ -n "$faltam" ] || { echo "o migrador não informou as pendentes" >&2; exit 1; }
+    # Sem pendente (o caso comum), nem backup nem espera pela trava.
+    if [ "$faltam" -gt 0 ]; then
+      backup_producao
+      migrador migrar-producao "$banco"
+    else
+      echo "PRODUCAO_MIGRADA; aplicadas_agora=0; nada a fazer"
+    fi
     ;;
   portal-hml)
     conferir_origem

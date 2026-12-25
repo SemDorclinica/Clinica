@@ -7,6 +7,8 @@
 >   (ambiente `producao`) e **depois das 18h** (seg–sex), salvo urgência com motivo escrito. Ela não
 >   compila nada: **promove o último pacote aceito na homologação**. O `--pular-hml` saiu do caminho
 >   automático; a VPS recusa a produção sem os dois relatórios de homologação do mesmo SHA-256.
+> - A produção aplica **a migration antes de trocar a web**, com backup, e para se algo falhar
+>   (seção "Migration na produção"). Antes, quem mudava o banco era o primeiro app aberto na clínica.
 > - O **site público** continua sozinho, a cada 15 min.
 >
 > Antes: nov/2026, o merge publicava o portal e a gestão direto na produção, com `--pular-hml`;
@@ -33,7 +35,9 @@ flowchart LR
   R[Run workflow: producao] --> K[candidato: último aceite]
   A --> K
   K --> D[aprovacao: dono + 18h]
-  D --> P[portal-promover + gestão]
+  D --> B[migrar-producao: backup + migration]
+  B --> P[portal-promover + gestão]
+  B -. falhou .-> X[para: a web no ar continua]
 ```
 
 1. **Há o que publicar?** Lê a `main` e o `publicado` do `clinica-site`. Sem o secret `VPS_DEPLOY`, não
@@ -47,12 +51,14 @@ flowchart LR
      `verificar-continuidade-hml.py` com a credencial `/etc/clinica-posto-hml/aceite-hml.json`. O
      aceite antigo do mesmo pacote é apagado **antes**, então um aceite que falha não deixa aprovação velha;
    - verde: o artefato **`aprovado-hml`** (30 dias) guarda o commit, o portal aceito (nome + SHA-256),
-     o pacote da gestão e a migration mais nova do commit.
+     o pacote da gestão, o migrador do ensaio (nome + SHA-256) e a migration mais nova do commit.
 3. **Produção** (alvo `producao`):
    - **candidato:** acha o último `aprovado-hml` da `main` e mostra o commit no resumo. Se a `main` andou
      depois dele, avisa — para levar o mais novo, rode antes com alvo `homologacao`;
    - **aprovação:** o job `aprovacao` usa o ambiente `producao` (o GitHub espera o dono aprovar) e
      confere a janela das 18h. Fica num job próprio para a espera não segurar a VPS;
+   - **banco:** `clinica-deploy migrar-producao` aplica as migrations que faltam, com backup antes
+     (seção "Migration na produção"). Falhou, o job para aqui: portal e gestão não são trocados;
    - **publicar:** `clinica-deploy portal-promover` usa o pacote que **já está** no stage da homologação
      (nada é copiado do GitHub) e o `atualizar-posto.py producao` confere os relatórios de homologação
      do mesmo SHA-256. A gestão é a do artefato, conferida pelo SHA-256. Na VPS: backup, troca do
@@ -62,15 +68,78 @@ flowchart LR
    `clinica-deploy site` roda o `infra/atualizar.py` do `clinica-site`: confere cada arquivo pelo
    manifesto, prepara `releases/<commit>`, troca o `current` e volta ao anterior se o Nginx não responder.
 
-Um site público que falhou é tentado de novo na janela seguinte de 6 h (ou já, com Run workflow). A
-**migration da produção** continua saindo pelo release do app (o Gerente aplica ao abrir); o que mudou é
-que ela já rodou antes no banco de homologação. Se o portal precisar de tabela que ainda não existe, o
+Um site público que falhou é tentado de novo na janela seguinte de 6 h (ou já, com Run workflow). Se o portal precisar de tabela que ainda não existe, o
 atualizador recusa e nada muda. A gestão entra depois de `deploy/vps/instalar-gestao.sh` (uma vez, como
 root, com o portal novo no ar) e de uma rota `^/gestao` no túnel acima da do portal; até lá, o deploy a pula.
 
 **Faxina do stage da homologação:** cada publicação de homologação mantém os **3 pacotes aceitos mais
 novos** (e os relatórios deles) em `/home/clinica-admin/tablet-stage`; a produção apaga o pacote que
 promoveu. Um aceite com mais de 3 merges de idade não pode mais ser promovido: rode `homologacao` de novo.
+
+## Migration na produção (dez/2026)
+
+**O problema:** a publicação trocava o portal e a gestão sem olhar o banco, e a migration esperava o
+primeiro app novo abrir. Até lá, a gestão nova ficava no ar pedindo uma tabela que ainda não existia.
+
+**Agora**, no job `producao`, antes do portal e da gestão, com o **mesmo migrador** (SHA-256) que fez o ensaio
+na homologação, `clinica-deploy migrar-producao`:
+
+1. pergunta quantas migrations faltam. Nenhuma: segue, sem backup e sem esperar nada;
+2. faz o **backup** do banco inteiro em `/var/backups/clinica-migracao-<data>/clinica.dump` (só o root lê) e
+   confere que ele abre. Sem espaço ou com o dump falho, para. Se uma tabela estiver presa por mais
+   de 15 s, o backup também desiste, e nada é migrado nem trocado;
+3. aplica **como o dono das tabelas** (`SET ROLE` para o dono do `__EFMigrationsHistory`, o `clinica`), nunca
+   como superusuário: a tabela nova nasce do mesmo dono de sempre, e a gestão ganha o acesso pelo
+   `ALTER DEFAULT PRIVILEGES` do `papel-gestao.sql`;
+4. usa a **mesma trava dos apps** (`727411`). Espera até 2 minutos; sem ela, não migra (os apps seguem sem a
+   trava depois de 60 s, porque lá há alguém esperando a tela);
+5. aplica **todas as pendentes ou nenhuma**, numa transação só, e desiste se uma tabela estiver presa por mais
+   de 15 s. O ensaio da homologação passa pelo mesmo código.
+
+**Os apps antigos abertos** continuam funcionando com o banco à frente: as migrations só acrescentam
+(`tools/verificar-suite.py` acusa a destrutiva), e o app só olha as que conhece. É o que já acontecia quando um
+posto abria a versão nova antes dos outros. O app novo que abrir depois não acha nada pendente; se abrir antes,
+ele migra e a publicação é que não acha.
+
+**O que dá e o que não dá para desfazer:**
+
+| Quando falha | O banco | A web |
+|---|---|---|
+| antes ou durante a migration | fica como estava | não é trocada |
+| depois da migration (o portal ou a gestão não sobe) | fica **à frente**; ninguém o volta sozinho | o serviço que falhou volta ao release anterior, que funciona com o banco à frente |
+
+Voltar o banco é restaurar o `clinica.dump` à mão, como root, com a clínica parada: **perde o que foi gravado
+depois do backup**. É para dado estragado, não para tela com erro; tela se conserta com outra versão.
+
+**Instalar uma vez, antes da primeira produção com este fluxo** (como root na VPS, de um clone da `main`
+atualizada; o sudoers não muda e o `preparar-vps.sh` **não** serve, porque troca a chave do deploy):
+
+```bash
+cp -a /usr/local/sbin/clinica-deploy /root/clinica-deploy.antes
+install -m 0755 -o root -g root deploy/vps/clinica-deploy /usr/local/sbin/clinica-deploy
+```
+
+Sem isso, o alvo `producao` para com "clinica-deploy da VPS desatualizado" e nada é trocado. A homologação
+continua funcionando com o comando antigo.
+
+**Voltar atrás:** reverter o PR e esperar a homologação ficar verde (o aceite volta ao formato antigo). O
+`clinica-deploy` novo pode ficar: ele só ganhou um alvo.
+
+### As opções comparadas
+
+| | UX (quem usa) | DX (quem mantém) | CX (a clínica) |
+|---|---|---|---|
+| **A. A publicação migra antes da web** (escolhida) | a tela nova já sobe com o banco pronto | um alvo a mais no `clinica-deploy`; o migrador é o do ensaio | backup em toda migration, fora do horário; pede uma instalação na VPS |
+| B. A publicação só confere e recusa se faltar migration | não quebra, mas a web espera alguém abrir o app novo | menor de todas | a publicação da noite trava à espera de um computador da clínica |
+| C. A gestão web migra ao subir | igual à A | menos peças | o serviço exposto na internet passaria a poder mudar o esquema: a gestão perde o privilégio mínimo |
+| D. Como estava (o primeiro app migra) | tela com erro até alguém abrir a versão certa | nada a fazer | erro na frente de quem atende |
+
+- 🧑‍💻 **UX:** ninguém vê tela pedindo tabela que não existe. A publicação demora mais só quando há migration
+  (o tempo do backup).
+- 🛠️ **DX:** a regra mora em `deploy/tablet/homologacao/Migrar.cs`, usada pelo ensaio e pela produção. Falhou, o
+  passo "Aplicar a migration no banco de produção" fica vermelho com o erro do Postgres, sem dado de paciente.
+- 🤝 **CX:** a falha acontece às 18h, com backup e a versão antiga no ar, e não às 8h no balcão. Custo: um dump
+  por publicação com migration, que ninguém apaga sozinho (entra na lista "Ficam para a direção decidir", abaixo).
 
 ## Configurar uma vez (só a VPS)
 
@@ -126,6 +195,11 @@ em nada.
   `homologacao` e, verde, com `producao`.
 - **"este pacote não está no stage da homologação":** a faxina já levou o pacote (mais de 3 merges
   depois). Rode com alvo `homologacao` e promova o novo.
+- **"clinica-deploy da VPS desatualizado":** falta a instalação única de "Migration na produção". Nada foi trocado.
+- **"Aceite antigo":** o último aceite é de antes do migrador. Rode `homologacao` e, verde, `producao`.
+- **"Aplicar a migration no banco de produção" vermelho:** portal e gestão não foram trocados. O log do passo diz o
+  motivo. Trava presa ou tabela em uso: feche os apps e rode de novo. Erro da própria migration: corrija na `main`.
+  Se a conexão caiu no meio, rode de novo: ele só aplica o que faltar.
 - **"Publicar" vermelho na produção:** o atualizador já voltou ao release anterior. O log do passo e
   `/var/backups/clinica-tablet-continuidade-*` dizem o que houve.
 - **Voltar uma versão:** reverta o commit na `main`, espere a homologação ficar verde e rode o Run
@@ -195,7 +269,8 @@ outra credencial cifrada, inclusive a mistura das duas.
 - **Ficam para a direção decidir** (nada apagado):
   - `/opt/clinica-posto-hml/releases` (46 releases, 7,9G);
   - os backups por publicação em `/var/backups/clinica-tablet-continuidade-*` (81, cerca de 5G);
-  - os dumps diários em `/var/backups/clinica` (1,5G).
+  - os dumps diários em `/var/backups/clinica` (1,5G);
+  - os backups de cada migration em `/var/backups/clinica-migracao-*` (dez/2026).
 
 **UX · DX · CX:**
 - 🧑‍💻 **UX:** a clínica não fica sem banco por causa do disco do deploy.
