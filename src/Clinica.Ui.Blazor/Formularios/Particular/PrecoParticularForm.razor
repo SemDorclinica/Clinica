@@ -19,7 +19,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(PrecoId == 0 ? "Preço do particular" : "Editar preço do particular")"
+<Modal @ref="_modal" Titulo="@(PrecoId == 0 ? "Preço do particular" : "Editar preço do particular")"
        Subtitulo="Quanto a clínica cobra do paciente PARTICULAR por esta sessão. É uma proposta: ao receber a sessão, o valor já vem preenchido com ele, e quem está no balcão pode dar desconto na hora."
        Largura="medio" AoFechar="AoFechar">
     <ChildContent>
@@ -90,7 +90,7 @@
         }
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync"
                 disabled="@(_carregando || _falhaAoAbrir is not null || _ocupado || !PodeEditar)"
                 title="@(PodeEditar ? null : PrecosParticularNaTela.SemAcesso)">
@@ -100,6 +100,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>0 = preço novo.</summary>
     [Parameter] public int PrecoId { get; set; }
     /// <summary>Gravou: leva o Id do preço gravado (a tela o mostra mesmo que o filtro o esconderia).</summary>

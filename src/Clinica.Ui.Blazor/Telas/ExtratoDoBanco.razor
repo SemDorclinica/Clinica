@@ -14,7 +14,7 @@
 @inherits TelaBase
 @using Clinica.Application.Modelos
 
-<div class="pagina extrato @(Carregando && _linhas.Count > 0 ? "carregando" : null)">
+<div class="pagina extrato acao-na-borda @(Carregando && _linhas.Count > 0 ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Extrato do banco" Titulo="Extrato do banco"
                      Subtitulo="Confira o extrato OFX do banco com os lançamentos realizados, um a um.">
         @if (_conteudo is not null)

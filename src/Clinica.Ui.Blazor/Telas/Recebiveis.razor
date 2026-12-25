@@ -13,7 +13,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina recebiveis @(Carregando && _carregou ? "carregando" : null)">
+<div class="pagina recebiveis acao-na-borda @(Carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Recebíveis" Titulo="Recebíveis de cartão"
                      Subtitulo="Previsão e conferência dos depósitos de cada contrato, já descontadas as taxas.">
         <label class="horizonte">

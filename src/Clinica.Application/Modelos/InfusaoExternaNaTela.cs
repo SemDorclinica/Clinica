@@ -46,6 +46,9 @@ public sealed class InfusaoExternaNaTela
     public string Volume { get; set; } = "";
     public string Tempo { get; set; } = "1h";
     public string? Mensagem { get; private set; }
+    /// <summary>D279: a frase da sessão escolhida, que a tela mostra junto do campo do médico. Sai ao trocar de sessão e
+    /// acompanha o médico: sem ele pede a escolha, com ele diz que continua (D285).</summary>
+    public string? AvisoDoMedico => MedicoDaSessao(Sessao, Medicos, Medico, SessaoUsuario.Atual.ProfissionalId).Aviso;
     public string? Alertas { get; private set; }
     public bool ConfirmouAlergia { get; set; }
     public bool Carregando { get; private set; }
@@ -105,14 +108,16 @@ public sealed class InfusaoExternaNaTela
     public void EscolherSessao(OpcaoSessaoInfusao? sessao)
     {
         Sessao = sessao;
-        var (medico, aviso) = MedicoDaSessao(sessao, Medicos, Medico, SessaoUsuario.Atual.ProfissionalId);
-        Medico = medico;
-        if (aviso is not null) Mensagem = aviso;
+        (Medico, _) = MedicoDaSessao(sessao, Medicos, Medico, SessaoUsuario.Atual.ProfissionalId);
     }
 
     /// <summary>D105: a frase de quando a sessão escolhida é de quem está registrando.</summary>
     public const string SessaoDeQuemRegistra =
         "Esta sessão é sua, e quem registra não valida o próprio registro. O médico escolhido continua; troque-o se for outro.";
+
+    /// <summary>D285: a mesma frase quando ainda não há médico escolhido: não há o que continuar, a tela pede a escolha.</summary>
+    public const string SessaoDeQuemRegistraSemMedico =
+        "Esta sessão é sua, e quem registra não valida o próprio registro. Escolha o médico que orientou.";
 
     /// <summary>
     /// D105: a sessão traz o médico dela só quando ele está na lista de quem valida. A sessão de quem registra (que não
@@ -124,7 +129,8 @@ public sealed class InfusaoExternaNaTela
     {
         if (sessao?.MedicoId is not { } id) return (atual, null);
         if (medicos.FirstOrDefault(m => m.Id == id) is { } daSessao) return (daSessao, null);
-        return (atual, id == profissionalDeQuemRegistra ? SessaoDeQuemRegistra : null);
+        if (id != profissionalDeQuemRegistra) return (atual, null);
+        return (atual, atual is null ? SessaoDeQuemRegistraSemMedico : SessaoDeQuemRegistra);
     }
 
     /// <summary>D105: "10:00 · sessão #332 · Dr. Fulano" — a sessão diz de quem é (sem nome, sem o "·" pendurado).</summary>

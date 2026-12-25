@@ -61,6 +61,10 @@ public class CadaPapelAbreOSeuTests
         balcao.Should().Contain(c => c.Folha.TipoClinico == TipoDocumentoClinico.Comparecimento);
         balcao.Should().NotContain(c => c.Folha.TipoClinico == TipoDocumentoClinico.Receita);
         balcao.Should().NotContain(c => c.Folha.TipoClinico == TipoDocumentoClinico.LaudoMedico);
+
+        // Quem atende sem prescrever (a psicóloga) vê o mesmo cartão, e só ele (D178).
+        DocumentosDoConsultorio.Cartoes(Permissao.LancarAtendimento)
+            .Select(c => c.Folha.TipoClinico).Should().Equal(TipoDocumentoClinico.Comparecimento);
     }
 
     [Fact]

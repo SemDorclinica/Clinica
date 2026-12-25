@@ -525,7 +525,7 @@
         @if (_backupDesligado && AVista("copia-automatica"))
         {
             <div class="cfg-faixa">
-                <Aviso Tom="atencao" Texto="A cópia automática está DESLIGADA: nenhuma pasta de destino foi escolhida. Enquanto isso, a clínica só tem backup nos dias em que alguém clicar em Copiar agora." />
+                <Aviso Tom="atencao" Texto="@ConfiguracoesDaClinicaNaTela.CopiaAutomaticaDesligada(Host.NoNavegador)" />
             </div>
         }
         <section class="cfg-bloco" hidden="@(!AVista("copia-automatica"))">
@@ -540,9 +540,16 @@
                     <h4>Pasta de destino</h4>
                     <div class="cfg-pasta">
                         <input class="campo" readonly value="@_pastaBackup" placeholder="Nenhuma pasta escolhida" aria-label="Pasta da cópia automática" />
-                        <button type="button" class="botao" @onclick="EscolherPastaAsync" disabled="@(!PodeEditar || _copiando)"><Icone Nome="abrir" />Escolher pasta…</button>
+                        <button type="button" class="botao" @onclick="EscolherPastaAsync" disabled="@(!PodeEditar || _copiando || Host.NoNavegador)"><Icone Nome="abrir" />Escolher pasta…</button>
                     </div>
-                    <span class="campo-dica">Escolha uma pasta de REDE ou de nuvem sincronizada — o sistema não tem como saber onde a pasta fica fisicamente, e cópia no mesmo computador não protege contra incêndio, furto nem ransomware. A pasta é gravada assim que escolhida.</span>
+                    @if (Host.NoNavegador)
+                    {
+                        <span class="campo-dica">@ConfiguracoesDaClinicaNaTela.PastaSoNoAplicativo</span>
+                    }
+                    else
+                    {
+                        <span class="campo-dica">Escolha uma pasta de REDE ou de nuvem sincronizada — o sistema não tem como saber onde a pasta fica fisicamente, e cópia no mesmo computador não protege contra incêndio, furto nem ransomware. A pasta é gravada assim que escolhida.</span>
+                    }
                 </div>
                 <div class="cfg-grupo">
                     <h4>Política</h4>
@@ -572,7 +579,7 @@
             @Cabeca("Copiar e conferir agora", "Cópia fora do prazo, arquivo para o pendrive ou conferência de um backup.", false)
             <div class="cfg-bloco-campos">
                 <div class="cfg-acoes">
-                    <button type="button" class="botao" @onclick="CopiarAgoraAsync" disabled="@(!PodeEditar || _copiando)"><Icone Nome="baixar" />Copiar agora</button>
+                    <button type="button" class="botao" @onclick="CopiarAgoraAsync" disabled="@(!PodeEditar || _copiando || Host.NoNavegador)"><Icone Nome="baixar" />Copiar agora</button>
                     <button type="button" class="botao" @onclick="SalvarCopiaEmAsync" disabled="@(!PodeEditar || _copiando)"><Icone Nome="baixar" />Salvar cópia em…</button>
                     <button type="button" class="botao" @onclick="ConferirBackupAsync" disabled="@(!PodeEditar || _copiando)"><Icone Nome="busca" />Conferir um backup</button>
                 </div>
@@ -581,7 +588,7 @@
                     <Aviso Tom="@(_resumoBackupEhErro ? "erro" : "info")" Texto="@_resumoBackup" />
                 }
                 <ul class="cfg-regras">
-                    <li><strong>Copiar agora</strong> grava na pasta da cópia automática, pelo mesmo caminho dela.</li>
+                    <li><strong>Copiar agora</strong> grava na pasta da cópia automática, pelo mesmo caminho dela@(Host.NoNavegador ? ", e por isso só funciona no aplicativo do computador da clínica" : null).</li>
                     <li><strong>Conferir</strong> abre o arquivo e conta o que há dentro dele, sem alterar nada. Faça isso de vez em quando: backup que ninguém sabe se prestou só se descobre no dia em que ele é necessário.</li>
                     <li>@ConfiguracoesDaClinicaNaTela.SobreRestauracao</li>
                 </ul>
@@ -1406,6 +1413,7 @@
     private async Task EscolherPastaAsync()
     {
         if (!Exigir(Permissao.GerenciarUsuarios, "configurar o backup")) return;
+        if (Host.NoNavegador) return; // D278: o botão já nasce desligado, com a frase ao lado
         try
         {
             var pasta = await Host.PerguntarPastaAsync("Onde gravar as cópias de segurança da clínica");
@@ -1475,6 +1483,9 @@
     {
         if (_copiando) return;
         if (!Exigir(Permissao.GerenciarUsuarios, "gerar o backup da base")) return;
+        // D278: a pasta é do computador da clínica. Pelo navegador quem copiaria é o servidor, que criaria uma pasta com
+        // esse nome dentro dele e diria "gravada" — um backup que ninguém acha. O botão já nasce desligado.
+        if (Host.NoNavegador) return;
         if (string.IsNullOrWhiteSpace(_pastaBackup))
         {
             DizerBackup("Escolha primeiro a pasta onde as cópias devem ser gravadas.", erro: true);

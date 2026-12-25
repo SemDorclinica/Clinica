@@ -21,7 +21,7 @@ Atendimentos concluídos antes da ativação não passam a ser cobrados retroati
 - **Baixa pendente**: o relato foi salvo, mas saldo, lote, validade, item inativo ou movimento futuro impedem a baixa. Nenhum item do conjunto é baixado parcialmente.
 - **Baixa registrada**: o conjunto foi baixado uma única vez. Reenvios idênticos não repetem movimentos.
 
-A gestão pode corrigir o inventário e usar **Tentar baixa novamente** sobre o relato preservado. O relato original não é alterado nessa operação. A baixa tardia entra no razão na data do registro, ligada ao atendimento original e com a data da sessão na observação; não tenta inserir movimento antes dos movimentos já existentes. Pedidos com dados diferentes de um registro anterior são recusados até existir correção auditada.
+A gestão pode corrigir o inventário e usar **Tentar baixa novamente** sobre o relato preservado. Enquanto a baixa está pendente, o lote e a quantidade se corrigem na própria janela (dez/2026, D241); o que valia antes, com quem registrou, fica na auditoria. A baixa tardia entra no razão na data do registro, ligada ao atendimento original e com a data da sessão na observação; não tenta inserir movimento antes dos movimentos já existentes. O lote que nunca entrou no material é recusado antes de gravar, com os lotes que têm saldo na mensagem. Depois da baixa, um pedido com dados diferentes é recusado.
 
 O fechamento da recepção deixou de sugerir automaticamente consumo da última sessão. Chamadas legadas explícitas de insumos permanecem idempotentes e não desfazem o atendimento quando a baixa falha.
 

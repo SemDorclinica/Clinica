@@ -233,7 +233,7 @@ public sealed class DocumentosDaGestao(
 
     public AtosDoDocumento Atos(DocumentoEmitido doc)
     {
-        var pode = SessaoUsuario.Atual.Pode(CentralDocumentosService.AcessoParaEmitir(doc.Tipo));
+        var pode = SessaoUsuario.Atual.PodeAlgum(CentralDocumentosService.AcessoParaEmitir(doc.Tipo));
         return new AtosDoDocumento(
             // D172: a nova versão cancela o anterior — só para quem o cancela.
             NovaVersao: doc.OfereceNovaVersao(SessaoUsuario.Atual),
@@ -295,7 +295,7 @@ public sealed class DocumentosDaGestao(
         try
         {
             // Cancelar é do mesmo peso de emitir, e cobra o mesmo bit do TIPO.
-            SessaoUsuario.Atual.Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "cancelar documento clínico");
+            SessaoUsuario.Atual.ExigirAlgum(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "cancelar documento clínico");
 
             // O motivo vem da tela quando ela já perguntou; sem ele, a pergunta é feita aqui.
             var motivo = motivoDaTela ?? await dialogos.PerguntarTextoAsync("Cancelar documento",

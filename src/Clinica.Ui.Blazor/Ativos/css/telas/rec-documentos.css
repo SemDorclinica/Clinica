@@ -72,6 +72,17 @@
   .dc-detalhe,.dc-situacao{max-width:none;white-space:normal;overflow-wrap:anywhere}
   .dc-tabela .botoes-linha{flex-wrap:wrap}
 }
+/* D233 (homologação do PR 112): a 768 px a "2ª via" e o ⋯ ficavam fora do cartão, só rolando para o lado. Até 900 px cada
+   papel fica em dois andares (`tabela-media`, clinica.css): em cima o papel e as ações; embaixo a data, para quem e a
+   situação. */
+@media (min-width:641px){@container tabela (max-width:1000px){
+  .pagina.rec-docs .dc-saidas > table.lista > tbody > tr > td{min-width:0;max-width:none}
+  .pagina.rec-docs .dc-saidas > table.lista > tbody > tr > td:first-child{grid-area:auto / span 2}
+  .pagina.rec-docs .dc-saidas > table.lista > tbody > tr > td:first-child::before{content:attr(data-rotulo)}
+  .pagina.rec-docs .dc-saidas > table.lista > tbody > tr > td:nth-child(2){grid-area:1 / 1 / auto / span 6}
+  .pagina.rec-docs .dc-saidas > table.lista > tbody > tr > td:nth-child(2)::before{content:none}
+  .pagina.rec-docs .dc-saidas > table.lista > tbody > tr > td:is(:nth-child(3),:nth-child(4)){grid-column:span 5}
+}}
 
 /* ===== O orçamento livre (OrcamentoLivreForm) — linhas de digitar e o total fora da tabela ===== */
 .orc-livre-itens{margin:var(--space-4) 0}

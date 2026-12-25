@@ -286,8 +286,21 @@ public static class ConfiguracoesDaClinicaNaTela
               + $"{Plural.Contar(r.Resumo.TotalTabelas, "tabela", "tabelas")}."
               + (r.CopiasApagadas > 0 ? $" {Plural.Contar(r.CopiasApagadas, "cópia antiga saiu", "cópias antigas saíram")} da pasta." : string.Empty);
 
+    /// <summary>A faixa da cópia desligada. No navegador ela não manda clicar em "Copiar agora", que lá não funciona (D278).</summary>
+    public static string CopiaAutomaticaDesligada(bool noNavegador)
+        => "A cópia automática está DESLIGADA: nenhuma pasta de destino foi escolhida. Enquanto isso, a clínica só tem "
+           + $"backup nos dias em que alguém clicar em {(noNavegador ? "Salvar cópia em…" : "Copiar agora")}.";
+
+    /// <summary>
+    /// D278: a pasta é do computador da clínica, e quem abre a tela no navegador não a alcança. A frase fica ao lado
+    /// do botão desligado, com o caminho que funciona ali.
+    /// </summary>
+    public const string PastaSoNoAplicativo =
+        "A pasta só é escolhida no aplicativo do computador da clínica, nesta mesma tela: é ele que grava a cópia automática. "
+        + "Pelo navegador, use \"Salvar cópia em…\" e guarde o arquivo baixado fora deste computador.";
+
     public static string ResumoDoArquivoGerado(ResumoDoBackup m, string caminho)
-        => $"{Plural.Contar(m.TotalLinhas, "registro", "registros")} de {Plural.Contar(m.TotalTabelas, "tabela", "tabelas")} {Plural.Palavra(m.TotalLinhas, "gravado", "gravados")} em {caminho}.";
+        => $"{Plural.Contar(m.TotalLinhas, "registro", "registros")} de {Plural.Contar(m.TotalTabelas, "tabela", "tabelas")} {Plural.Palavra(m.TotalLinhas, "gravado", "gravados")} em {DestinoDeArquivo.NaTela(caminho)}.";
 
     /// <summary>Backup vazio é tecnicamente válido e praticamente inútil: a diferença é ESCRITA.</summary>
     public static string ResumoDaConferencia(ResumoDoBackup m) => m.Vazio

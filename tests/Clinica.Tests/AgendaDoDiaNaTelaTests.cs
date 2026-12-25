@@ -200,18 +200,23 @@ public class AgendaDoDiaNaTelaTests
         Assert.Equal(tom, AgendaDoDiaNaTela.TomDaConfirmacao(linha.Confirmacao));
     }
 
-    // Out/2026: o menu "⋯" é FIXO na janela (a tabela rola por dentro e o cortava). Abre abaixo
-    // do clique quando cabe; no pé da janela abre para CIMA, sem cobrir o botão de onde saiu.
+    // D268 (homologação do PR 112): o "⋯" usa o menu da casa. As mesmas ações de Menu, na mesma ordem, sem separador como
+    // item: ele vira a linha divisória do item seguinte.
     [Fact]
-    public void Menu_da_linha_abre_abaixo_quando_cabe_e_acima_no_pe_da_janela()
+    public void Itens_do_menu_da_linha_sao_os_mesmos_com_a_divisoria_no_item_seguinte()
     {
-        var a = Ag(14);
-        var acoes = AgendaDoDiaNaTela.Menu(Uma(a), Tudo);
-        Assert.Contains("top:314px", AgendaDoDiaNaTela.EstiloDoMenu(1300, 300, acoes, 768));
-        var embaixo = AgendaDoDiaNaTela.EstiloDoMenu(1300, 740, acoes, 768);
-        var topo = int.Parse(embaixo[(embaixo.IndexOf("top:") + 4)..embaixo.IndexOf("px", embaixo.IndexOf("top:"))]);
-        Assert.True(topo < 740 - 14, "no pé da janela o menu abre acima do clique");
-        Assert.Contains("100vh", AgendaDoDiaNaTela.EstiloDoMenu(1300, 740, acoes));
+        var linha = Uma(Ag(14));
+        var acoes = AgendaDoDiaNaTela.Menu(linha, Tudo);
+        var itens = AgendaDoDiaNaTela.ItensDoMenu(linha, Tudo);
+
+        Assert.Equal(acoes.Where(x => x != AcaoDaLinhaAgenda.Separador), itens.Select(i => i.Acao));
+        Assert.All(itens, i => Assert.Equal(AgendaDoDiaNaTela.Rotulo(i.Acao, linha), i.Rotulo));
+        Assert.All(itens, i => Assert.True(i.Habilitado));
+        Assert.Equal(acoes.Count(x => x == AcaoDaLinhaAgenda.Separador), itens.Count(i => i.GrupoNovo));
+        Assert.False(itens[0].GrupoNovo);
+        Assert.All(itens, i => Assert.Equal(i.Acao is AcaoDaLinhaAgenda.MarcarFalta or AcaoDaLinhaAgenda.Cancelar, i.Perigo));
+        // A releitura do minuto compara as listas para não remontar o menu aberto.
+        Assert.True(itens.SequenceEqual(AgendaDoDiaNaTela.ItensDoMenu(linha, Tudo)));
     }
 
     // Out/2026: o pedido de cancelamento pelo WhatsApp se aceita NA LINHA — botão e item do "⋯".

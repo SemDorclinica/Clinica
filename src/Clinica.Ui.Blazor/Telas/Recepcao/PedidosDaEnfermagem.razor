@@ -15,7 +15,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina rec-pedidos @(Carregando && _jaLeu ? "carregando" : null)">
+<div class="pagina rec-pedidos acao-na-borda @(Carregando && _jaLeu ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Recepção · Enfermagem" Titulo="Pedidos da enfermagem"
                      Subtitulo="Avisos compartilhados com toda a recepção, sem distribuição de responsáveis.">
         <button type="button" class="botao" disabled="@(!Permitido || Carregando)" @onclick="AtualizarClicadoAsync" title="Atualizar (F5)">

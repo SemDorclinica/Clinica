@@ -9,8 +9,8 @@
 @using Clinica.Application.Modelos
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(Linhas.Count == 1 ? $"Fechar o repasse de {Linhas[0].Profissional}" : "Fechar os repasses prontos")"
-       Subtitulo="@($"{Formato.Mes(Mes)} · cada um vira uma conta a pagar")" Largura="largo" AoFechar="FecharAsync">
+<Modal @ref="_modal" Titulo="@(Linhas.Count == 1 ? $"Fechar o repasse de {Linhas[0].Profissional}" : "Fechar os repasses prontos")"
+       Subtitulo="@($"{Formato.Mes(Mes)} · cada um vira uma conta a pagar")" Largura="largo" AoFechar="FecharAsync" Alterado="@(_concluido ? false : null)">
     <ChildContent>
         <div class="tabela-rolagem">
             <table class="lista fechar-previa" aria-label="Prévia do fechamento">
@@ -73,11 +73,11 @@
     <Rodape>
         @if (_concluido)
         {
-            <button type="button" class="botao primario" @onclick="FecharAsync">Voltar para a lista</button>
+            <FecharDoFormulario Janela="_modal" Classe="botao primario">Voltar para a lista</FecharDoFormulario>
         }
         else
         {
-            <button type="button" class="botao" disabled="@_ocupado" @onclick="FecharAsync">Cancelar</button>
+            <FecharDoFormulario Janela="_modal" disabled="@_ocupado">Cancelar</FecharDoFormulario>
             <button type="button" class="botao primario" @onclick="ConfirmarAsync" disabled="@(_ocupado || Escolhidas.Count == 0 || !PodeEditar)"
                     title="@(PodeEditar ? null : "Seu acesso não permite mexer nos repasses.")">
                 <Icone Nome="check" />@(_ocupado ? _andamento : Escolhidas.Count == 1 ? "Fechar o repasse" : $"Fechar {Escolhidas.Count.ToString(Formato.PtBr)} repasses")
@@ -87,6 +87,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>As linhas a fechar, já conferidas por <see cref="FechamentoDoRepasse.PodeFechar"/>.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<LinhaDoRepasseDoMes> Linhas { get; set; } = [];
     [Parameter, EditorRequired] public DateOnly Mes { get; set; }

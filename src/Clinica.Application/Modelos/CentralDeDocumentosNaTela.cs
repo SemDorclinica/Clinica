@@ -163,8 +163,8 @@ public static class CentralDeDocumentosNaTela
         => $"{numero} está CANCELADO — a via abriu marcada \"DOCUMENTO CANCELADO\" e não vale como documento.";
 
     /// <summary>A frase de quem sabe ver e não emitir.</summary>
-    private static string SoVer(Permissao emitir, string verbo)
-        => $"Seu acesso permite ver, não {verbo} ({PerfisAcesso.Rotular(emitir)}).";
+    private static string SoVer(FolhaCatalogo folha, string verbo)
+        => $"Seu acesso permite ver, não {verbo} ({folha.RotuloDeQuemEmite}).";
 
     private static bool Tem(Permissao acessos, Permissao bit)
         => bit == Permissao.Nenhuma || (acessos & bit) == bit;
@@ -185,7 +185,7 @@ public static class CentralDeDocumentosNaTela
     public static CartaoDaCentral Cartao(
         FolhaCatalogo f, Permissao acessos, bool temPaciente, bool caixaNesteAplicativo)
     {
-        var podeEmitir = Tem(acessos, f.PermissaoEmitir);
+        var podeEmitir = CentralDocumentosService.PodeEmitir(acessos, f);
         var grupo = f.Natureza switch
         {
             NaturezaFolha.Clinico => "Do atendimento",
@@ -210,7 +210,7 @@ public static class CentralDeDocumentosNaTela
             case ExigenciaFolha.PacienteComProntuario:
                 pode = temPaciente && podeEmitir;
                 pendencia = !temPaciente ? "Escolha o paciente para liberar."
-                    : podeEmitir ? string.Empty : SoVer(f.PermissaoEmitir, "emitir");
+                    : podeEmitir ? string.Empty : SoVer(f, "emitir");
                 break;
 
             case ExigenciaFolha.LancamentoNoCaixa:
@@ -225,14 +225,14 @@ public static class CentralDeDocumentosNaTela
             case ExigenciaFolha.TermoParaAssinar:
                 pode = temPaciente && podeEmitir;
                 pendencia = !temPaciente ? "Escolha o paciente para liberar."
-                    : podeEmitir ? string.Empty : SoVer(f.PermissaoEmitir, "colher");
+                    : podeEmitir ? string.Empty : SoVer(f, "colher");
                 break;
 
             default: // Periodo
                 pode = podeEmitir;
                 pendencia = podeEmitir
                     ? "Usa o período da aba “O que já saiu”."
-                    : SoVer(f.PermissaoEmitir, "emitir");
+                    : SoVer(f, "emitir");
                 break;
         }
 
@@ -260,7 +260,7 @@ public static class CentralDeDocumentosNaTela
     /// fora do catálogo responde NÃO — papel cujo acesso ninguém declarou não vira botão aceso.
     /// </summary>
     public static bool PodeMexer(FolhaEmitida e, Permissao acessos)
-        => CentralDocumentosService.Folha(e.Chave) is { } f && Tem(acessos, f.PermissaoEmitir);
+        => CentralDocumentosService.Folha(e.Chave) is { } f && CentralDocumentosService.PodeEmitir(acessos, f);
 
     /// <summary>A linha de "O que já saiu", com as mesmas frases da tela WPF.</summary>
     public static LinhaDaCentral Linha(FolhaEmitida e, DateOnly hoje, Permissao acessos)

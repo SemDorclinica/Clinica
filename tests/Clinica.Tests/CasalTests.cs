@@ -555,7 +555,7 @@ public class CasalTests : IDisposable
         hs.Single(h => h.Id == r.Titular.Id).Status.Should().Be(StatusAgendamento.Agendado);
         _db.Auditoria.AsNoTracking().Count(e => e.Acao == "CasalTitularTrocada").Should().Be(0);
 
-        var outro = await CasalAsync(Hora.AddDays(1));
+        var outro = await CasalAsync(Passado.AddDays(1));
         await _casal.CancelarSoUmAsync(outro.Parceiro.Id, "pediu para remarcar depois", "recepcao");
         _db.ChangeTracker.Clear();
         _db.Agendamentos.AsNoTracking().Single(a => a.Id == outro.Parceiro.Id).Status.Should().Be(StatusAgendamento.Cancelado);

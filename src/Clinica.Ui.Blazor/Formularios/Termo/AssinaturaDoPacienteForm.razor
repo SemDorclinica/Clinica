@@ -17,7 +17,7 @@
 @inherits TelaBase
 @inject IJSRuntime JS
 
-<Modal Titulo="@_coleta.Titulo" Largura="largo" AoFechar="FecharAsync"
+<Modal @ref="_modal" Titulo="@_coleta.Titulo" Largura="largo" AoFechar="FecharAsync"
        Subtitulo="@($"{_coleta.PacienteNome} · Termo nº {_coleta.Numero}")">
     <ChildContent>
         @if (!string.IsNullOrWhiteSpace(_coleta.SessaoDoTermo))
@@ -155,12 +155,14 @@
     <Rodape>
         <button type="button" class="botao contorno-perigo" disabled="@(!ColetaDoTermoEmAndamento.PodeColher || _coleta.Carregando || _confirmando || _recusando)" @onclick="RecusarAsync">Paciente recusou assinar</button>
         <span class="assin-rodape-espaco"></span>
-        <button type="button" class="botao" disabled="@_fechando" @onclick="FecharAsync">Cancelar</button>
+        <FecharDoFormulario Janela="_modal" disabled="@_fechando">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" disabled="@(!_coleta.PodeConfirmar || _confirmando || _recusando)" @onclick="ConfirmarAsync">@(_confirmando ? "Confirmando…" : "Confirmar assinatura")</button>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int PacienteId { get; set; }
     [Parameter, EditorRequired] public string PacienteNome { get; set; } = string.Empty;
 

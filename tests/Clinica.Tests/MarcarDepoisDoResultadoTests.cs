@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Clinica.Application;
+using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Infrastructure;
@@ -160,6 +161,33 @@ public sealed class MarcarDepoisDoResultadoTests : IClassFixture<BancoDasTelas>,
         Esperar(() => !tela.FindAll(".quem-linha").Any(l => l.TextContent.Contains(ana.Nome)));
         Esperar(() => Texto(tela).Contains($"com {prof.NomeCurto}.") || Texto(tela).Contains($"com {prof.Nome}."));
         Assert.Contains($"às {vaga:HH:mm}", Texto(tela));
+    }
+
+    /// <summary>
+    /// D252 (homologação 23/12/2026): com o Marcar já aberto e rolado, a vaga tocada na Grade abria no meio da busca,
+    /// sem o título nem a frase "Para … com …" à vista. O pedido novo rola até o topo desta aba; voltar sem pedido, não.
+    /// </summary>
+    [Fact]
+    public void A_vaga_da_grade_com_a_tela_ja_aberta_comeca_do_topo()
+    {
+        var (prof, _, _) = Semear("Topo");
+        var janelas = new JanelasDeTeste();
+        var sinal = new SinalDeVolta();
+        using var ctx = Contexto(janelas);
+        var tela = Abrir(ctx, sinal);
+        Esperar(() => tela.FindAll("input[placeholder='Nome, CPF ou telefone']").Count > 0);
+        tela.InvokeAsync(sinal.Avisar);
+        Thread.Sleep(300);
+        Assert.Empty(ctx.JSInterop.Invocations["clinicaChat.rolarAte"]);
+
+        var vaga = DiaDeAtendimento(264).AddHours(9);
+        janelas.Pedido = new PedidoDoAtendimento(vaga, prof.Id, null);
+        tela.InvokeAsync(sinal.Avisar);
+
+        Esperar(() => Texto(tela).Contains($"às {vaga:HH:mm}"));
+        Esperar(() => ctx.JSInterop.Invocations["clinicaChat.rolarAte"].Count == 1);
+        var alvo = (string)ctx.JSInterop.Invocations["clinicaChat.rolarAte"].Single().Arguments[0]!;
+        Assert.Contains(AtendimentoDoBalcaoNaTela.Titulo(true), tela.Find($"#{alvo} h1").TextContent);
     }
 
     // ==================== ajudantes ====================

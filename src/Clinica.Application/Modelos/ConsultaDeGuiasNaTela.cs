@@ -17,7 +17,8 @@ namespace Clinica.Application.Modelos;
 ///   lembra o que deixou marcado);
 /// - a consulta traz no máximo <see cref="Limite"/> linhas (o <c>Take</c> do repositório),
 ///   e bater no teto é DITO — "500 guias" que são 500 de 4.000 é a lição da auditoria;
-/// - o filtro de convênio é pela FAMÍLIA (parcela 45): a variante responde junto da embutida.
+/// - o filtro de convênio é pela FAMÍLIA (parcela 45): a variante responde junto da embutida. A sessão
+///   particular não é de família nenhuma e tem a opção dela (D248).
 /// </summary>
 public static class ConsultaDeGuiasNaTela
 {
@@ -74,6 +75,9 @@ public static class ConsultaDeGuiasNaTela
     /// </summary>
     public static string RotuloConvenio(Convenio familia) => CatalogoConvenios.Nome(familia);
 
+    /// <summary>A opção do filtro Convênio para a sessão que o paciente paga (D248) — a palavra da coluna.</summary>
+    public const string OpcaoParticular = "Particular";
+
     /// <summary>Algum filtro está valendo — acende o "Limpar" e muda o texto do vazio.</summary>
     public static bool FiltroAtivo(FiltroConsultaGuias f) =>
         !string.IsNullOrWhiteSpace(f.TermoPaciente)
@@ -81,7 +85,7 @@ public static class ConsultaDeGuiasNaTela
         || !string.IsNullOrWhiteSpace(f.TermoObservacao)
         || f.Inicio is not null || f.Fim is not null
         || f.Status != FiltroStatusGuia.Todos
-        || f.Convenio is not null || f.Modalidade is not null || f.Especialidade is not null;
+        || f.Convenio is not null || f.Particular || f.Modalidade is not null || f.Especialidade is not null;
 
     /// <summary>
     /// "12 guia(s) encontrada(s) — acupuntura · psiquiatria · baixadas". O WPF nomeava só
@@ -93,6 +97,7 @@ public static class ConsultaDeGuiasNaTela
         var recorte = new List<string>();
         if (f.Status != FiltroStatusGuia.Todos) recorte.Add(Rotulo(f.Status).ToLower(PtBr));
         if (f.Convenio is { } c) recorte.Add(RotuloConvenio(c));
+        if (f.Particular) recorte.Add(OpcaoParticular);
         if (f.Modalidade is { } m) recorte.Add(ModalidadeInfo.NomeExibicao(m));
         if (f.Especialidade is { } e) recorte.Add(EspecialidadeInfo.NomeExibicao(e));
         if (!string.IsNullOrWhiteSpace(f.TermoPaciente)) recorte.Add($"paciente “{f.TermoPaciente.Trim()}”");
@@ -182,9 +187,12 @@ public static class ConsultaDeGuiasNaTela
         return c.Atendimento?.EspecialidadeConsulta is { } ea ? EspecialidadeInfo.NomeExibicao(ea) : null;
     }
 
-    /// <summary>Convênio da linha: a OPERADORA, pelo código do paciente (nunca a família sozinha).</summary>
+    /// <summary>
+    /// Convênio da linha: quem paga ESTA sessão — "Particular" na sessão particular de quem tem plano na ficha
+    /// (D248, a mesma regra do D234), senão a OPERADORA pelo código do paciente (nunca a família sozinha).
+    /// </summary>
     public static string Convenio(CodigoFaturamento c)
-        => c.Atendimento?.Paciente?.ConvenioNome ?? CatalogoConvenios.Nome(default(Convenio));
+        => SessaoParticular.Pagador(c.Atendimento?.Paciente, c.Atendimento?.Particular ?? false);
 
     /// <summary>
     /// De que guia é o histórico / a glosa. O número REAL vem primeiro: é por ele que a

@@ -1,3 +1,4 @@
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -158,6 +159,48 @@ public class CampanhaServiceTests : IDisposable
 
         r.Gerados.Should().Be(1);
         r.SemTelefone.Should().Be(1);
+    }
+
+    // D253 (homologação 23/12): sem aviso enviado, o segundo clique refazia a hora da resposta e deixava a do "envio" na
+    // primeira — e a linha passava a dizer "WhatsApp enviado" de um aviso que nunca saiu.
+    [Theory]
+    [InlineData("confirmou", "confirmou")]
+    [InlineData(RodadaDeConfirmacao.RespostaRemarcar, RodadaDeConfirmacao.RespostaRemarcar)]
+    [InlineData("confirmou", RodadaDeConfirmacao.RespostaRemarcar)]
+    public async Task D253_responder_duas_vezes_sem_aviso_continua_sem_aviso(string primeira, string segunda)
+    {
+        var paciente = await CriarPacienteAsync();
+        await MarcarAsync(paciente.Id, Hoje);
+        await _campanhas.GerarConfirmacoesAsync(Hoje);
+        var contato = (await _campanhas.ContatosAsync(TipoContato.ConfirmacaoSessao, null, Hoje, Hoje)).Single();
+
+        var depoisDaPrimeira = await _campanhas.RegistrarRespostaAsync(contato.Id, primeira);
+        var hora = depoisDaPrimeira.RespondidoEm;
+        ConfirmacoesNaTela.RespondeuSemAviso(depoisDaPrimeira).Should().BeTrue();
+        await Task.Delay(20);
+        var depoisDaSegunda = await _campanhas.RegistrarRespostaAsync(contato.Id, segunda);
+
+        ConfirmacoesNaTela.RespondeuSemAviso(depoisDaSegunda).Should().BeTrue();
+        depoisDaSegunda.Comentario.Should().Be(segunda);
+        if (primeira == segunda) depoisDaSegunda.RespondidoEm.Should().Be(hora, "a mesma resposta outra vez não é resposta nova");
+        else depoisDaSegunda.RespondidoEm.Should().BeAfter(hora!.Value);
+    }
+
+    [Fact]
+    public async Task D253_quem_foi_avisado_continua_com_a_hora_e_o_canal_do_aviso()
+    {
+        var paciente = await CriarPacienteAsync();
+        await MarcarAsync(paciente.Id, Hoje);
+        await _campanhas.GerarConfirmacoesAsync(Hoje);
+        var contato = (await _campanhas.ContatosAsync(TipoContato.ConfirmacaoSessao, null, Hoje, Hoje)).Single();
+        var avisado = (await _campanhas.RegistrarEnvioAsync(contato.Id, "recepcao", CanalContato.WhatsApp)).EnviadoEm;
+
+        await _campanhas.RegistrarRespostaAsync(contato.Id, "confirmou");
+        await Task.Delay(20);
+        var depois = await _campanhas.RegistrarRespostaAsync(contato.Id, RodadaDeConfirmacao.RespostaRemarcar);
+
+        depois.EnviadoEm.Should().Be(avisado);
+        ConfirmacoesNaTela.RespondeuSemAviso(depois).Should().BeFalse();
     }
 
     // ===== NPS =====

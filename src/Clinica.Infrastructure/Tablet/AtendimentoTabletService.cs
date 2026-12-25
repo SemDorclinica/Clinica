@@ -273,7 +273,11 @@ public sealed partial class AtendimentoTabletService(ClinicaDbContext db, IClini
             // do Consultório. Grava sem reconcluir: o horário já Realizado não muda.
             var evolucaoQueFaltava = a.Status == StatusAgendamento.Realizado && a.FimAtendimentoEm is not null && anterior is null;
             if (a.Status is not (StatusAgendamento.Agendado or StatusAgendamento.Realizado) || a.FimAtendimentoEm is not null && !evolucaoQueFaltava)
-                throw new ConflitoClinicoTablet("Este atendimento já foi concluído. Confira o histórico.");
+                // D255 (homologação 23/12): o Salvar da gestão conclui a sessão, e o posto que tinha a folha aberta passou a cair
+                // AQUI, não no conflito de versão. A versão gravada vai junto também nesta recusa — a de quem está salvando.
+                throw new ConflitoClinicoTablet("Este atendimento já foi concluído. Confira o histórico.",
+                    versaoAtual: anterior is null || anterior.ProfissionalId != u.ProfissionalId
+                        ? null : Fotografar(anterior, await Mapa(anterior.Id, ct)));
             // A garantia do servidor: num dia anterior, com o paciente CHEGADO, salvar a evolução conclui o atendimento,
             // mesmo sem o pedido do cliente (Clinica.Application.Modelos.FinalizacaoDaSessao.SalvarConcluiNoServidor, com teste).
             var pelaRegra = !pedido.Finalizar && !pedido.ConcluirAoSalvar && Clinica.Application.Modelos.FinalizacaoDaSessao.SalvarConcluiNoServidor(

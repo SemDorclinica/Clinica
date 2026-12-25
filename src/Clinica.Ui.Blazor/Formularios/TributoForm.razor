@@ -16,7 +16,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@(TributoId == 0 ? "Tributo novo" : "Editar tributo")"
+<Modal @ref="_modal" Titulo="@(TributoId == 0 ? "Tributo novo" : "Editar tributo")"
        Subtitulo="Uma linha por guia que a clínica recolhe. Cada tributo é arredondado ao centavo separadamente, porque é o detalhe que vai ao contador."
        Largura="grande" AoFechar="AoFechar">
     <ChildContent>
@@ -71,7 +71,7 @@
         }
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync"
                 disabled="@(_carregando || _falhaAoAbrir is not null || _ocupado || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite cadastrar tributo.")">
@@ -81,6 +81,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>0 = tributo novo.</summary>
     [Parameter] public int TributoId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }

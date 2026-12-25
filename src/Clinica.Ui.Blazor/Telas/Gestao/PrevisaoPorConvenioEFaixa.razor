@@ -10,7 +10,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina previsao-convenio @(Carregando && _linhas is not null ? "carregando" : null)">
+<div class="pagina previsao-convenio acao-na-borda @(Carregando && _linhas is not null ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Convênios" Titulo="Previsão por convênio e faixa"
                      Subtitulo="De cada operadora: o que está previsto, o que já entrou e o que passou do prazo.">
         <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
@@ -77,7 +77,7 @@
                 <button type="button" class="link" @onclick='() => IrAsync("demonstrativos-convenio")'>Ver por convênio<Icone Nome="direita" /></button>
             </Kpi>
             <Kpi Rotulo="Diferença" Valor="@Formato.Dinheiro(doMes.FaltaReceber)" Icone="cofre" Tom="@(doMes.FaltaReceber > 0m ? "aviso" : "sucesso")"
-                 Nota="@(doMes.PagoAlemDoPrevisto > 0m ? $"ainda a receber · {Formato.Dinheiro(doMes.PagoAlemDoPrevisto)} pago além do previsto, à parte" : "ainda a receber")" />
+                 Nota="@(PagoAParte(doMes) is { } aParte ? $"ainda a receber · {aParte}" : "ainda a receber")" />
             <Kpi Rotulo="@DemonstrativosDoMes.RotuloSemPreco" Valor="@doMes.SemPreco.ToString(Formato.PtBr)" Icone="alerta" Tom="@(doMes.SemPreco > 0 ? "aviso" : "neutro")" Nota="a parte sem preço fica fora da previsão" />
         </section>
 
@@ -105,7 +105,7 @@
             }
             else
             {
-                <div class="tabela-rolagem">
+                <div class="tabela-rolagem tabela-media so-estreita">
                     <table class="lista">
                         <thead>
                             <tr>
@@ -135,13 +135,16 @@
                             }
                         </tbody>
                         <tfoot>
+                            @* D284: td com o nome da coluna, como em Indicadores e metas; em th o total não virava cartão no celular. *@
                             <tr>
-                                <th colspan="2">Total</th>
-                                <th class="direita numero">@daTabela.Atendimentos</th>
-                                <th class="direita numero">@Formato.Dinheiro(daTabela.Previsto)</th>
-                                <th class="direita numero">@Formato.Dinheiro(daTabela.Recebido)</th>
-                                <th class="direita numero">@Formato.Dinheiro(daTabela.FaltaReceber)</th>
-                                <th></th>
+                                <td colspan="2">Total</td>
+                                <td class="direita numero" data-rotulo="Atendimentos">@daTabela.Atendimentos</td>
+                                <td class="direita numero" data-rotulo="Previsto">@Formato.Dinheiro(daTabela.Previsto)</td>
+                                <td class="direita numero" data-rotulo="Recebido">@Formato.Dinheiro(daTabela.Recebido)</td>
+                                @* D288: a conta é convênio a convênio; o pago a mais fica dito aqui, senão a coluna não soma este total. *@
+                                <td class="direita numero" data-rotulo="Diferença">@Formato.Dinheiro(daTabela.FaltaReceber)
+                                    @if (PagoAParte(daTabela) is { } pagoAParte) { <span class="secundario">@pagoAParte</span> }</td>
+                                <td></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -149,8 +152,7 @@
             }
         </section>
 
-        @* Os dois gráficos lado a lado: sozinho na largura toda, o SVG (que escala com a largura) fica
-           com a altura de meia tela e o texto do eixo em corpo de título. *@
+        @* Os dois gráficos lado a lado, para comparar o previsto com o recebido no mesmo mês. *@
         <div class="previsao-graficos">
         <section class="cartao" aria-label="Previsto mês a mês">
             <div class="cartao-corpo">
@@ -213,6 +215,10 @@
         // D68: o pago além do previsto não é selo de quitado (verde): é dinheiro à parte, sem previsto para comparar.
         _ => "neutro"
     };
+
+    /// <summary>O que um convênio pagou além do previsto, fora da diferença: a mesma frase no cartão e no total.</summary>
+    private static string? PagoAParte(TotaisDaPrevisao t)
+        => t.PagoAlemDoPrevisto > 0m ? $"{Formato.Dinheiro(t.PagoAlemDoPrevisto)} pago além do previsto, à parte" : null;
 
     private static string Reais(double v) => Formato.Dinheiro((decimal)v);
 

@@ -178,13 +178,13 @@
         return CarregarAsync();
     }
 
-    private async Task ChamouAsync(IReadOnlyList<string> avisos)
+    private async Task ChamouAsync(HorarioGravado gravado)
     {
         _chamando = null;
         // Marcou: o horário deixou de estar vago, e a lista volta a ser a lista inteira.
         _sugestao = null;
         _sugestaoProfissional = null;
-        Notificacoes.Sucesso(avisos.Count == 0 ? "Agenda atualizada." : $"Agenda atualizada — {string.Join(" ", avisos)}");
+        Notificacoes.Sucesso(AgendamentoNaTela.AvisoDoHorario(gravado));
         await AoMudou.InvokeAsync();
         await CarregarAsync();
     }

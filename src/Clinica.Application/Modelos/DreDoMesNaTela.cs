@@ -101,6 +101,10 @@ public static class DreDoMesNaTela
     public static string Resumo(DreGerencial d, bool emAndamento = false)
     {
         if (d.Vazio) return "Nada produzido e nenhuma despesa lançada neste mês.";
+        // Só o repasse (ou taxa e imposto): "o mês fecha no vermelho" esconderia que ninguém atendeu, e "nada" desmentiria o resultado.
+        if (d.Produzido == 0m && d.Despesas == 0m && d.AtendimentosSemPreco == 0)
+            return $"Nada produzido e nenhuma despesa lançada neste mês. O resultado de {Dinheiro(d.Resultado)} vem só "
+                 + (d.Taxas == 0m && d.Impostos == 0m ? "do repasse." : "do repasse, das taxas e dos impostos.");
         if (emAndamento)
             return d.Resultado < 0m
                 ? $"Até hoje, faltam {Dinheiro(-d.Resultado)} para cobrir as despesas do mês."

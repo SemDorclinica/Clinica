@@ -4513,7 +4513,7 @@ Procure a palavra da área (`grep -n "palavra" docs/agentes/regras-de-negocio.md
   inteiro, vê as declarações e assiste à assinatura; ver a mesma folha depois não expõe uma
   linha a mais. **Bit que ainda não alcança o conteúdo não entra ali** — seria a permissão
   granular desfeita por uma porta nova. E vale só para ver: assinar, enviar, republicar e
-  cancelar continuam em `PermissaoEmitir`, sem segunda via.
+  cancelar seguem quem EMITE (`AcessosQueEmitem`, D178), que é outro par de acessos.
   ⚠️ **A armadilha que o campo cria, e ela é de uma linha: `HasFlag` sobre dois bits é um
   E.** As quatro telas perguntavam por conta própria com `HasFlag`, e `Pode(A | B)` também
   exige os DOIS — deixá-los assim fecharia a folha para as duas pessoas que deveriam

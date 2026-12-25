@@ -285,7 +285,10 @@ public sealed class RepasseDoMesParticularTests : IDisposable
         var resumo = ContaDoRepasseDoMes.Resumir(linhas);
         resumo.Sessoes.Should().Be(linha.Sessoes, "o cartão conta as mesmas sessões das linhas");
         resumo.Sessoes.Should().Be(await NoRelatorioAsync(), "e as mesmas do relatório por profissional");
-        ContaDoRepasseDoMes.SessoesDoCartao(resumo).Should().Contain("1 de convênio sem guia, paga no balcão");
+        ContaDoRepasseDoMes.SessoesDoCartao(resumo).Should().Contain("1 de convênio paga no balcão")
+            .And.NotContain("guia", "D254: quem confere o repasse não lê a palavra guia aqui");
+        ContaDoRepasseDoMes.SessoesDoCartao(resumo with { ConvenioSemGuia = 18 }).Should().Contain("18 de convênio pagas no balcão")
+            .And.NotContain("guia");
 
         var apurado = await _repasses.ApurarDoMesAsync(_profissional, Inicio, "teste");
         (apurado.Atendimentos, apurado.BaseCalculo, apurado.Valor).Should().Be((2, 550m, 275m));
@@ -304,7 +307,7 @@ public sealed class RepasseDoMesParticularTests : IDisposable
         linhas.Single().Itens.Should().NotContain(i => i.AtendimentoId == semNada.Id, "não há guia a cobrar nem dinheiro a repartir (D38)");
         var resumo = ContaDoRepasseDoMes.Resumir(linhas);
         (resumo.Sessoes, resumo.ConvenioSemGuia).Should().Be((1, 0));
-        ContaDoRepasseDoMes.SessoesDoCartao(resumo).Should().NotContain("sem guia");
+        ContaDoRepasseDoMes.SessoesDoCartao(resumo).Should().NotContain("de convênio");
     }
 
     [Fact]

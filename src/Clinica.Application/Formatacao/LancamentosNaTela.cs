@@ -163,9 +163,8 @@ public static class LancamentosNaTela
             Modalidade = atendimento.ModalidadeCodigo is { } cod
                 ? CatalogoModalidades.Nome(cod)
                 : ModalidadeInfo.NomeExibicao(atendimento.Modalidade),
-            Convenio = paciente is null
-                ? "—"
-                : CatalogoConvenios.Nome(paciente.ConvenioCodigo ?? paciente.Convenio.ToString()),
+            // D234: quem paga ESTA sessão — a particular de quem tem plano na ficha não é do convênio.
+            Convenio = SessaoParticular.Pagador(paciente, atendimento.Particular),
             Numero = atendimento.Numero ?? $"#{atendimento.Id}",
             Lancamento = DescreverLancamento(atendimento),
             Operador = string.IsNullOrWhiteSpace(atendimento.LancadoPor) ? SemRegistroDeOperador : atendimento.LancadoPor!
@@ -196,9 +195,7 @@ public static class LancamentosNaTela
             Sessao = $"{a.DataHora.ToString("dd/MM HH:mm", PtBr)} · {quem}",
             Paciente = paciente?.Nome ?? "—",
             Modalidade = CatalogoModalidades.NomeComEspecialidade(a.ModalidadeCodigo, a.ModalidadePrevista, a.EspecialidadeConsultaCodigo),
-            Convenio = paciente is null
-                ? "—"
-                : CatalogoConvenios.Nome(paciente.ConvenioCodigo ?? paciente.Convenio.ToString()),
+            Convenio = SessaoParticular.Pagador(paciente, a.Particular),
             Marcacao = string.IsNullOrWhiteSpace(a.CriadoPor) ? "sem registro de quem marcou" : $"por {a.CriadoPor}",
             Operador = string.IsNullOrWhiteSpace(a.CriadoPor) ? SemRegistroDeOperador : a.CriadoPor!,
             Situacao = situacao,
@@ -278,7 +275,7 @@ public static class LancamentosNaTela
     /// <summary>O recado depois do estorno, com os avisos das reversões de fora — eles não podem sumir com a janela.</summary>
     public static string RecadoDoEstorno(string numero, IReadOnlyList<string> avisos)
     {
-        var recado = $"Atendimento nº {numero} estornado. O horário dele, se houver, voltou para \"Agendado\" e pode ser lançado de novo.";
+        var recado = $"Atendimento {NumeroDoAtendimento.Escrever(numero)} estornado. O horário dele, se houver, voltou para \"Agendado\" e pode ser lançado de novo.";
         return avisos.Count > 0 ? recado + " " + string.Join(" ", avisos) : recado;
     }
 }

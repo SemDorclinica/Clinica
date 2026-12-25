@@ -2,6 +2,7 @@ using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 using Clinica.Infrastructure;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
@@ -111,6 +112,52 @@ public sealed class ConveniosAReceberTests : IDisposable
         (painel.Cartoes.Produzido, painel.Cartoes.SemPreco).Should().Be((120m, 2));
     }
 
+    /// <summary>D292: "3 atendimentos pela tabela · 1 sem preço, fora da soma" se contradizia. O cartão e a linha aberta seguem a mesma regra.</summary>
+    [Fact]
+    public void Pela_tabela_so_quando_todos_os_atendimentos_tem_preco()
+    {
+        AtendimentoNoDemonstrativo[] comPreco = [Atendido(1, "Amil", new(2026, 11, 3), 120m), Atendido(2, "Amil", new(2026, 11, 4), 80m)];
+
+        var todos = Painel(comPreco);
+        todos.Cartoes.NotaDoProduzido.Should().Be("2 atendimentos pela tabela");
+        SemEspacoQueNaoQuebra(ConveniosAReceberNaTela.Conta(todos.DoMes.Single()))
+            .Should().Be("2 atendimentos de novembro pela tabela: R$ 200,00 · nada recebido ainda · média de R$ 100,00 por atendimento");
+
+        var falta = Painel([.. comPreco, Atendido(3, "Amil", new(2026, 11, 5), 0m, semPreco: true)]);
+        falta.Cartoes.NotaDoProduzido.Should().Be("3 atendimentos · 1 sem preço, fora da soma");
+        SemEspacoQueNaoQuebra(ConveniosAReceberNaTela.Conta(falta.DoMes.Single()))
+            .Should().Be("3 atendimentos de novembro: R$ 200,00 · nada recebido ainda · média de R$ 100,00 por atendimento · 1 sem preço, fora da soma");
+    }
+
+    /// <summary>D294: o atendimento com parte do valor na soma não está "fora da soma"; fora dela ficou só a parte sem preço.</summary>
+    [Fact]
+    public void Com_parte_do_valor_na_soma_a_frase_diz_que_so_a_parte_ficou_fora()
+    {
+        AtendimentoNoDemonstrativo parte = Atendido(1, "Amil", new(2026, 11, 3), 120m, semPreco: true), inteiro = Atendido(2, "Amil", new(2026, 11, 4), 0m, semPreco: true),
+            outroConvenio = Atendido(3, "Petrobras", new(2026, 11, 5), 0m, semPreco: true);
+
+        var soParte = Painel([parte]);
+        soParte.Cartoes.NotaDoProduzido.Should().Be("1 atendimento · 1 com parte sem preço, fora da soma");
+        SemEspacoQueNaoQuebra(ConveniosAReceberNaTela.Conta(soParte.DoMes.Single()))
+            .Should().Be("1 atendimento de novembro: R$ 120,00 · nada recebido ainda · 1 com parte sem preço, fora da soma");
+
+        // Misturado, basta um com parte na soma. A linha do convênio em que todos estão inteiros sem preço não muda.
+        var misturado = Painel([parte, inteiro, outroConvenio]);
+        misturado.Cartoes.NotaDoProduzido.Should().Be("3 atendimentos · 3 com parte sem preço, fora da soma");
+        ConveniosAReceberNaTela.Conta(misturado.DoMes.Single(l => l.ConvenioCodigo == "Amil")).Should().EndWith("2 com parte sem preço, fora da soma");
+        ConveniosAReceberNaTela.Conta(misturado.DoMes.Single(l => l.ConvenioCodigo == "Petrobras")).Should().EndWith(" · 1 sem preço, fora da soma");
+        misturado.Cartoes.Produzido.Should().Be(120m, "a frase não mexe na conta");
+
+        static string? EmContas(params AtendimentoNoDemonstrativo[] atendimentos) => DinheiroDaClinica.NotaDoSemPreco(new("Amil", Nov, atendimentos, [], [], []));
+        EmContas(parte).Should().Be("1 atendimento tem parte sem preço, que não entrou na soma");
+        EmContas(parte, inteiro).Should().Be("2 atendimentos têm parte sem preço, que não entrou na soma");
+        EmContas(inteiro).Should().Be("1 atendimento está sem preço na tabela e não entrou na soma");
+        EmContas(inteiro, outroConvenio).Should().Be("2 atendimentos estão sem preço na tabela e não entraram na soma");
+        EmContas(Atendido(4, "Amil", new(2026, 11, 6), 80m)).Should().BeNull();
+    }
+
+    private static string SemEspacoQueNaoQuebra(string texto) => texto.Replace('\u00a0', ' ');
+
     [Fact]
     public void O_atraso_soma_os_meses_anteriores_e_o_que_ja_foi_pago_nao_volta()
     {
@@ -124,6 +171,23 @@ public sealed class ConveniosAReceberTests : IDisposable
         painel.Cartoes.Atrasado.Should().Be(1120m);
         painel.Cartoes.NotaDoAtraso.Should().Contain("outubro · venceu há 21 dias");
         painel.Cartoes.NoPrazo.Should().Be(800m);
+    }
+
+    /// <summary>D295: "Unimed sem data, Unimed sem data e mais 1" era o mesmo convênio em três meses. Com prazo, cada mês é um vencimento.</summary>
+    [Fact]
+    public void O_convenio_sem_data_aparece_uma_vez_na_nota_do_prazo()
+    {
+        AtendimentoNoDemonstrativo[] semData = [Atendido(1, "Unimed", new(2026, 9, 5), 100m), Atendido(2, "Unimed", new(2026, 10, 5), 100m), Atendido(3, "Unimed", new(2026, 11, 5), 100m)];
+        var nome = Painel(semData).DoMes.Single().Convenio;
+        var petrobras = CatalogoConvenios.NomeOuCodigo("Petrobras");
+
+        var so = Painel(semData).Cartoes;
+        (so.NotaDoPrazo, so.NoPrazo).Should().Be(($"{nome} sem data", 300m));
+
+        // "e mais N" conta o que sobra depois de juntar: dois vencimentos da Petrobras, a Unimed e a SulAmérica.
+        var todos = Painel([.. semData, Atendido(4, "Petrobras", new(2026, 10, 5), 50m), Atendido(5, "Petrobras", new(2026, 11, 5), 50m),
+            Atendido(6, "SulAmerica", new(2026, 10, 5), 10m), Atendido(7, "SulAmerica", new(2026, 11, 5), 10m)]).Cartoes;
+        (todos.NotaDoPrazo, todos.NoPrazo).Should().Be(($"{petrobras} vence 30/12, {petrobras} vence 29/01 e mais 2", 420m));
     }
 
     [Fact]

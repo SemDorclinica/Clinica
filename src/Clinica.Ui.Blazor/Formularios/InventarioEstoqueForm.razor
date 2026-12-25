@@ -19,7 +19,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@($"Inventário de {Item}")" Subtitulo="Informe a quantidade contada — o sistema calcula a diferença. Se a contagem bater, nada é registrado." Largura="medio" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="@($"Inventário de {Item}")" Subtitulo="Informe a quantidade contada — o sistema calcula a diferença. Se a contagem bater, nada é registrado." Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         <dl class="pares inventario-saldo">
             <dt>O sistema diz</dt>
@@ -73,7 +73,7 @@
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_salvando || _carregando || _cargaFalhou || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite acertar o inventário.")">
             <Icone Nome="check" />@(_salvando ? "Gravando…" : "Registrar contagem")
@@ -82,6 +82,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int ItemId { get; set; }
     [Parameter] public string Item { get; set; } = string.Empty;
     /// <summary>O saldo do sistema, para a diferença aparecer enquanto se digita.</summary>

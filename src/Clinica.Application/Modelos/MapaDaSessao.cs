@@ -1,6 +1,7 @@
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Application.Formatacao;
+using Clinica.Application.Servicos;
 
 namespace Clinica.Application.Modelos;
 
@@ -134,6 +135,9 @@ public sealed class MapaDaSessao
         Observacoes = Observacoes,
         ProtocoloOrigemId = ProtocoloOrigemId
     };
+
+    /// <summary>O desenho escrito numa linha, para saber se mudou desde que foi lido (D256). Não é formato de gravação.</summary>
+    public string Fotografia() => MapaCorporalService.Fotografia(ParaDominio(), Observacoes);
 
     private void Guardar() => _antesDaUltimaAcao = new RascunhoDoMapa(ParaDominio(), Observacoes, ProtocoloOrigemId);
 

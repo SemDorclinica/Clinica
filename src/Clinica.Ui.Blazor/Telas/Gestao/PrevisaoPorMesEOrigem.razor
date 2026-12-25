@@ -67,7 +67,7 @@
                 </table>
             </div>
             <div class="rodape-lista">O que sai: pago nos meses que passaram; pago mais o que vence no mês de hoje; contas lançadas e contas fixas nos meses à frente.
-                @if (p.AtrasadoAPagar > 0m) { <text>Contas a pagar vencidas, fora da tabela: @Formato.Dinheiro(p.AtrasadoAPagar).</text> }
+                @if (p.AtrasadoAPagar > 0m) { <text>Contas a pagar vencidas, fora da tabela: @Formato.SemPartirDinheiro(Formato.Dinheiro(p.AtrasadoAPagar)).</text> }
             </div>
         </section>
 

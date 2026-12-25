@@ -123,11 +123,11 @@ public class HomologacaoRecepcaoTests
     {
         var recepcao = PerfisAcesso.Padrao(PerfilAcesso.Recepcao);
         recepcao.HasFlag(CentralDocumentosService.AcessoParaEmitir(TipoDocumentoClinico.Receita)).Should().BeFalse();
-        Func<Permissao, bool> Pode = x => recepcao.HasFlag(x);
+        Func<Permissao, bool> Pode = x => (recepcao & x) != Permissao.Nenhuma;
 
         var tipos = EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(Pode, TipoDocumentoClinico.Comparecimento);
         tipos.Should().NotContain(TipoDocumentoClinico.Receita).And.Contain(TipoDocumentoClinico.Comparecimento);
-        tipos.Where(t => t != TipoDocumentoClinico.Comparecimento).Select(CentralDocumentosService.AcessoParaEmitir).Should().NotContain(x => !recepcao.HasFlag(x));
+        tipos.Where(t => t != TipoDocumentoClinico.Comparecimento).Select(CentralDocumentosService.AcessoParaEmitir).Should().NotContain(x => !Pode(x));
 
         // O tipo atual fica, para o combo não ficar sem a opção escolhida.
         EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(Pode, TipoDocumentoClinico.Receita).Should().Contain(TipoDocumentoClinico.Receita);

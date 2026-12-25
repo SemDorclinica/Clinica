@@ -29,7 +29,11 @@ public sealed partial class EstoqueService
     public static IReadOnlyList<MaterialConsumidoProcedimento> MateriaisRegistrados(ConferenciaConsumoProcedimento registro)
         => JsonSerializer.Deserialize<MaterialConsumidoProcedimento[]>(registro.MateriaisJson) ?? [];
 
-    /// <summary>Registra o relato; baixa tudo ou deixa tudo pendente. Reenvio não duplica consumo.</summary>
+    /// <summary>
+    /// Registra o relato; baixa tudo ou deixa tudo pendente. Reenvio não duplica consumo.
+    /// D241: enquanto a baixa está PENDENTE nada saiu do estoque, e o relato pode ser corrigido (outro lote, outra
+    /// quantidade); o que valia antes fica na auditoria. Baixado, o relato é o que está no razão e não muda por aqui.
+    /// </summary>
     public Task<ConferenciaConsumoProcedimento> ConfirmarConsumoProcedimentoAsync(
         int atendimentoId, PedidoConsumoProcedimento pedido, string operador, CancellationToken ct = default)
         => _repo.ExecutarGestaoAtomicaAsync(async () =>
@@ -50,12 +54,11 @@ public sealed partial class EstoqueService
             => JsonSerializer.Serialize(itens.Select(m => new { m.ItemId, Quantidade = m.Quantidade.ToString("G29", CultureInfo.InvariantCulture), m.Lote }));
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Resumo(agrupados))));
         var anterior = await _repo.ConferenciaConsumoAsync(atendimentoId, ct);
-        if (anterior is not null)
-        {
-            if (anterior.Pedido != hash || anterior.SemConsumo != pedido.SemConsumo)
-                throw new InvalidOperationException("Esta sessão já tem materiais registrados com outros dados. Consulte o histórico de consumo.");
-            if (anterior.BaixadoEm is not null) return anterior;
-        }
+        var mudou = anterior is not null && (anterior.Pedido != hash || anterior.SemConsumo != pedido.SemConsumo);
+        if (anterior?.BaixadoEm is not null)
+            return mudou
+                ? throw new InvalidOperationException("Os materiais desta sessão já foram baixados do estoque com outros dados. Confira a baixa em Estoque, em Movimentações.")
+                : anterior;
         var atendimento = await _repo.ObterAtendimentoAsync(atendimentoId, ct)
             ?? throw new InvalidOperationException("Atendimento não encontrado.");
         var movimentos = (await _repo.MovimentosDoAtendimentoAsync(atendimentoId, ct))
@@ -88,6 +91,9 @@ public sealed partial class EstoqueService
                     throw new InvalidOperationException($"Informe o lote em todas as linhas de {item.Nome}.");
                 var anteriores = await _repo.MovimentosDoItemAsync(item.Id, ct);
                 var razao = RazaoEstoque.Calcular(anteriores);
+                // D241: lote que nunca entrou no item é recusado antes de gravar, com os que existem: pendente, ele travava a sessão.
+                foreach (var m in grupo.Where(m => m.Lote is not null && razao.Lotes.All(l => l.Entrada.Lote != m.Lote)))
+                    throw new InvalidOperationException(TelaDoEstoque.LoteInexistente(item, m.Lote!, razao));
                 if (!item.Ativo) pendencia ??= $"Reative o material {item.Nome} antes de baixar.";
                 if (MovimentoQueTrava(anteriores, dataBaixa, DateOnly.FromDateTime(DateTime.Today)) is { } trava)
                     pendencia ??= FraseDaTrava(trava, item);
@@ -111,14 +117,26 @@ public sealed partial class EstoqueService
                         DestinoConsumo = DestinoConsumoEstoque.Procedimento
                     }, operador, ct, baixaDaConferencia: true);
         }
-        var conferencia = anterior ?? new ConferenciaConsumoProcedimento {
-            AtendimentoId = atendimentoId, SemConsumo = pedido.SemConsumo, Pedido = hash,
-            MateriaisJson = JsonSerializer.Serialize(agrupados), ConferidoEm = agora, ConferidoPor = operador.Trim()
-        };
+        var conferencia = anterior ?? new ConferenciaConsumoProcedimento { AtendimentoId = atendimentoId };
+        if (mudou)
+            await _repo.RegistrarAuditoriaAsync(new EventoAuditoria {
+                Acao = "MateriaisProcedimentoCorrigidos", Operador = operador.Trim(), PacienteId = atendimento.PacienteId,
+                Detalhe = $"Atendimento #{atendimentoId}: antes da correção, registrado por {anterior!.ConferidoPor} em "
+                    + $"{anterior.ConferidoEm:dd/MM/yyyy HH:mm}: " + string.Join("; ", MateriaisRegistrados(anterior).Select(m =>
+                        $"item #{m.ItemId}, {TelaDoEstoque.Quantidade(m.Quantidade)}{(m.Lote is null ? "" : $", lote {m.Lote}")}")) + "."
+            }, ct);
+        if (anterior is null || mudou)
+        {
+            conferencia.SemConsumo = pedido.SemConsumo;
+            conferencia.Pedido = hash;
+            conferencia.MateriaisJson = JsonSerializer.Serialize(agrupados);
+            conferencia.ConferidoEm = agora;
+            conferencia.ConferidoPor = operador.Trim();
+        }
         conferencia.BaixadoEm = pendencia is null ? agora : null;
         conferencia.MotivoPendencia = pendencia;
         if (anterior is null) await _repo.AdicionarConferenciaConsumoAsync(conferencia, ct);
-        else await _repo.AtualizarBaixaConferenciaAsync(conferencia.Id, conferencia.BaixadoEm, pendencia, ct);
+        else await _repo.AtualizarConferenciaConsumoAsync(conferencia, ct);
         await _repo.RegistrarAuditoriaAsync(new EventoAuditoria {
             Acao = pendencia is null ? "MateriaisProcedimentoConferidos" : "MateriaisProcedimentoPendentes",
             Operador = operador.Trim(), PacienteId = atendimento.PacienteId,

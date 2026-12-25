@@ -64,7 +64,7 @@ public static class QuemCancelaODocumento
     public static bool OfereceCancelar(
         SessaoUsuario sessao, TipoDocumentoClinico tipo, bool cancelado,
         string? criadoPor, int? profissionalId, bool assinado, int? assinadoPorUsuarioId)
-        => !cancelado && sessao.Pode(CentralDocumentosService.AcessoParaEmitir(tipo))
+        => !cancelado && sessao.PodeAlgum(CentralDocumentosService.AcessoParaEmitir(tipo))
            && Recusa(sessao, criadoPor, profissionalId, assinado, assinadoPorUsuarioId) is null;
 
     /// <summary>
@@ -74,7 +74,7 @@ public static class QuemCancelaODocumento
     public static bool OfereceAssinar(
         SessaoUsuario sessao, TipoDocumentoClinico tipo, bool cancelado, bool assinado, int? profissionalId)
         => Clinica.Application.Modelos.AssinaturaDeDocumentoNaTela.PodeAssinar(tipo, cancelado, assinado)
-           && sessao.Pode(CentralDocumentosService.AcessoParaEmitir(tipo))
+           && sessao.PodeAlgum(CentralDocumentosService.AcessoParaEmitir(tipo))
            && Assina(sessao, profissionalId);
 
     private static bool EDoProfissional(SessaoUsuario sessao, int? profissionalId)

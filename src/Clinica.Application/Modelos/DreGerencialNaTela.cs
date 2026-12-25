@@ -50,8 +50,12 @@ public sealed record DreGerencial(
     /// <summary>O nome da categoria do repasse no plano de contas, quando existe: é nela que o teto do repasse mora.</summary>
     public string? CategoriaDoRepasse { get; init; }
 
-    /// <summary>Nada produzido e nada gasto: o mês ainda não tem o que contar.</summary>
-    public bool Vazio => Produzido == 0m && Despesas == 0m && AtendimentosSemPreco == 0;
+    /// <summary>
+    /// Nada em nenhuma linha da conta: o mês ainda não tem o que contar. O mês que só tem repasse, taxa ou imposto (a
+    /// sessão de um mês fechado recebida depois) NÃO é vazio: o resultado dele não é zero, e a média conta com ele (D235).
+    /// </summary>
+    public bool Vazio => Produzido == 0m && Despesas == 0m && AtendimentosSemPreco == 0
+                         && Repasse == 0m && Taxas == 0m && Impostos == 0m;
 }
 
 /// <summary>

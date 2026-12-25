@@ -97,8 +97,13 @@ public sealed class MargemService(IClinicaRepositorio repo, EstoqueService estoq
             foreach (var linha in await repasse.DoMesAsync(mes, ct))
                 foreach (var item in linha.Itens.Where(x => x.Data >= inicio && x.Data <= fim))
                 {
+                    // A guia que o fechamento do mês dela não alcançou (D250) e a particular paga depois dele (D290) contam
+                    // inteiras no mês da sessão, a receita e o repasse; no mês em que o repasse entra não contam de novo.
+                    if (item.DeOutroMes || item.SoNoFechamento) continue;
                     itens.TryGetValue(item.AtendimentoId, out var soma);
-                    itens[item.AtendimentoId] = (soma.Base + item.Base, soma.Repasse + item.Valor);
+                    // D293: a receita é a de hoje, como na DRE, mesmo quando o fechamento gravou outra; o repasse é o gravado.
+                    itens[item.AtendimentoId] = (soma.Base + (item.BaseDeHoje ?? item.Base) + item.BaseNoOutroRepasse,
+                        soma.Repasse + item.Valor + item.ValorNoOutroRepasse);
                 }
 
         var sessoes = new List<SessaoParaMargem>();
@@ -111,7 +116,8 @@ public sealed class MargemService(IClinicaRepositorio repo, EstoqueService estoq
                 id,
                 h?.Profissional?.Rotulo ?? "Sem profissional",
                 CatalogoModalidades.Nome(h?.ModalidadeCodigo ?? (h?.ModalidadePrevista ?? a.Modalidade).ToString()),
-                a.Paciente?.ConvenioNome ?? "Sem convênio",
+                // D289: quem PAGA a sessão, pela mesma pergunta da DRE; a particular de quem tem plano não é do convênio.
+                SessaoParticular.Eh(a.Paciente, a.Particular) ? "Particular" : a.Paciente?.ConvenioNome ?? "Sem convênio",
                 temReceita ? it.Base : 0m,
                 temReceita ? deducoes.GetValueOrDefault(id) : 0m,
                 custo?.Custo ?? 0m,

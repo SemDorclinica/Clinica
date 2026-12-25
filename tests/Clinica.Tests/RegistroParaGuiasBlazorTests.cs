@@ -261,8 +261,13 @@ public sealed class RegistroParaGuiasBlazorTests : IClassFixture<BancoDasTelas>,
         Assert.True(linhaPetrobras.QuerySelector("textarea")!.HasAttribute("disabled"));
         Assert.Equal("7788992", LinhaDaRodada(tela, $"Zacarias {marca}").QuerySelector("input.numero-guia")!.GetAttribute("value"));
 
-        // Fechar (o botão virou "Fechar"): a rodada some, e o número digitado NÃO virou baixa.
+        // Fechar (o botão virou "Fechar") com número digitado em outra linha pergunta antes (D276).
         Clicar(tela, tela.FindAll(".modal-rodape button").First(b => b.TextContent.Trim() == "Fechar"));
+        Esperar(() => tela.FindAll("[role=alertdialog]").Any(d => d.TextContent.Contains("Descartar o que foi digitado?")));
+        Assert.Single(tela.FindAll(".fat-rodada"));
+
+        // Descartado, a rodada some, e o número digitado NÃO virou baixa.
+        ConfirmarDialogos(tela);
         Esperar(() => tela.FindAll(".fat-rodada").Count == 0);
         Assert.Equal(0, Contar(c => c.Id == comum && c.Status == StatusCodigo.Baixado));
         using var db = Db();

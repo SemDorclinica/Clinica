@@ -8,7 +8,7 @@
 *@
 @inject IServiceScopeFactory Escopos
 
-<Modal Titulo="@Titulo" Subtitulo="@_lancamento?.Descricao" Largura="medio" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="@Titulo" Subtitulo="@_lancamento?.Descricao" Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         @if (_lancamento is null)
         {
@@ -31,7 +31,7 @@
             </dl>
             <div class="campos">
                 <Campo Rotulo="@ContasDaTela.RotuloDaDataDaBaixa(_lancamento.Tipo)" Obrigatorio="true">
-                    <input type="date" class="campo" @bind="_data" />
+                    <CampoDeData @bind-Valor="_data" />
                 </Campo>
                 <Campo Rotulo="Forma de pagamento" Obrigatorio="true">
                     <select class="campo" @bind="_forma">
@@ -48,7 +48,7 @@
                 </Campo>
                 @if (EhParcial)
                 {
-                    <Campo Rotulo="O resto vence em" Dica="@($"Fica faltando {Formato.Dinheiro(_lancamento.Valor - _valorLido)}.")">
+                    <Campo Rotulo="Novo vencimento do saldo" Obrigatorio="true" Dica="@($"Fica faltando {Formato.Dinheiro(_lancamento.Valor - _valorLido)}.")">
                         <input type="date" class="campo" @bind="_vencimentoSaldo" />
                     </Campo>
                 }
@@ -79,7 +79,7 @@
         }
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario" @onclick="ConfirmarAsync"
                 disabled="@(_lancamento is null || _ocupado || !PodeEditar)"
                 title="@(PodeEditar ? null : "Seu acesso não permite registrar pagamentos.")">
@@ -89,6 +89,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     [Parameter, EditorRequired] public int LancamentoId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
 

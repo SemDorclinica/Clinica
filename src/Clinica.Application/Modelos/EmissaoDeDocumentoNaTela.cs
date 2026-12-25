@@ -66,8 +66,10 @@ public static class EmissaoDeDocumentoNaTela
     /// clique). É a primeira barreira; o <c>Exigir</c> do Emitir continua sendo a segunda. O tipo
     /// atual fica sempre na lista, para o combo não ficar sem a opção escolhida.
     /// </summary>
-    public static IReadOnlyList<TipoDocumentoClinico> TiposQuePodeEmitir(Func<Permissao, bool> pode, TipoDocumentoClinico atual)
-        => Tipos.Where(t => t == atual || pode(CentralDocumentosService.AcessoParaEmitir(t))).ToList();
+    /// <param name="podeAlgum">Basta UM dos bits (<c>PodeAlgum</c>, nunca <c>Pode</c>): o acesso de emitir é uma união.</param>
+    /// <param name="atual">O tipo que está na folha agora.</param>
+    public static IReadOnlyList<TipoDocumentoClinico> TiposQuePodeEmitir(Func<Permissao, bool> podeAlgum, TipoDocumentoClinico atual)
+        => Tipos.Where(t => t == atual || podeAlgum(CentralDocumentosService.AcessoParaEmitir(t))).ToList();
 
     /// <summary>
     /// Por que este formulário NÃO abre — nulo quando abre.
@@ -922,21 +924,50 @@ public sealed class RascunhoDeDocumento
     // ===================== os modelos =====================
 
     /// <summary>
+    /// Há algo escrito à mão que o Fechar jogaria fora (homologação, dez/2026 — Recepção D13: a folha
+    /// fechava sem perguntar). O que veio da sessão, ou do documento que a nova versão substitui, não conta:
+    /// não se perde ao fechar.
+    /// Clínico R2-D5: o atestado com só dias, CID (digitado, não herdado da sessão), autorização ou
+    /// observações também fechava sem perguntar — esses campos também se perdem.
+    /// D280: esta é a única pergunta da folha, também no × e no Esc; por isso ela conta também o título, as
+    /// horas, o dia, a quantidade e a indicação do exame, e o que mudou na nova versão.
+    /// </summary>
+    public bool FecharPerdeTexto
+        => VersaoDe is { } anterior
+            ? !MesmoTexto(Corpo, anterior.Corpo) || !MesmoTexto(CorpoFormatado, anterior.CorpoFormatado)
+              || !MesmoTexto(Observacoes, anterior.Observacoes) || !MesmoTexto(ObservacoesFormatadas, anterior.ObservacoesFormatadas)
+              || !MesmoTexto(Titulo, anterior.Titulo) || !MesmoTexto(Cid, anterior.Cid)
+              || CidAutorizado != anterior.CidAutorizado
+            : !string.IsNullOrWhiteSpace(Corpo) || !string.IsNullOrWhiteSpace(Observacoes) || !string.IsNullOrWhiteSpace(Titulo)
+              || Itens.Any(ItemEscrito) || !string.IsNullOrWhiteSpace(DiasAfastamentoTexto) || PeriodoInicio is not null
+              || CidAutorizado || (!CidVeioDaSessao && !string.IsNullOrWhiteSpace(Cid)) || HorasEscritas;
+
+    /// <summary>Quebra de linha e espaço nas pontas não são mudança: o editor devolve o texto com "\n".</summary>
+    private static bool MesmoTexto(string? a, string? b)
+        => string.Equals(a?.ReplaceLineEndings("\n").Trim() ?? string.Empty, b?.ReplaceLineEndings("\n").Trim() ?? string.Empty,
+            StringComparison.Ordinal);
+
+    private bool ItemEscrito(LinhaDoDocumento i)
+        => !string.IsNullOrWhiteSpace(i.Descricao) || !string.IsNullOrWhiteSpace(i.Quantidade)
+           || (!string.IsNullOrWhiteSpace(i.Detalhe) && !(IndicacaoVeioDaSessao && MesmoTexto(i.Detalhe, Heranca?.Hipotese)));
+
+    /// <summary>Chegada ou saída diferente do que a sessão trouxe (sem sessão, qualquer hora escrita).</summary>
+    private bool HorasEscritas
+    {
+        get
+        {
+            var (chegada, saida) = HorasVieramDaSessao ? (Hora(Heranca?.Chegada), Hora(Heranca?.Saida)) : (null, null);
+            return Mudou(HoraChegadaTexto, chegada) || Mudou(HoraSaidaTexto, saida);
+
+            static string? Hora(TimeOnly? h) => h?.ToString("HH':'mm");
+            static bool Mudou(string? escrita, string? daSessao) => !string.IsNullOrWhiteSpace(escrita) && !MesmoTexto(escrita, daSessao);
+        }
+    }
+
+    /// <summary>
     /// Aplicar um modelo fora da receita SUBSTITUI o que está na folha — e pergunta antes, quando
     /// há o que perder. Na receita ele ACRESCENTA, e não pergunta.
     /// </summary>
-    /// <summary>
-    /// Há texto escrito à mão que o Fechar jogaria fora (homologação, dez/2026 — Recepção D13: a folha
-    /// fechava sem perguntar). A nova versão de um documento já emitido nasce com o texto dele, que não
-    /// se perde ao fechar: ela não conta.
-    /// </summary>
-    /// Clínico R2-D5: o atestado com só dias, CID (digitado, não herdado da sessão), autorização ou
-    /// observações também fechava sem perguntar — esses campos também se perdem.
-    public bool FecharPerdeTexto
-        => VersaoDe is null && (!string.IsNullOrWhiteSpace(Corpo) || Itens.Any(i => !string.IsNullOrWhiteSpace(i.Descricao))
-            || !string.IsNullOrWhiteSpace(DiasAfastamentoTexto) || !string.IsNullOrWhiteSpace(Observacoes)
-            || CidAutorizado || (!CidVeioDaSessao && !string.IsNullOrWhiteSpace(Cid)));
-
     public bool AplicarModeloPedeConfirmacao
         => !ReceitaLivre && (!string.IsNullOrWhiteSpace(Corpo) || Itens.Any(i => !string.IsNullOrWhiteSpace(i.Descricao)));
 

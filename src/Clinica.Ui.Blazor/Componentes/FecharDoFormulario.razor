@@ -1,0 +1,24 @@
+@*
+  O BOTÃO DE FECHAR DO RODAPÉ (homologação de 23/12/2026, D276). O Cancelar e o Fechar dos formulários
+  jogavam fora o que foi digitado, sem perguntar, enquanto o × e o Esc da mesma janela perguntavam.
+  Aqui os três fazem a MESMA coisa: chamam a pergunta do Modal, que só aparece com algo não gravado.
+
+  Uso: <Modal @ref="_modal" …> e, no Rodape, <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>.
+  Formulário com campo de digitar não põe @onclick="AoFechar" direto no rodapé
+  (tests: FecharDoFormularioTests reprova). O que não tem o que perder diz Alterado="false" no Modal.
+*@
+<button type="button" class="@Classe" @attributes="Outros" @onclick="FecharAsync">@ChildContent</button>
+
+@code {
+    /// <summary>A janela que este botão fecha: o @ref do Modal do formulário.</summary>
+    [Parameter, EditorRequired] public Modal? Janela { get; set; }
+
+    [Parameter] public string Classe { get; set; } = "botao";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>disabled, data-… e aria-… passam direto para o botão.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Outros { get; set; }
+
+    private Task FecharAsync() => Janela?.PedirParaFecharAsync() ?? Task.CompletedTask;
+}

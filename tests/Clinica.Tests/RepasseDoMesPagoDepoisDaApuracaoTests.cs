@@ -149,6 +149,52 @@ public sealed class RepasseDoMesPagoDepoisDaApuracaoTests : IDisposable
         (await LinhaAsync(Janeiro))!.Itens.Single().Valor.Should().Be(60m, "janeiro apurado continua mostrando o que pagou");
     }
 
+    /// <summary>
+    /// D290: a receita é da sessão. Paga depois da apuração, inteira ou em parte, ela conta na Margem do mês da sessão, com o
+    /// repasse que gerou, antes e depois de janeiro ser apurado; em dezembro com janeiro conta uma vez só.
+    /// </summary>
+    [Theory]
+    [InlineData(null, 220, 110)]
+    [InlineData(80, 220, 160)]
+    public async Task D290_a_margem_do_mes_da_sessao_conta_o_que_foi_pago_depois_da_apuracao(int? fixo, int receita, int repasse)
+    {
+        await PrepararAsync(fixo);
+        var emParte = await SessaoAsync("Ana Pagou em Duas", new DateOnly(2026, 12, 3));
+        var depois = await SessaoAsync("Bia Paga Depois", new DateOnly(2026, 12, 8));
+        await PagarAsync(emParte, 70m, new DateOnly(2026, 12, 3));
+        await ApurarAsync(Dezembro);
+        await PagarAsync(emParte, 30m, new DateOnly(2027, 1, 9));
+        await PagarAsync(depois, 120m, new DateOnly(2027, 1, 10));
+
+        async Task ConferirAsync(string quando)
+        {
+            foreach (var fim in new[] { new DateOnly(2026, 12, 31), new DateOnly(2027, 1, 31) })
+            {
+                _db.ChangeTracker.Clear();
+                var repo = new ClinicaRepositorio(_db);
+                var m = await new MargemService(repo, new EstoqueService(repo), _repasses).CalcularAsync(Dezembro, fim);
+                m.SessoesSemReceita.Should().Be(0, "as duas estão pagas ({0}, até {1})", quando, fim);
+                m.Total.Receita.Should().Be(receita, "{0}, até {1}", quando, fim);
+                m.Total.Repasse.Should().Be(repasse, "{0}, até {1}", quando, fim);
+            }
+        }
+
+        // O valor de cada repasse não muda: dezembro segue com o que a apuração dele pagou e janeiro paga só o que chegou
+        // depois, uma vez (D94 e D250). O fixo da Ana já saiu em dezembro.
+        async Task ConferirRepassesAsync()
+        {
+            (await LinhaAsync(Dezembro))!.Calculado.Should().Be(fixo ?? 35m);
+            (await LinhaAsync(Janeiro))!.Calculado.Should().Be(repasse - (fixo ?? 35m));
+            (await LinhaAsync(Fevereiro)).Should().BeNull("cada pagamento entra uma vez só");
+        }
+
+        await ConferirAsync("janeiro aberto");
+        await ConferirRepassesAsync();
+        (await ApurarAsync(Janeiro)).Valor.Should().Be(repasse - (fixo ?? 35m));
+        await ConferirAsync("janeiro apurado");
+        await ConferirRepassesAsync();
+    }
+
     [Fact]
     public async Task Cancelar_e_refazer_a_apuracao_nao_paga_duas_vezes_o_pagamento_que_outro_mes_ja_pagou()
     {
@@ -253,6 +299,43 @@ public sealed class RepasseDoMesPagoDepoisDaApuracaoTests : IDisposable
         fevereiro.Itens.Single().Should().Match<ItemDoRepasseDoMes>(i => i.Base == 50m && i.Valor == 0m,
             "o valor fixo já entrou em janeiro");
         fevereiro.Calculado.Should().Be(0m);
+    }
+
+    /// <summary>
+    /// D293 (24/12/2026): a sessão de valor fixo de um mês fechado, paga em partes em dois meses ainda abertos, contava o
+    /// fixo nos dois. A previsão conta só no primeiro, que é o que o fechamento em ordem já gravava. Fechando antes o mês
+    /// seguinte, ele leva o pagamento com R$ 0,00 e o fixo sai no outro: uma vez só, nas duas ordens.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task D293_com_dois_meses_abertos_o_valor_fixo_conta_so_no_primeiro(bool emOrdem)
+    {
+        await PrepararAsync(fixo: 80m);
+        var sessao = await SessaoAsync("Iris", new DateOnly(2026, 12, 12));
+        await PagarAsync(await SessaoAsync("Julia", new DateOnly(2026, 12, 13)), 100m, new DateOnly(2026, 12, 13));
+        await ApurarAsync(Dezembro);
+        // A segunda parte é lançada antes da primeira: quem decide é o mês do pagamento, não a ordem em que foi lançado.
+        await PagarAsync(sessao, 50m, new DateOnly(2027, 2, 3));
+        await PagarAsync(sessao, 100m, new DateOnly(2027, 1, 5));
+        // Uma sessão de fevereiro, para o mês ter o que fechar mesmo quando o fixo da Iris não é dele.
+        await PagarAsync(await SessaoAsync("Lia", new DateOnly(2027, 2, 8)), 100m, new DateOnly(2027, 2, 8));
+
+        async Task ConferirAsync(string quando)
+        {
+            (await LinhaAsync(Janeiro))!.Itens.Single(i => i.AtendimentoId == sessao.Id)
+                .Should().Match<ItemDoRepasseDoMes>(i => i.Base == 100m && i.Valor == 80m, quando);
+            (await LinhaAsync(Fevereiro))!.Itens.Single(i => i.AtendimentoId == sessao.Id)
+                .Should().Match<ItemDoRepasseDoMes>(i => i.Base == 50m && i.Valor == 0m && i.Motivo == null, quando);
+        }
+
+        await ConferirAsync("com os dois abertos");
+        (await ApurarAsync(emOrdem ? Janeiro : Fevereiro)).Valor.Should().Be(80m);
+        await ConferirAsync("com um fechado");
+        (await ApurarAsync(emOrdem ? Fevereiro : Janeiro)).Valor.Should().Be(80m);
+        await ConferirAsync("com os dois fechados");
+        (await _db.ItensRepasseApurado.Where(i => i.AtendimentoId == sessao.Id && i.CanceladoEm == null).Select(i => i.Valor).ToListAsync())
+            .Sum().Should().Be(80m, "o fixo da sessão é pago uma vez só");
     }
 
     [Fact]

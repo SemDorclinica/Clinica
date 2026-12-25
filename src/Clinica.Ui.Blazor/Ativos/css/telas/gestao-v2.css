@@ -2,7 +2,6 @@
    Demonstrativos. O comum mora em ../clinica.css; aqui só o que as três dividem. */
 .gestao-v2-suave,.folgas-ferias .suave,.fornecedores .suave,.demonstrativos .suave,.repasse-do-mes .suave{color:var(--texto-secundario)}
 .folgas-ferias tr.suave .principal{color:var(--texto-secundario);font-weight:500}
-.folgas-ferias td:first-child .selo{margin-left:var(--space-2);vertical-align:middle}
 .fornecedores td.direita .selo{display:block;width:max-content;margin:var(--space-1) 0 0 auto}
 .fornecedores .fornecedor-vencido{color:var(--erro-texto);font-weight:600}
 

@@ -32,6 +32,32 @@ function gravarCopia(chave, copia) {
     try { sessionStorage.setItem(PREFIXO_DA_COPIA + chave, JSON.stringify(copia)); } catch { /* aba sem espaço: o servidor segue com o rascunho dele */ }
 }
 
+// A MARCA DO QUE FALTA CHEGAR (D155, reteste de 23/12/2026): a cópia acima morre com o navegador. Fechado no meio de
+// uma queda, o fim do texto se perdia e a folha reabria com o rascunho velho sem dizer nada. A marca fica no
+// localStorage, que sobrevive, e só com a hora: nenhuma palavra do prontuário fica no disco da máquina.
+const PREFIXO_DA_MARCA = 'clinica.evolucao-falta:';
+const VALIDADE_DA_MARCA_MS = 7 * 24 * 60 * 60 * 1000;
+
+function marcarFalta(chave, em) {
+    try { localStorage.setItem(PREFIXO_DA_MARCA + chave, String(em)); } catch { /* sem armazenamento: fica como era */ }
+}
+
+/** O servidor tem tudo o que foi escrito nesta sessão: a marca sai. */
+export function chegou(chave) {
+    try { localStorage.removeItem(PREFIXO_DA_MARCA + chave); } catch { /* nada a fazer */ }
+}
+
+/** A hora do que não chegou (ou nulo). Aproveita e joga fora as marcas velhas, de qualquer sessão. */
+function lerFalta(chave) {
+    try {
+        for (const nome of Object.keys(localStorage)) {
+            if (nome.startsWith(PREFIXO_DA_MARCA) && !(Date.now() - Number(localStorage.getItem(nome)) < VALIDADE_DA_MARCA_MS))
+                localStorage.removeItem(nome);
+        }
+        return Number(localStorage.getItem(PREFIXO_DA_MARCA + chave)) || null;
+    } catch { return null; }
+}
+
 const linhas = texto => (texto || '').replace(/\r\n?/g, '\n');
 const juntar = trechos => linhas((trechos || []).map(t => t.texto || '').join(''));
 
@@ -122,6 +148,7 @@ function enviar(campo, estado) {
     Promise.resolve(resposta).then(() => {
         if (sequencia > estado.confirmada) estado.confirmada = sequencia;
         if (estado.chave && estado.confirmada >= estado.sequencia) {
+            chegou(estado.chave);
             const copia = lerCopia(estado.chave);
             if (copia && !copia.confirmado) { copia.confirmado = true; gravarCopia(estado.chave, copia); }
         }
@@ -132,14 +159,19 @@ function avisar(campo) {
     const estado = estados.get(campo);
     if (!estado) return;
     estado.sequencia++;
-    if (estado.chave) gravarCopia(estado.chave, { trechos: ler(campo), em: Date.now() + estado.desvio, confirmado: false });
+    if (estado.chave) {
+        const em = Date.now() + estado.desvio;
+        gravarCopia(estado.chave, { trechos: ler(campo), em, confirmado: false });
+        marcarFalta(estado.chave, em);
+    }
     enviar(campo, estado);
 }
 
 /**
  * Liga o campo: desenha o conteúdo e passa a avisar o C# a cada mudança. Com uma chave, guarda a cópia
  * local e DEVOLVE a cópia que já estava na aba (ou nulo): quem decide se ela volta é o C#, que conhece a
- * hora do que o servidor tem. agoraNoServidor (ms desde 1970, UTC) acerta o relógio do navegador.
+ * hora do que o servidor tem. Sem cópia, mas com a marca do que falta chegar, devolve só a hora (trechos nulo): o
+ * navegador foi fechado antes do envio. agoraNoServidor (ms desde 1970, UTC) acerta o relógio do navegador.
  */
 export function ligar(campo, ponte, trechos, somenteLeitura, chave, agoraNoServidor) {
     const anterior = estados.get(campo);
@@ -154,7 +186,8 @@ export function ligar(campo, ponte, trechos, somenteLeitura, chave, agoraNoServi
         if (!campo.isConnected) { clearInterval(estado.relogio); return; }
         if (estado.confirmada < estado.sequencia && Date.now() - estado.enviadoEm >= REENVIO_MS) enviar(campo, estado);
     }, 1000);
-    const copia = estado.chave ? lerCopia(estado.chave) : null;
+    const falta = estado.chave ? lerFalta(estado.chave) : null;
+    const copia = (estado.chave ? lerCopia(estado.chave) : null) || (falta ? { trechos: null, em: falta, confirmado: false } : null);
     definir(campo, trechos);
     campo.contentEditable = somenteLeitura ? 'false' : 'true';
     if (campo.dataset.ligado) return copia;
@@ -263,13 +296,12 @@ export function lerParaGravar(campo) {
     return { trechos: ler(campo), sequencia: estado ? estado.sequencia : 0 };
 }
 
-/** A evolução foi salva: a cópia local sai — só se ainda for o texto salvo (o que veio depois fica). */
+/** A evolução foi salva: a cópia local e a marca saem — só se ainda for o texto salvo (o que veio depois fica). */
 export function apagarCopia(chave, textoSalvo) {
     const copia = lerCopia(chave);
-    if (!copia) return;
-    if (juntar(copia.trechos) === linhas(textoSalvo)) {
-        try { sessionStorage.removeItem(PREFIXO_DA_COPIA + chave); } catch { /* nada a fazer */ }
-    }
+    if (copia && juntar(copia.trechos) !== linhas(textoSalvo)) return;
+    chegou(chave);
+    try { sessionStorage.removeItem(PREFIXO_DA_COPIA + chave); } catch { /* nada a fazer */ }
 }
 
 export function desligar(campo) {

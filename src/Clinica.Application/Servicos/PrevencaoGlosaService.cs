@@ -70,7 +70,7 @@ public sealed class PrevencaoGlosaService
         foreach (var g in duplicadas)
         {
             var nome = g.First().Atendimento?.Paciente?.Nome ?? $"paciente {g.Key.PacienteId}";
-            alertas.Add($"Possível duplicidade: {g.Count()} guias de {g.Key.Tipo} para {nome} " +
+            alertas.Add($"Possível duplicidade: {g.Count()} guias de {RotulosEnum.De(g.Key.Tipo)} para {nome} " +
                         $"na mesma data ({g.Key.Data:dd/MM/yyyy}) — operadoras glosam por " +
                         "cobrança em duplicidade (motivo 1705).");
         }
@@ -126,7 +126,7 @@ public sealed class PrevencaoGlosaService
                 ? string.Empty
                 : $" Motivo mais comum: {motivoComum.Key} — {MotivosGlosa.Descricao(motivoComum.Key)}.";
 
-            alertas.Add($"Guias de {padrao.Key.Tipo} do convênio {CatalogoConvenios.Nome(padrao.Key.Convenio)} " +
+            alertas.Add($"Guias de {RotulosEnum.De(padrao.Key.Tipo)} do convênio {CatalogoConvenios.Nome(padrao.Key.Convenio)} " +
                         $"foram glosadas em {taxa:P0} das vezes ({glosadas.Count} de {historico.Count})." +
                         motivoTxt + $" Este lote tem {Plural.Contar(padrao.Count(), "guia", "guias")} nesse padrão — confira antes de enviar.");
         }

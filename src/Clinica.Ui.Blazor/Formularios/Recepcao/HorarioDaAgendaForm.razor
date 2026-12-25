@@ -188,7 +188,7 @@
 }
 else if (_modo == Modo.Acrescentar && _cartao is { } ac)
 {
-    <Modal Titulo="@CasalNaTela.RotuloAcrescentar" Subtitulo="@($"{ac.Paciente} · {ac.Faixa}")" Largura="medio" AoFechar="VoltarAoDetalhe">
+    <Modal @ref="_modalDeAcrescentar" Titulo="@CasalNaTela.RotuloAcrescentar" Subtitulo="@($"{ac.Paciente} · {ac.Faixa}")" Largura="medio" AoFechar="VoltarAoDetalhe">
         <ChildContent>
             <p class="secundario gh-texto">@CasalNaTela.DicaAcrescentar(ac.Paciente)</p>
             <Campo Rotulo="@CasalNaTela.RotuloParceiro" Obrigatorio="true">
@@ -202,14 +202,14 @@ else if (_modo == Modo.Acrescentar && _cartao is { } ac)
             <Aviso Tom="erro" Texto="@_mensagemCasal" />
         </ChildContent>
         <Rodape>
-            <button type="button" class="botao" @onclick="VoltarAoDetalhe">Voltar</button>
+            <FecharDoFormulario Janela="_modalDeAcrescentar">Voltar</FecharDoFormulario>
             <button type="button" class="botao primario" disabled="@(!PodeEditar || _ocupado || _novoParceiro is null)" @onclick="AcrescentarAsync">@CasalNaTela.RotuloAcrescentar</button>
         </Rodape>
     </Modal>
 }
 else if (_modo == Modo.Juntar && _cartao is { } jc)
 {
-    <Modal Titulo="@CasalNaTela.RotuloJuntar" Subtitulo="@($"{jc.Paciente} · {jc.Faixa}")" Largura="medio" AoFechar="VoltarAoDetalhe">
+    <Modal @ref="_modalDeJuntar" Titulo="@CasalNaTela.RotuloJuntar" Subtitulo="@($"{jc.Paciente} · {jc.Faixa}")" Largura="medio" AoFechar="VoltarAoDetalhe">
         <ChildContent>
             <p class="secundario gh-texto">@CasalNaTela.DicaJuntar(jc.Paciente)</p>
             @if (_candidatos.Count == 0)
@@ -232,7 +232,7 @@ else if (_modo == Modo.Juntar && _cartao is { } jc)
             <Aviso Tom="erro" Texto="@_mensagemCasal" />
         </ChildContent>
         <Rodape>
-            <button type="button" class="botao" @onclick="VoltarAoDetalhe">Voltar</button>
+            <FecharDoFormulario Janela="_modalDeJuntar">Voltar</FecharDoFormulario>
             <button type="button" class="botao primario" disabled="@(!PodeEditar || _ocupado || _juntarCom is null)" @onclick="JuntarAsync">@CasalNaTela.RotuloJuntar</button>
         </Rodape>
     </Modal>
@@ -249,6 +249,9 @@ else if (_modo == Modo.Espera && _cartao is { } e)
 }
 
 @code {
+    private Modal? _modalDeJuntar;
+    private Modal? _modalDeAcrescentar;
+
     private enum Modo { Detalhe, Remarcar, Espera, Acrescentar, Juntar }
 
     [Parameter, EditorRequired] public int AgendamentoId { get; set; }
@@ -580,19 +583,11 @@ else if (_modo == Modo.Espera && _cartao is { } e)
         _reabrindo = _modo == Modo.Remarcar;
     }
 
-    private async Task RemarcouAsync(IReadOnlyList<string> avisos)
+    private async Task RemarcouAsync(HorarioGravado gravado)
     {
         // O que aconteceu com as GUIAS ao salvar (a regeração por modalidade nova) vem escrito
-        // do serviço — a porta irmã (o "Editar" da lista do dia) diz o mesmo.
-        // D62: diz de quem e para quando, como o lápis do Dia; o aviso genérico da agenda não dizia o horário novo.
-        DateTime? novo = null;
-        try
-        {
-            using var escopo = Escopo();
-            novo = (await escopo.ServiceProvider.GetRequiredService<AgendaService>().ObterAsync(AgendamentoId))?.DataHora;
-        }
-        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Recepção — horário remarcado não pôde ser relido para o aviso", ex); }
-        Notificacoes.Sucesso(AgendamentoNaTela.AvisoRemarcado(_cartao?.Paciente, novo, avisos, _reabrindo));
+        // do serviço — a porta irmã (o "Editar" da lista do dia) diz o mesmo, pela mesma função (D62/D251).
+        Notificacoes.Sucesso(AgendamentoNaTela.AvisoDoHorario(gravado, _reabrindo));
         await FecharMudandoAsync();
     }
 

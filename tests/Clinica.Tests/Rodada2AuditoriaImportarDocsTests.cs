@@ -114,6 +114,45 @@ public class Rodada2AuditoriaImportarDocsTests : IDisposable
         TrilhaDeAuditoriaNaTela.RotuloDaAcao("PresencaConfirmada").Should().Be("Presença confirmada");
     }
 
+    /// <summary>
+    /// D257 (reteste do PR 112): a varredura do D50 só lia <c>Acao = "…"</c>, e o código que nasce num
+    /// "cond ? A : B", passa por um método ou leva o nome do tipo ficava de fora dela. Aqui entram TODOS
+    /// os nomes compostos dos arquivos que gravam auditoria, e nenhuma palavra que pede acento sai sem ele.
+    /// </summary>
+    [Theory]
+    [InlineData("EstoqueSaida", "Estoque saída")]
+    [InlineData("MesFechado", "Mês fechado")]
+    [InlineData("MesReaberto", "Mês reaberto")]
+    [InlineData("PrecoConvenioCriado", "Preço convênio criado")]
+    [InlineData("TabletVersoesAnamnese", "Tablet versões anamnese")]
+    public void D257_as_cinco_acoes_da_homologacao_saem_com_acento(string codigo, string rotulo)
+        => TrilhaDeAuditoriaNaTela.RotuloDaAcao(codigo).Should().Be(rotulo);
+
+    [Fact]
+    public void D257_nome_composto_de_quem_grava_auditoria_nao_sai_sem_acento()
+    {
+        var raiz = Path.Combine(RaizDoRepositorio(), "src");
+        var codigos = new[] { "Clinica.Application", "Clinica.Infrastructure" }
+            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(raiz, p), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                        && !f.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}"))
+            .Select(File.ReadAllText)
+            .Where(t => t.Contains("EventoAuditoria") || t.Contains("Auditar("))
+            .SelectMany(t => System.Text.RegularExpressions.Regex.Matches(t, "\"([A-Z][a-z]+(?:[A-Z][a-z]+)+)\"")
+                .Select(m => m.Groups[1].Value))
+            .Concat(Enum.GetNames<Clinica.Domain.Entities.TipoMovimentoEstoque>().Select(t => "Estoque" + t))
+            .Distinct().ToList();
+        codigos.Should().Contain(["MesFechado", "PrecoConvenioCriado", "TabletVersoesAnamnese", "EstoqueSaida"]);
+
+        var semAcento = new System.Text.RegularExpressions.Regex(
+            "\\b(\\w*(cao|coes|sao|soes|encia|encias|ario|arios|orio|orios)|saida|saidas|mes|preco|precos|aliquota|catalogo|"
+            + "conteudo|copia|diaria|inicio|padrao|proximo|regiao|responsavel|ultimo|ultima|minimo|maximo|periodo|midia|"
+            + "cabecalho|cartao|botao|razao|servico|tecnico|codigo|codigos|numero|rotulo)\\b");
+        codigos.Select(c => (c, r: TrilhaDeAuditoriaNaTela.RotuloDaAcao(c)))
+            .Where(x => semAcento.IsMatch(x.r.ToLowerInvariant()))
+            .Select(x => $"{x.c} → {x.r}").Should().BeEmpty();
+    }
+
     private static readonly string[] Conhecidas =
         ["UsuarioAlterado", "UsuarioCriado", "ProntuarioAcessado:Atendimento", "ProntuarioAcessado:Ficha", "BaixaGuia"];
 

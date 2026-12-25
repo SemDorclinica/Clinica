@@ -1,4 +1,5 @@
 using Clinica.Application.Abstracoes;
+using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Crm.Contracts;
 using Clinica.Domain.Entities;
@@ -40,7 +41,7 @@ public partial class ConversasDoWhatsApp
             b.AddAttribute(seq++, nameof(AgendamentoForm.ProfissionalPreferidoId), m.ProfissionalId);
             b.AddAttribute(seq++, nameof(AgendamentoForm.Titulo), $"Marcar horário para {m.Nome}");
             b.AddAttribute(seq++, nameof(AgendamentoForm.AoFechar), EventCallback.Factory.Create(this, () => _marcando = null));
-            b.AddAttribute(seq++, nameof(AgendamentoForm.AoConcluir), EventCallback.Factory.Create<IReadOnlyList<string>>(this, MarcouAsync));
+            b.AddAttribute(seq++, nameof(AgendamentoForm.AoConcluir), EventCallback.Factory.Create<HorarioGravado>(this, MarcouAsync));
             b.CloseComponent();
         }
         seq = 20;
@@ -116,7 +117,7 @@ public partial class ConversasDoWhatsApp
     }
 
     /// <summary>Gravou na agenda: relê a coluna e, com a janela aberta e o campo vazio, deixa a mensagem do que a clínica FEZ.</summary>
-    private async Task MarcouAsync(IReadOnlyList<string> avisos)
+    private async Task MarcouAsync(HorarioGravado gravado)
     {
         var antes = _horariosAntesDeMarcar;
         var paciente = _marcando?.PacienteId;
@@ -139,7 +140,7 @@ public partial class ConversasDoWhatsApp
             }
         }
         Notificacoes.Sucesso(RascunhosDaConversa.DepoisDeMarcar(preparou, janelaFechada));
-        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção a este horário", string.Join("\n\n", avisos));
+        if (gravado.Avisos.Count > 0) await Dialogos.AvisoAsync("Atenção a este horário", string.Join("\n\n", gravado.Avisos));
     }
 
     /// <summary>Depois de cancelar: o rascunho "Cancelei o seu horário de …", se a janela está aberta e o campo vazio. Verdadeiro = preparou.</summary>

@@ -14,7 +14,7 @@
 @using System.Globalization
 @inherits TelaBase
 
-<div class="pagina @(Embutida ? "embutida" : null) con-pendentes @(_carregando && _carregou ? "carregando" : null)">
+<div class="pagina @(Embutida ? "embutida" : null) con-pendentes acao-na-borda @(_carregando && _carregou ? "carregando" : null)">
     @* Pela porta da equipe (SessoesSemEvolucaoDaEquipe), o sobretítulo não diz "Minha agenda" (D69). *@
     <CabecalhoPagina Embutido="Embutida" Sobretitulo="@(PortaDaEquipe ? MinhaSemanaNaTela.SobretituloSemEvolucaoDaEquipe : "Consultório · Minha agenda")" Titulo="Sessões sem evolução"
                      Subtitulo="@(_carregou ? _resumo : "O que foi atendido e continua sem evolução escrita.")">

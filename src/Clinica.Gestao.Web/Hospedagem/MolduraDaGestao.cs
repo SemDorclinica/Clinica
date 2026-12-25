@@ -37,12 +37,12 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     private int _aba;
     private Notificacoes? _notificacoes;
 
-    /// <summary>A chave da porta "Meu dia": não é tela da gestão, é a volta ao posto do portal.</summary>
+    /// <summary>A chave da porta "Abrir o consultório": não é tela da gestão, é a volta ao posto do portal.</summary>
     public const string ChaveDoPosto = "portal-meu-dia";
 
     /// <param name="abrirPosto">
-    /// Só para quem TAMBÉM atende (<c>AcessoAoPortal.PodeMeuDia</c>): leva ao "Meu dia" do portal.
-    /// Nulo, a barra não mostra a porta — botão para um posto que recusaria a pessoa é função morta.
+    /// Só para quem TAMBÉM atende (<c>AcessoAoPortal.PodeMeuDia</c>): leva ao posto do portal.
+    /// Nulo, a barra e a busca não mostram a porta — botão para um posto que recusaria a pessoa é função morta.
     /// </param>
     /// <param name="telaInicial">
     /// A tela do endereço (<c>?tela=chave</c>): o F5 e o voltar do navegador reabrem a MESMA tela
@@ -135,10 +135,10 @@ public sealed class MolduraDaGestao : IMolduraDoApp
     /// <summary>A chave da tela à vista.</summary>
     public string ChaveAtual { get; private set; } = "";
 
-    // O gerente que também atende (nov/2026): o portal o traz à gestão primeiro, e o "Meu dia" é a
-    // porta de volta ao posto — entrada DIRETA no fim da barra, sem lista (não é área da gestão).
+    // O gerente que também atende (nov/2026): o portal o traz à gestão primeiro, e "Abrir o consultório" é
+    // a porta de volta ao posto — entrada DIRETA no fim da barra, sem lista (não é área da gestão).
     //
-    // 21/12/2026 (nova Gestão): na v2 a porta é a PRIMEIRA linha do Clínico ("Abrir o consultório"), que é onde se
+    // 21/12/2026 (nova Gestão): na v2 a porta é a PRIMEIRA linha do Clínico, que é onde se
     // atende: a barra fica com as três áreas. Quem não vê a área Clínico segue com a entrada direta.
     public IReadOnlyList<GrupoDaBarra> Barra
     {
@@ -167,11 +167,10 @@ public sealed class MolduraDaGestao : IMolduraDoApp
         .Where(g => g.Itens.Count > 0);
 
     /// <summary>
-    /// O nome da porta do posto (D70, homologação 19/12/2026): na v2 o Clínico já tem "Meu dia" (a tela da gestão),
-    /// e dois "Meu dia" na barra levavam a lugares diferentes. Na v2 a porta se chama "Abrir o consultório"; na navegação
-    /// de sempre o item do Clínico é "Minha agenda" e a porta continua "Meu dia".
+    /// O nome da porta do posto (D70, homologação 19/12/2026): "Meu dia" é a tela do Clínico, e a porta com o mesmo nome
+    /// levava a outro lugar. É um nome só nas duas navegações, na barra e na busca, para todo perfil que tem a porta.
     /// </summary>
-    public string RotuloDaPorta => NavegacaoV2 ? "Abrir o consultório" : "Meu dia";
+    public const string RotuloDaPorta = "Abrir o consultório";
 
     private IReadOnlyDictionary<string, int> _contadores = new Dictionary<string, int>();
 
@@ -320,6 +319,9 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             var porNome = new List<ResultadoDaPesquisa>();
             var porPalavra = new List<ResultadoDaPesquisa>();
             bool Casa(string texto) => BuscaDeTelas.Contem(texto, termo);
+            // A porta do posto não é tela do catálogo, mas está na barra: a busca a acha pelo mesmo nome (D70).
+            if (_abrirPosto is not null && Casa(RotuloDaPorta))
+                porNome.Add(new ResultadoDaPesquisa(RotuloDaPorta, null, ChaveDoPosto));
             foreach (var i in Barra.SelectMany(g => g.Itens).Select(x => _catalogo.ItemDe(x.Chave)).OfType<CatalogoDaGestao.Item>())
             {
                 var abas = AbasVisiveis(i).ToList();
@@ -338,10 +340,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
                 foreach (var a in abas)
                 {
                     var nome = _catalogo.ItemDe(a.Chave)?.Rotulo ?? a.Rotulo;
-                    // Nome que é também uma PORTA da barra ("Meu dia" abre o posto) não casa pelo nome:
-                    // a busca levaria a uma aba da gestão com o nome de outro lugar.
-                    var nomeVale = !Barra.Any(g => g.Direto is not null && string.Equals(g.Rotulo, nome, StringComparison.CurrentCultureIgnoreCase));
-                    if ((Casa(a.Rotulo) || (nomeVale && Casa(nome))) && vistas.Add(a.Chave))
+                    if ((Casa(a.Rotulo) || Casa(nome)) && vistas.Add(a.Chave))
                         porNome.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave, i.Coluna));
                     else if (BuscaDeTelas.CasaPalavra(a.Chave, termo) && vistas.Add(a.Chave))
                         porPalavra.Add(new ResultadoDaPesquisa(a.Rotulo, i.Rotulo, a.Chave, i.Coluna));
@@ -423,7 +422,7 @@ public sealed class MolduraDaGestao : IMolduraDoApp
             Mostrar(alvo);
             return;
         }
-        Abrir(alvo);
+        Navegar(alvo); // e não Abrir: a porta do posto também é resultado da busca (D70)
     }
 
     /// <summary>O item da barra em que a busca achou a aba (o do caminho e do rótulo do resultado); nulo fora de aba.</summary>

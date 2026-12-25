@@ -9,7 +9,7 @@ namespace Clinica.Infrastructure;
 /// mesma linha (ou o <c>INSERT</c> da primeira): sem transação aberta à mão, então vale sob o
 /// <c>EnableRetryOnFailure</c> sem estratégia própria, e sem versão — rascunho não é prontuário.
 /// </summary>
-public sealed class RascunhosDaSessao(ClinicaDbContext db) : IRascunhosDaSessao
+public sealed class RascunhosDaSessao(ClinicaDbContext db, OrdemDosRascunhos? ordem = null) : IRascunhosDaSessao
 {
     private static DateTime Agora => ConclusaoAutomaticaService.Agora;
 
@@ -20,9 +20,12 @@ public sealed class RascunhosDaSessao(ClinicaDbContext db) : IRascunhosDaSessao
             ? r.AgendamentoId == c.AgendamentoId
             : r.AgendamentoId == null && r.ProfissionalId == c.ProfissionalId && r.Dia == c.Dia));
 
-    public async Task<DateTime> GuardarAsync(ChaveDoRascunho chave, string conteudo, int? evolucaoId, string? operador,
-        CancellationToken ct = default)
+    public async Task<DateTime?> GuardarAsync(ChaveDoRascunho chave, string conteudo, int? evolucaoId, string? operador,
+        EscritaDaFolha? escrita = null, CancellationToken ct = default)
     {
+        using var vez = ordem is null ? null : await ordem.EntrarAsync(chave, ct);
+        if (escrita is { } desta && ordem?.Superada(chave, desta) == true) return null;
+
         var agora = Agora;
         var r = await Abertos(chave).OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
         if (r is null)
@@ -40,6 +43,7 @@ public sealed class RascunhosDaSessao(ClinicaDbContext db) : IRascunhosDaSessao
         r.AtualizadoPor = operador;
         await db.SaveChangesAsync(ct);
         db.Entry(r).State = EntityState.Detached; // o escopo é da guarda; nada fica rastreado
+        if (escrita is { } gravada) ordem?.Anotar(chave, gravada);
         return agora;
     }
 
@@ -48,8 +52,10 @@ public sealed class RascunhosDaSessao(ClinicaDbContext db) : IRascunhosDaSessao
             .Select(r => new RascunhoAberto(r.Conteudo, r.AtualizadoEm, r.EvolucaoId))
             .FirstOrDefaultAsync(ct);
 
-    public async Task EncerrarAsync(ChaveDoRascunho chave, int evolucaoId, CancellationToken ct = default)
+    public async Task EncerrarAsync(ChaveDoRascunho chave, int evolucaoId, EscritaDaFolha? escrita = null,
+        CancellationToken ct = default)
     {
+        using var vez = ordem is null ? null : await ordem.EntrarAsync(chave, ct);
         var agora = Agora;
         foreach (var r in await Abertos(chave).ToListAsync(ct))
         {
@@ -58,5 +64,7 @@ public sealed class RascunhosDaSessao(ClinicaDbContext db) : IRascunhosDaSessao
             r.EvolucaoId = evolucaoId;
         }
         await db.SaveChangesAsync(ct);
+        // A página velha não abre um rascunho novo com o texto antigo depois do Salvar.
+        if (escrita is { } salva) ordem?.Anotar(chave, salva);
     }
 }

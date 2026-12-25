@@ -1,7 +1,7 @@
 @*
   UM NÚMERO EM REAIS OU EM PERCENTUAL (21/12/2026, valores do repasse): o campo e a escolha "R$ | %" ao lado. A escolha é
   um botão porque o teclado de número do celular não tem o sinal de %; quem digita "35%" no computador também acerta.
-  Só guarda o texto digitado: quem lê e confere é a tela, que devolve a recusa em Erro (sai embaixo do campo) e pode levar
+  Só guarda o texto digitado (TextoDoCampo, D238): quem lê e confere é a tela, que devolve a recusa em Erro (sai embaixo do campo) e pode levar
   a pessoa até ele (FocarAsync).
 *@
 @using Microsoft.JSInterop
@@ -9,7 +9,7 @@
 <span class="valor-ou-percentual">
     <input @ref="_campo" id="@_id" class="campo valor repasse-campo-curto" aria-label="@Rotulo"
            aria-invalid="@(TemErro ? "true" : null)" aria-describedby="@(TemErro ? $"{_id}-erro" : null)"
-           @bind:get="Texto" @bind:set="DigitouAsync" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="@Exemplo" disabled="@Desabilitado" />
+           @bind:get="_texto.Valor" @bind:set="DigitouAsync" @bind:event="oninput" maxlength="12" inputmode="decimal" placeholder="@Exemplo" disabled="@Desabilitado" />
     <span class="segmentado" role="group" aria-label="@($"{Rotulo}: em reais ou percentual")">
         <button type="button" aria-pressed="@(EmPercentual ? "false" : "true")" aria-label="Em reais por atendimento" title="Em reais por atendimento"
                 disabled="@Desabilitado" @onclick="() => EscolherAsync(false)">R$</button>
@@ -35,6 +35,7 @@
     [Parameter] public string? Erro { get; set; }
 
     private readonly string _id = $"valor-{Guid.NewGuid():N}";
+    private readonly TextoDoCampo _texto = new();
     private ElementReference _campo;
     private bool TemErro => !string.IsNullOrWhiteSpace(Erro);
 
@@ -48,13 +49,17 @@
 
     private string Exemplo => Placeholder ?? (EmPercentual ? "35" : "80,00");
 
+    protected override void OnParametersSet() => _texto.Receber(Texto);
+
     private async Task DigitouAsync(string? texto)
     {
         if (texto?.TrimEnd().EndsWith('%') == true)
         {
             texto = texto.TrimEnd().TrimEnd('%').TrimEnd();
+            _texto.Digitar(texto);
             if (!EmPercentual) await EmPercentualChanged.InvokeAsync(true);
         }
+        else _texto.Digitar(texto);
         await TextoChanged.InvokeAsync(texto);
     }
 

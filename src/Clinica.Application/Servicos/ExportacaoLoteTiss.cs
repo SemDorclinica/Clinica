@@ -106,9 +106,10 @@ public static class ExportacaoLoteTiss
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClinicaFaturamento", "tiss");
 
     /// <summary>
-    /// Valida o XML gerado: sempre a validação estrutural; e contra o XSD oficial da ANS
-    /// quando houver um .xsd em <paramref name="pastaSchemas"/>. Falha de leitura do XSD não
-    /// derruba a exportação — vai para o log, e a estrutural continua valendo.
+    /// Valida o XML gerado: sempre a validação estrutural; e contra o XSD oficial da ANS na
+    /// versão que o arquivo declara (D55) — o de <paramref name="pastaSchemas"/>, se houver, ou o
+    /// embutido na DLL. Falha de leitura do XSD não derruba a exportação — vai para o log, e a
+    /// estrutural continua valendo.
     /// </summary>
     public static IReadOnlyList<string> ValidarXml(string xml, string? pastaSchemas)
     {
@@ -118,12 +119,11 @@ public static class ExportacaoLoteTiss
         try
         {
             // Homologação 11/12/2026 (B8): o XSD da pasta só existia em quem o copiou à mão — no
-            // servidor web, nunca. Sem pasta (ou sem .xsd nela), vale o XSD 4.01.00 embutido na DLL.
-            var xsd = pastaSchemas is not null && Directory.Exists(pastaSchemas)
-                ? Directory.GetFiles(pastaSchemas, "*.xsd").OrderBy(f => f, StringComparer.Ordinal).FirstOrDefault()
-                : null;
+            // servidor web, nunca. Sem pasta (ou sem .xsd nela), vale o XSD embutido na DLL.
+            var versao = TissXsdEmbutido.VersaoDaConferencia(xml);
+            var xsd = XsdDaPasta(pastaSchemas, versao);
             var doSchema = xsd is not null ? TissValidador.ValidarComXsd(xml, xsd) : TissXsdEmbutido.Validar(xml);
-            problemas.AddRange(ResumirErrosDoSchema(doSchema));
+            problemas.AddRange(ResumirErrosDoSchema(doSchema, versao));
         }
         catch (Exception ex)
         {
@@ -133,19 +133,31 @@ public static class ExportacaoLoteTiss
     }
 
     /// <summary>
-    /// Guarda uma cópia do lote (histórico auditável do que foi enviado à operadora). Cópia é
-    /// conveniência: falhar aqui não desfaz a exportação — vai para o log e devolve nulo.
+    /// O .xsd da pasta da máquina que serve para a versão do arquivo. O da própria versão vem
+    /// primeiro. Sem ele, a 4.01.00 fica com o primeiro da pasta, como sempre foi; as outras vão
+    /// para o embutido, porque o da pasta é de outra versão e acusaria erro num arquivo certo (D55).
     /// </summary>
+    private static string? XsdDaPasta(string? pasta, string versao)
+    {
+        if (pasta is null || !Directory.Exists(pasta)) return null;
+        var daVersao = Path.Combine(pasta, TissXsdEmbutido.ArquivoDaVersao(versao));
+        if (File.Exists(daVersao)) return daVersao;
+        return versao == OperadorasTiss.VersaoPadrao
+            ? Directory.GetFiles(pasta, "*.xsd").OrderBy(f => f, StringComparer.Ordinal).FirstOrDefault()
+            : null;
+    }
+
     /// <summary>
     /// Os erros do schema em português curto: sem o namespace repetido em cada linha e sem a
-    /// mesma frase várias vezes (o lote de 4 guias dava 33 linhas que eram 6 problemas).
+    /// mesma frase várias vezes (o lote de 4 guias dava 33 linhas que eram 6 problemas). A frase
+    /// diz a versão em que o arquivo foi conferido.
     /// </summary>
-    public static IReadOnlyList<string> ResumirErrosDoSchema(IEnumerable<string> erros)
+    public static IReadOnlyList<string> ResumirErrosDoSchema(IEnumerable<string> erros, string versao)
         => erros
             .Select(e => e.Replace(" in namespace 'http://www.ans.gov.br/padroes/tiss/schemas'", string.Empty)
                           .Replace("XSD: ", string.Empty).Trim())
             .GroupBy(e => e)
-            .Select(g => g.Count() == 1 ? $"Padrão TISS 4.01 (XSD): {g.Key}" : $"Padrão TISS 4.01 (XSD), {g.Count()}×: {g.Key}")
+            .Select(g => $"Padrão TISS {TissXsdEmbutido.VersaoCurta(versao)} (XSD){(g.Count() == 1 ? "" : $", {g.Count()}×")}: {g.Key}")
             .ToList();
 
     /// <summary>
@@ -174,11 +186,15 @@ public static class ExportacaoLoteTiss
         var sem = guias.Count(c => c.Baixado && c.GuiaAns is null);
         return sem == 0
             ? null
-            : $"{Plural.Contar(sem, "guia foi baixada", "guias foram baixadas")} sem a guia ANS conferida. O arquivo {Plural.Palavra(sem, "dessa guia", "dessas guias")} NÃO passa no padrão TISS 4.01 " +
+            : $"{Plural.Contar(sem, "guia foi baixada", "guias foram baixadas")} sem a guia ANS conferida. O arquivo {Plural.Palavra(sem, "dessa guia", "dessas guias")} NÃO passa no padrão TISS " +
               "(faltam profissional executante, CNES e valores) e a operadora recusa o lote se ele for enviado por arquivo. " +
               $"Use este XML só para conferência, ou fature {Plural.Palavra(sem, "essa guia", "essas guias")} pelo portal da operadora.";
     }
 
+    /// <summary>
+    /// Guarda uma cópia do lote (histórico auditável do que foi enviado à operadora). Cópia é
+    /// conveniência: falhar aqui não desfaz a exportação — vai para o log e devolve nulo.
+    /// </summary>
     public static string? ArquivarCopia(string xml, int numeroLote, string pasta, DateTime agora)
     {
         try
@@ -216,20 +232,29 @@ public static class ExportacaoLoteTiss
         => $"nº {numero} — {operadora}, {guias} {(guias == 1 ? "guia" : "guias")}";
 
     /// <summary>
-    /// D37: o destino como a pessoa o entende. Na web, gravar é baixar: o host devolve
-    /// "download:&lt;nome&gt;", marca interna que não vai para a tela.
+    /// D269: onde sai o XML de UM lote quando a exportação gera vários. No aplicativo, dentro da pasta
+    /// escolhida; na web não há pasta para escolher, e cada lote baixa o seu arquivo.
     /// </summary>
-    public static string DestinoNaTela(string destino)
-        => destino.StartsWith("download:", StringComparison.Ordinal) ? $"{destino["download:".Length..]} baixado" : destino;
+    public static string DestinoDoLote(string? pasta, string nomeDoArquivo)
+        => pasta is null ? DestinoDeArquivo.MarcaDeDownload + nomeDoArquivo : Path.Combine(pasta, nomeDoArquivo);
 
-    /// <summary>A frase depois de gerar, com ONDE foi gravado (o arquivo ou a pasta), como no WPF.</summary>
+    /// <summary>D37: o destino como a pessoa o entende — a marca do download é interna e não vai para a tela.</summary>
+    public static string DestinoNaTela(string destino)
+        => DestinoDeArquivo.NaTela(destino) + (DestinoDeArquivo.EhDownload(destino) ? " baixado" : string.Empty);
+
+    /// <summary>
+    /// A frase depois de gerar, com ONDE foi gravado (o arquivo ou a pasta), como no WPF. Com vários
+    /// downloads ela não afirma que todos chegaram (D269): o navegador pode perguntar antes do segundo
+    /// ou barrar, e a tela não fica sabendo. O lote já existe, então a frase diz como pegar o arquivo.
+    /// </summary>
     public static string MensagemDeGerados(IReadOnlyList<string> gerados, string destino)
         => gerados.Count switch
         {
             0 => "Nenhum lote gerado — outra máquina exportou as guias no meio-tempo.",
             1 => $"Lote {gerados[0]}: {DestinoNaTela(destino)}",
-            _ => destino.StartsWith("download:", StringComparison.Ordinal)
-                ? $"{gerados.Count} lotes gerados e baixados: " + string.Join(" · ", gerados)
+            _ => DestinoDeArquivo.EhDownload(destino)
+                ? $"{gerados.Count} lotes gerados: {string.Join(" · ", gerados)}. Cada lote baixa o seu arquivo XML; se o navegador perguntar, permita os downloads. " +
+                  $"Se algum arquivo não baixar, use \"{RotuloDaSegundaVia}\" (o ícone de download na linha do lote)."
                 : $"{gerados.Count} lotes gerados em {destino}: " + string.Join(" · ", gerados)
         };
 

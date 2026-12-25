@@ -10,7 +10,7 @@
 *@
 @namespace Clinica.Ui.Blazor.Formularios
 
-<Modal Titulo="@Assunto" Subtitulo="Busque por nome ou CPF — a lista filtra enquanto você digita." Largura="medio" AoFechar="AoFechar">
+<Modal Titulo="@Assunto" Subtitulo="Busque por nome ou CPF — a lista filtra enquanto você digita." Largura="medio" AoFechar="AoFechar" Alterado="false">
     <ChildContent>
         <SeletorDePaciente Selecionado="_paciente" SelecionadoChanged="p => _paciente = p" Placeholder="Buscar por nome ou CPF" />
     </ChildContent>

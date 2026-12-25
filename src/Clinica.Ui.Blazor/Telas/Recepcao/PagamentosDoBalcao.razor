@@ -14,7 +14,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<div class="pagina rec-pagamentos @(Carregando && _itens.Count > 0 ? "carregando" : null)">
+<div class="pagina rec-pagamentos acao-na-borda @(Carregando && _itens.Count > 0 ? "carregando" : null)">
     @if (_paciente is null)
     {
         <section class="rec-pag-busca" aria-label="Escolher o paciente">

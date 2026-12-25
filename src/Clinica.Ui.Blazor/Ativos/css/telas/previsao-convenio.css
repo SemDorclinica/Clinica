@@ -1,10 +1,41 @@
 /* Estilo PRÓPRIO da tela Previsão por convênio e faixa (Gerente v2, dez/2026). */
-/* Previsto e Recebido lado a lado. O GraficoLinha é um SVG que escala com a largura: sozinho na
-   largura toda de 1366 ele ficava com ~470 px de altura e o texto do eixo em ~30 px. Em duas
-   colunas ele fica perto do tamanho desenhado, e o teto de altura segura o resto. */
+/* Previsto e Recebido lado a lado: os dois se comparam de um olhar. A altura e a margem do eixo são do
+   GraficoLinha, que não escala mais com o cartão (D282). */
 .previsao-convenio .previsao-graficos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
-.previsao-convenio .previsao-graficos .grafico-linha svg{display:block;width:100%;max-height:220px}
 @media (max-width:720px){.previsao-convenio .previsao-graficos{grid-template-columns:1fr}}
-/* A margem do eixo do componente é de número curto; "R$ 8.997,90" passa dela e encostava na
-   borda do cartão. O respiro fica aqui, na tela, sem mexer no componente dos outros gráficos. */
-.previsao-convenio .previsao-graficos .grafico-linha{padding-left:var(--space-6)}
+/* O total é td para virar cartão no celular (D284); na tabela larga ele guarda o desenho de sempre, o do cabeçalho. */
+.previsao-convenio tfoot td{font-weight:600}
+.previsao-convenio tfoot .secundario{font-weight:400}
+@media (min-width:641px){
+  .previsao-convenio tfoot td{background:var(--cinza-50);color:var(--texto-secundario);font-size:var(--text-small-size);border-bottom-color:var(--borda)}
+}
+/* A frase do pago a mais (D288) fica numa linha embaixo do total e avança para a esquerda, sem alargar a coluna: com a largura
+   dela na conta, a 1024 px o selo e o atalho de todas as linhas quebravam. */
+@media (min-width:901px){
+  .previsao-convenio table.lista > tfoot > tr > td{vertical-align:top}
+  .previsao-convenio table.lista > tfoot td.numero .secundario{display:flex;justify-content:flex-end;contain:inline-size;white-space:nowrap}
+}
+/* Até 900 px a linha fica em dois andares (`tabela-media so-estreita`, clinica.css): em cima o convênio e o atalho; embaixo a
+   faixa e os valores (D287). O total usa a mesma grade, com cada valor debaixo da sua coluna. */
+@media (min-width:641px){@container tabela (max-width:1000px){
+  .pagina.previsao-convenio .tabela-media > table.lista > tbody > tr > td:is(:nth-child(2),:nth-child(6)){grid-column:span 3}
+  .previsao-convenio .tabela-media > table.lista > tfoot{display:block}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--space-4);
+    padding:var(--space-3) var(--space-6);background:var(--cinza-50)}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr > td{grid-column:span 2;padding:0;border:0;text-align:left;color:var(--texto-primario);
+    font-size:var(--text-table-size)}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr > td:is(:first-child,:nth-child(5)){grid-column:span 3}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr > td:first-child{padding-top:calc(var(--text-small-size)*1.5)}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr > td:empty{display:none}
+  .previsao-convenio .tabela-media > table.lista > tfoot > tr > td[data-rotulo]::before{content:attr(data-rotulo);display:block;color:var(--texto-secundario);
+    font-size:var(--text-small-size);font-weight:500;line-height:1.5}
+}}
+/* No celular cada valor leva o nome da sua coluna, no mesmo lugar das linhas de cima. A regra comum só vale com o menu
+   novo (gestao-celular.css), e esta tela só abre pelo clássico. */
+@media (max-width:640px){
+  .previsao-convenio table.lista > tfoot > tr > td{padding:var(--space-1) 0;border:0;text-align:left;white-space:normal}
+  .previsao-convenio table.lista > tfoot > tr > td:empty{display:none}
+  .previsao-convenio table.lista > tfoot > tr > td[data-rotulo]{display:flow-root;padding-left:8.5rem}
+  .previsao-convenio table.lista > tfoot > tr > td[data-rotulo]::before{content:attr(data-rotulo);float:left;width:7.75rem;margin-left:-8.5rem;
+    color:var(--texto-secundario);font-size:var(--text-small-size);font-weight:500;line-height:1.5}
+}

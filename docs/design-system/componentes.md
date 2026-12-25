@@ -64,6 +64,7 @@ Template único (`TemplateBotaoBase`): hover/pressed por véu escuro sobreposto 
 - `ToolTip` implícito escuro (obrigatório em botões só-ícone e na sidebar recolhida).
 - `ScrollBar` fina 8px.
 - `DialogoTitulo` para cabeçalho de janelas modais; todo diálogo tem botão `IsDefault` e `IsCancel`.
+- Web, `FecharDoFormulario` (`Componentes/`): o Cancelar ou Fechar do rodapé de todo formulário com campo de digitar. Faz a mesma pergunta do × e do Esc antes de descartar: `<Modal @ref="_modal" …>` e, no rodapé, `<FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>`. Quem grava sem fechar chama `_modal?.MarcarGravado()`; janela sem nada a gravar (busca, escolha) diz `Alterado="false"`.
 
 ## Cartões (`Cartoes.xaml`)
 

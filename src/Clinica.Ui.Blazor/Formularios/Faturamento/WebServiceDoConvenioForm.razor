@@ -22,8 +22,8 @@
 @inject IServiceScopeFactory Escopos
 @inject Dialogos Dialogos
 
-<Modal Titulo="@($"Web service — {Nome}")" Subtitulo="A credencial da operadora e a chave de envio deste convênio. Cada alteração aqui é gravada na hora e fica na trilha de auditoria."
-       Largura="medio" AoFechar="AoFechar">
+<Modal @ref="_modal" Titulo="@($"Web service — {Nome}")" Subtitulo="A credencial da operadora e a chave de envio deste convênio. Cada alteração aqui é gravada na hora e fica na trilha de auditoria."
+       Largura="medio" AoFechar="AoFechar" Alterado="@NaoGravado">
     <ChildContent>
         @if (_falhou)
         {
@@ -89,11 +89,13 @@
         }
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao primario" @onclick="AoFechar">Fechar</button>
+        <FecharDoFormulario Janela="_modal" Classe="botao primario">Fechar</FecharDoFormulario>
     </Rodape>
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>O código do convênio no catálogo (já gravado: convênio novo ainda não salvo não abre este formulário).</summary>
     [Parameter, EditorRequired] public string ConvenioCodigo { get; set; } = string.Empty;
     [Parameter] public string Nome { get; set; } = string.Empty;
@@ -106,6 +108,8 @@
     /// <summary>Troca a cada leitura: o campo da senha é RECRIADO vazio, sem depender de apagar o que o navegador guardou.</summary>
     private int _versaoDaSenha;
     private bool _temSenha, _envioLigado;
+    /// <summary>A chave de envio grava na hora: por gravar, só o login trocado ou a senha digitada.</summary>
+    private bool NaoGravado => (_login ?? "") != (_loginGravado ?? "") || !string.IsNullOrEmpty(_senha);
     private bool _carregou, _falhou, _ocupado;
     private string? _erroLeitura, _mensagemDaCredencial, _mensagemDoEnvio;
     private string _tomDaCredencial = "erro", _tomDoEnvio = "erro";

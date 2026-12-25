@@ -57,7 +57,7 @@
         }
         <section class="kpis" aria-label="Resumo do a receber">
             <Kpi Rotulo="@($"Produzido em {_mes.ToString("MMMM", Formato.PtBr)}")" Valor="@Formato.Dinheiro(c.Produzido)" Icone="documento" Tom="neutro"
-                 Nota="@($"{ConveniosAReceberNaTela.Atendimentos(c.Atendimentos)} pela tabela{(c.SemPreco > 0 ? $" · {c.SemPreco.ToString(Formato.PtBr)} sem preço, fora da soma" : "")}")" />
+                 Nota="@c.NotaDoProduzido" />
             <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(c.Recebido)" Icone="entrada" Tom="@(c.Recebido > 0m ? "sucesso" : "neutro")" Nota="@c.QuemPagou" />
             <Kpi Rotulo="A receber no prazo" Valor="@Formato.Dinheiro(c.NoPrazo)" Icone="relogio" Tom="neutro" Nota="@c.NotaDoPrazo"
                  Dica="@($"Este mês e os anteriores ainda em aberto, em {ConveniosAReceberNaTela.MesesLidos} meses")" />

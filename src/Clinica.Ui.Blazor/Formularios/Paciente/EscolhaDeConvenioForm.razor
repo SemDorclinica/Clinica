@@ -18,7 +18,7 @@
 @using Clinica.Application.Modelos
 @inherits TelaBase
 
-<Modal Titulo="Este paciente ainda não tem convênio" Largura="medio" AoFechar="FecharAsync">
+<Modal @ref="_modal" Titulo="Este paciente ainda não tem convênio" Largura="medio" AoFechar="FecharAsync">
     <ChildContent>
         @* O aviso é a PRIMEIRA coisa: a pessoa clicou em lançar e o formulário apareceu por
            cima, então ela precisa saber por quê antes de escolher. *@
@@ -59,7 +59,7 @@
         <Aviso Texto="@_mensagem" Tom="@(_mensagemEhErro ? "erro" : "atencao")" />
     </ChildContent>
     <Rodape>
-        <button type="button" class="botao" @onclick="FecharAsync">Cancelar</button>
+        <FecharDoFormulario Janela="_modal">Cancelar</FecharDoFormulario>
         <button type="button" class="botao primario"
                 disabled="@(!EscolhaDeConvenioNaTela.PodeVincular(_selecionado, _carregando, _gravando, Pode(Permissao.EditarPaciente)))"
                 @onclick="VincularAsync">Vincular convênio e continuar</button>
@@ -67,6 +67,8 @@
 </Modal>
 
 @code {
+    private Modal? _modal;
+
     /// <summary>A ficha "a definir", já lida por quem pediu (é ela que dá o nome e o que a ficha tem).</summary>
     [Parameter, EditorRequired] public Paciente Paciente { get; set; } = default!;
     [Parameter] public EventCallback AoFechar { get; set; }

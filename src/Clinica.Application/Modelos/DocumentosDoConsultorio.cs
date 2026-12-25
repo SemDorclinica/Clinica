@@ -41,8 +41,8 @@ public static class DocumentosDoConsultorio
     /// exames, comparecimento, relatório de evolução e anamnese.
     ///
     /// ⚠️ Pelo catálogo, e não por botões escritos à mão: folha nova (o laudo, out/2026)
-    /// aparece sozinha, e cada uma traz o BIT dela — o comparecimento pede
-    /// <c>EditarPaciente</c>, a receita e o laudo pedem <c>Prescrever</c>.
+    /// aparece sozinha, e cada uma traz o acesso dela — o comparecimento pede
+    /// <c>LancarAtendimento</c> ou <c>EditarPaciente</c>, a receita e o laudo pedem <c>Prescrever</c>.
     ///
     /// Os dois TERMOS assinados pelo paciente ficam de fora: não se emitem por janela
     /// nenhuma — colhem-se com o traço na tela —, e a pendência deles tem porta própria na
@@ -52,7 +52,7 @@ public static class DocumentosDoConsultorio
         => CentralDocumentosService.Catalogo
             .Where(f => f.Natureza == NaturezaFolha.Clinico
                         && f.Exigencia is ExigenciaFolha.Paciente or ExigenciaFolha.PacienteComProntuario
-                        && acessos.HasFlag(f.PermissaoEmitir))
+                        && CentralDocumentosService.PodeEmitir(acessos, f))
             .ToList();
 
     /// <summary>

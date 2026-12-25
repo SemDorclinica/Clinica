@@ -25,13 +25,14 @@
     }
     else
     {
-        <section class="kpis">
+        @* D283: os cartões e a frase com o recuo do gráfico, como em Medidas. *@
+        <section class="kpis acp-cartoes">
             <Kpi Rotulo="Dor inicial" Valor="@_tela.DorInicial" Icone="grafico" />
             <Kpi Rotulo="Dor atual" Valor="@_tela.DorAtual" Icone="grafico" />
             <Kpi Rotulo="Ganho acumulado" Valor="@_tela.GanhoAcumulado" Icone="tendencia-baixa" />
             <Kpi Rotulo="Alívio médio" Valor="@_tela.AlivioMedio" Icone="check" />
         </section>
-        <p class="acp-tendencia @(_tela.TendenciaPreocupa ? "preocupa" : null)">@_tela.Tendencia</p>
+        <p class="acp-cartoes acp-tendencia @(_tela.TendenciaPreocupa ? "preocupa" : null)">@_tela.Tendencia</p>
         <div class="acp-graficos">
             <div><h4>Dor na chegada</h4>
                 <GraficoLinha Pontos="_tela.CurvaAntes" Tom="perigo" Descricao="EVA antes de cada sessão; os números exatos estão na tabela abaixo." /></div>
