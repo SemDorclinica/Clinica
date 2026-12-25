@@ -71,7 +71,7 @@ backup_producao() {
   # O dump comprimido é menor que o banco; a folga de 2G é do Postgres, que para se o disco enche.
   [ "$livre" -gt $((tamanho + 2147483648)) ] || { echo "espaço insuficiente em /var/backups para o backup (livre: $livre, banco: $tamanho bytes)" >&2; exit 1; }
   pasta="/var/backups/clinica-migracao-$(date +%Y%m%d-%H%M%S)"
-  (umask 077; mkdir "$pasta"; runuser -u postgres -- pg_dump -p 45432 -Fc -d "$banco" > "$pasta/$banco.dump"
+  (umask 077; mkdir "$pasta"; runuser -u postgres -- pg_dump -p 45432 --lock-wait-timeout=15000 -Fc -d "$banco" > "$pasta/$banco.dump"
    pg_restore --list "$pasta/$banco.dump" > "$pasta/conteudo.txt")
   grep -q 'TABLE DATA public __EFMigrationsHistory' "$pasta/conteudo.txt" || { echo "o backup não confere: $pasta" >&2; exit 1; }
   echo "PRODUCAO_BACKUP; arquivo=$pasta/$banco.dump; bytes=$(stat -c %s "$pasta/$banco.dump")"

@@ -86,7 +86,8 @@ na homologação, `clinica-deploy migrar-producao`:
 
 1. pergunta quantas migrations faltam. Nenhuma: segue, sem backup e sem esperar nada;
 2. faz o **backup** do banco inteiro em `/var/backups/clinica-migracao-<data>/clinica.dump` (só o root lê) e
-   confere que ele abre. Sem espaço ou com o dump falho, para;
+   confere que ele abre. Sem espaço ou com o dump falho, para. Se uma tabela estiver presa por mais
+   de 15 s, o backup também desiste, e nada é migrado nem trocado;
 3. aplica **como o dono das tabelas** (`SET ROLE` para o dono do `__EFMigrationsHistory`, o `clinica`), nunca
    como superusuário: a tabela nova nasce do mesmo dono de sempre, e a gestão ganha o acesso pelo
    `ALTER DEFAULT PRIVILEGES` do `papel-gestao.sql`;
