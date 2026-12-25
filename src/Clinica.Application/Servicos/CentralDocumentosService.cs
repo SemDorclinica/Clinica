@@ -114,8 +114,8 @@ public sealed record FolhaCatalogo(
     /// conteúdo NÃO entra aqui: seria a permissão granular desfeita por uma porta nova, que
     /// é o que a parcela 60 achou nas cópias do faturamento.
     ///
-    /// ⚠️ E ele vale só para VER. Assinar, enviar, republicar e cancelar continuam em
-    /// <see cref="PermissaoEmitir"/>, sem segunda via.
+    /// ⚠️ E ele vale só para VER. Assinar, enviar, republicar e cancelar seguem
+    /// <see cref="AcessosQueEmitem"/>.
     /// </summary>
     public Permissao PermissaoVerTambem { get; init; } = Permissao.Nenhuma;
 
@@ -135,6 +135,29 @@ public sealed record FolhaCatalogo(
     /// alguém tomar ou fazer alguma coisa — daí <see cref="Permissao.Prescrever"/>.
     /// </summary>
     public required Permissao PermissaoEmitir { get; init; }
+
+    /// <summary>
+    /// Um SEGUNDO acesso que também emite esta folha (D178, dez/2026) — o par de
+    /// <see cref="PermissaoVerTambem"/>, e vazio em quase todas.
+    ///
+    /// Existe pela declaração de comparecimento: quem ATENDE declara a presença
+    /// (<see cref="Permissao.LancarAtendimento"/>), e quem cuida do cadastro já a emitia
+    /// (<see cref="Permissao.EditarPaciente"/>). Trocar um bit pelo outro tiraria a folha de
+    /// quem tem só o do cadastro.
+    /// </summary>
+    public Permissao PermissaoEmitirTambem { get; init; } = Permissao.Nenhuma;
+
+    /// <summary>
+    /// Os acessos que EMITEM esta folha — basta UM deles, como em <see cref="AcessosQueVeem"/>.
+    /// Quem pergunta usa <see cref="CentralDocumentosService.PodeEmitir(Permissao, FolhaCatalogo)"/>
+    /// ou <c>PodeAlgum</c>/<c>ExigirAlgum</c>, nunca <c>Pode</c>, <c>Exigir</c> nem <c>HasFlag</c>.
+    /// </summary>
+    public Permissao AcessosQueEmitem => PermissaoEmitir | PermissaoEmitirTambem;
+
+    /// <summary>O que falta a quem só vê, pelo nome: "Lançar atendimento ou Cadastrar e editar paciente".</summary>
+    public string RotuloDeQuemEmite => PermissaoEmitirTambem == Permissao.Nenhuma
+        ? PerfisAcesso.Rotular(PermissaoEmitir)
+        : $"{PerfisAcesso.Rotular(PermissaoEmitir)} ou {PerfisAcesso.Rotular(PermissaoEmitirTambem)}";
 
     /// <summary>
     /// O sistema monta o conteúdo a partir do prontuário, em vez de alguém escrever.
@@ -385,14 +408,16 @@ public sealed class CentralDocumentosService
         },
 
         // Comparecimento: prova que a pessoa ESTEVE aqui, com hora de chegada e de saída.
-        // Não diz o que ela tem, e quem o entrega é o balcão — fica no cadastro.
+        // Não diz o que ela tem, então quem VÊ é quem alcança o cadastro. Quem EMITE é quem
+        // atende (médico e psicóloga, D178) OU o balcão, que já a entregava.
         new("comparecimento", "Declaração de comparecimento",
             "Prova de que o paciente esteve na clínica, com hora de chegada e de saída.",
             NaturezaFolha.Clinico, ExigenciaFolha.Paciente)
         {
             TipoClinico = TipoDocumentoClinico.Comparecimento,
             PermissaoVer = Permissao.VerFichaPaciente,
-            PermissaoEmitir = Permissao.EditarPaciente
+            PermissaoEmitir = Permissao.LancarAtendimento,
+            PermissaoEmitirTambem = Permissao.EditarPaciente
         },
 
         new("pedido-exame", "Solicitação de exames",
@@ -532,9 +557,18 @@ public sealed class CentralDocumentosService
     public static bool PodeVer(Permissao acessos, TipoDocumentoClinico tipo)
         => (acessos & AcessoParaVer(tipo)) != Permissao.Nenhuma;
 
-    /// <summary>O acesso para EMITIR ou CANCELAR um documento clínico deste tipo.</summary>
+    /// <summary>
+    /// Os acessos que EMITEM, assinam, enviam ou cancelam um documento clínico deste tipo —
+    /// <b>basta UM deles</b> (D178). É uma UNIÃO, como <see cref="AcessoParaVer"/>: pergunta-se
+    /// com <c>PodeAlgum</c>/<c>ExigirAlgum</c>. Com <c>Pode</c> ou <c>Exigir</c> a declaração de
+    /// comparecimento pediria os DOIS bits e fecharia para a psicóloga e para o faturista.
+    /// </summary>
     public static Permissao AcessoParaEmitir(TipoDocumentoClinico tipo)
-        => Folha(tipo)?.PermissaoEmitir ?? Permissao.Prescrever;
+        => Folha(tipo)?.AcessosQueEmitem ?? Permissao.Prescrever;
+
+    /// <summary>Este conjunto de acessos EMITE esta folha? Basta um dos bits.</summary>
+    public static bool PodeEmitir(Permissao acessos, FolhaCatalogo folha)
+        => (acessos & folha.AcessosQueEmitem) != Permissao.Nenhuma;
 
     /// <summary>Rótulo da folha correspondente a um documento clínico.</summary>
     public static string RotularClinico(TipoDocumentoClinico tipo)

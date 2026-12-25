@@ -87,7 +87,7 @@ else if (_falhaAoPreparar is not null)
             if (doc is null) { await AoConcluir.InvokeAsync(new ResultadoDoAto(Frase: "Documento não encontrado.", EhErro: true)); return; }
 
             // Dado de saúde SAINDO para fora — o bit do TIPO, a segunda barreira (a primeira é o botão).
-            if (!Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "enviar documento clínico")) { await AoFechar.InvokeAsync(); return; }
+            if (!ExigirAlgum(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "enviar documento clínico")) { await AoFechar.InvokeAsync(); return; }
             if (!EnvioAoPacienteService.PodeEnviar(doc.Tipo, doc.AssinadoEletronicamente, doc.Cancelado))
             {
                 await AoConcluir.InvokeAsync(new ResultadoDoAto(Frase: EnvioAoPacienteService.PorQueNaoEnvia(doc.Numero, doc.Cancelado), EhErro: true));

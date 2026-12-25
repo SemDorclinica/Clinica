@@ -66,8 +66,10 @@ public static class EmissaoDeDocumentoNaTela
     /// clique). É a primeira barreira; o <c>Exigir</c> do Emitir continua sendo a segunda. O tipo
     /// atual fica sempre na lista, para o combo não ficar sem a opção escolhida.
     /// </summary>
-    public static IReadOnlyList<TipoDocumentoClinico> TiposQuePodeEmitir(Func<Permissao, bool> pode, TipoDocumentoClinico atual)
-        => Tipos.Where(t => t == atual || pode(CentralDocumentosService.AcessoParaEmitir(t))).ToList();
+    /// <param name="podeAlgum">Basta UM dos bits (<c>PodeAlgum</c>, nunca <c>Pode</c>): o acesso de emitir é uma união.</param>
+    /// <param name="atual">O tipo que está na folha agora.</param>
+    public static IReadOnlyList<TipoDocumentoClinico> TiposQuePodeEmitir(Func<Permissao, bool> podeAlgum, TipoDocumentoClinico atual)
+        => Tipos.Where(t => t == atual || podeAlgum(CentralDocumentosService.AcessoParaEmitir(t))).ToList();
 
     /// <summary>
     /// Por que este formulário NÃO abre — nulo quando abre.

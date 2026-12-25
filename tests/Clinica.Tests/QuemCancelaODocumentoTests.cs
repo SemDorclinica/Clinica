@@ -168,6 +168,13 @@ public class QuemCancelaODocumentoTests : IDisposable
         QuemCancelaODocumento.OfereceCancelar(Recepcao, Receita, false, "hml.recepcao", DaMedica, false, null).Should().BeFalse();
         QuemCancelaODocumento.OfereceCancelar(Recepcao, TipoDocumentoClinico.Comparecimento, false, "hml.recepcao", DaMedica, false, null)
             .Should().BeTrue("a declaração que ela emitiu");
+
+        // D178: a psicóloga emite a declaração, então cancela a que emitiu — e não a de outra pessoa.
+        var psicologa = Sessao(14, "hml.psicologia", PerfilAcesso.Psicologia, 3);
+        QuemCancelaODocumento.OfereceCancelar(psicologa, TipoDocumentoClinico.Comparecimento, false, "hml.psicologia", 3, false, null)
+            .Should().BeTrue("a declaração que ela emitiu");
+        QuemCancelaODocumento.OfereceCancelar(psicologa, TipoDocumentoClinico.Comparecimento, false, "hml.recepcao", DaMedica, false, null)
+            .Should().BeFalse("o documento é de outro profissional");
     }
 
     [Fact]

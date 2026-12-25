@@ -676,7 +676,7 @@
     /// <summary>Os papéis ESCRITOS abrem a folha de emissão (DocumentoForm) aqui mesmo, no tipo certo.</summary>
     private void AbrirEscrito(FolhaCatalogo folha)
     {
-        if (!Exigir(folha.PermissaoEmitir, $"emitir {folha.Rotulo.ToLowerInvariant()}")) return;
+        if (!ExigirAlgum(folha.AcessosQueEmitem, $"emitir {folha.Rotulo.ToLowerInvariant()}")) return;
         if (_paciente is not { } p || folha.TipoClinico is not { } tipo) return;
         _folhaAberta = (p.Id, tipo, folha.Rotulo, null);
     }
@@ -689,7 +689,7 @@
     private async Task AbrirNovaVersaoAsync(DocumentoEmitido doc)
     {
         // A segunda barreira, pelo bit do TIPO (a primeira é o menu: Atos).
-        if (!Pode(CentralDocumentosService.AcessoParaEmitir(doc.Tipo)))
+        if (!PodeAlgum(CentralDocumentosService.AcessoParaEmitir(doc.Tipo)))
         {
             Dizer($"Seu acesso não permite alterar {doc.Rotulo.ToLowerInvariant()}. Fale com a direção da clínica.", true);
             return;
@@ -743,7 +743,7 @@
     /// </summary>
     private async Task ColherTermoAsync(FolhaCatalogo folha)
     {
-        if (!Exigir(folha.PermissaoEmitir, $"colher {folha.Rotulo.ToLowerInvariant()}")) return;
+        if (!ExigirAlgum(folha.AcessosQueEmitem, $"colher {folha.Rotulo.ToLowerInvariant()}")) return;
         if (_paciente is not { } p) return;
         if (Servicos.GetService<ColetaDeTermoNaPagina>() is not { } coleta) { Dizer(ResultadoDoAto.Indisponivel.Frase, true); return; }
 
@@ -785,7 +785,7 @@
     /// </summary>
     private async Task EmitirMontadaAsync(FolhaCatalogo folha)
     {
-        if (!Exigir(folha.PermissaoEmitir, $"emitir {folha.Rotulo.ToLowerInvariant()}")) return;
+        if (!ExigirAlgum(folha.AcessosQueEmitem, $"emitir {folha.Rotulo.ToLowerInvariant()}")) return;
         if (_paciente is not { } p || folha.TipoClinico is not { } tipo || Previa is not { } pr) return;
 
         // D175: a folha sai no nome de quem a emite (o profissional da sessão); sem profissional no login, pergunta.
@@ -821,7 +821,7 @@
     /// <summary>O fechamento do período (o da aba "O que já saiu"). Não é gravado: conferência montada na hora.</summary>
     private async Task GerarFechamentoAsync(FolhaCatalogo folha)
     {
-        if (!Exigir(folha.PermissaoEmitir, "gerar o fechamento do período")) return;
+        if (!ExigirAlgum(folha.AcessosQueEmitem, "gerar o fechamento do período")) return;
         if (Previa is not { } pr) return;
         if (!await Dialogos.ConfirmarAsync(folha.Rotulo, $"Para: {pr.ParaQuem}\n\n{pr.OQueAcontece}", confirmar: "Gerar PDF")) return;
 
@@ -987,14 +987,14 @@
                 string? motivo = null;
                 if (ato == AtoDoDocumento.Cancelar)
                 {
-                    if (!Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "cancelar documento clínico")) return;
+                    if (!ExigirAlgum(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "cancelar documento clínico")) return;
                     motivo = await Dialogos.PerguntarTextoAsync("Cancelar documento",
                         EmissaoDeDocumentoNaTela.PerguntaDoCancelamento(doc.Rotulo, doc.Numero));
                     if (string.IsNullOrWhiteSpace(motivo)) return;
                 }
                 else if (ato == AtoDoDocumento.TirarDoAr)
                 {
-                    if (!Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo),
+                    if (!ExigirAlgum(CentralDocumentosService.AcessoParaEmitir(doc.Tipo),
                             $"tirar do ar o link de {doc.Rotulo.ToLowerInvariant()}")) return;
                     if (!await Dialogos.ConfirmarAsync("Tirar o link do ar",
                             EmissaoDeDocumentoNaTela.PerguntaDoTirarDoAr(doc.Numero), perigoso: true,
@@ -1060,7 +1060,7 @@
     private async Task CancelarFinanceiroAsync(LinhaDaCentral l)
     {
         var folha = CentralDocumentosService.Folha(l.Folha.Chave);
-        if (!Exigir(folha?.PermissaoEmitir ?? Permissao.GerenciarUsuarios, $"cancelar {l.Folha.FolhaRotulo.ToLowerInvariant()}")) return;
+        if (!ExigirAlgum(folha?.AcessosQueEmitem ?? Permissao.GerenciarUsuarios, $"cancelar {l.Folha.FolhaRotulo.ToLowerInvariant()}")) return;
 
         var motivo = await Dialogos.PerguntarTextoAsync("Cancelar documento",
             $"Por que {l.Folha.Numero} está sendo cancelado? O documento não é apagado — fica registrado como cancelado, com este motivo.");

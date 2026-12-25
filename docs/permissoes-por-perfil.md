@@ -139,7 +139,8 @@ recepcionista está conseguindo ver os documentos"*. A correção tem duas metad
    |---|---|---|
    | Receituário · Atestado · Solicitação de exames | `VerProntuario` | `Prescrever` |
    | Relatório de evolução · Ficha de anamnese | `VerProntuario` | `VerProntuario` |
-   | Declaração de comparecimento · Termo de consentimento | `VerFichaPaciente` | `EditarPaciente` |
+   | Declaração de comparecimento | `VerFichaPaciente` | `LancarAtendimento` **ou** `EditarPaciente` |
+   | Termo de consentimento | `VerFichaPaciente` | `EditarPaciente` |
    | Recibo · Orçamento | `VerFinanceiro` | `EditarFinanceiro` |
    | Fechamento do período | `VerIndicadores` | `VerIndicadores` |
 
@@ -157,6 +158,13 @@ de acesso escrita numa porta só é o defeito recorrente do projeto, com o agrav
 O efeito para o balcão, na prática: some o item **Receituário** da sidebar, some o botão
 "Novo documento…" da ficha, e na central sobram declaração de comparecimento e termo de
 consentimento. Recibo e orçamento continuam com o Financeiro, que é quem recebe.
+
+**Quem atende emite a declaração de comparecimento** (D178, dez/2026). Ela pedia só
+`EditarPaciente`, que os perfis Profissional e Psicologia não têm. Agora basta UM dos dois
+acessos (`FolhaCatalogo.PermissaoEmitirTambem`), e ninguém que já emitia perdeu a folha. Os
+papéis do médico (receituário, controle especial, atestado, laudo e exames) continuam em
+`Prescrever`. ⚠️ Acesso de emitir se pergunta com `PodeAlgum`/`ExigirAlgum`: `Pode`, `Exigir`
+e `HasFlag` sobre dois bits exigem os DOIS.
 
 ## O que isso NÃO significa
 

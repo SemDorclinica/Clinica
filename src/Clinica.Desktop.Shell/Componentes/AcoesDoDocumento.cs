@@ -113,7 +113,7 @@ public sealed record DocumentoNaTela
         => QuemCancelaODocumento.OfereceAssinar(SessaoUsuario.Atual, Tipo, Cancelado, Assinado, ProfissionalId);
 
     /// <summary>Oferecer "Enviar ao paciente".</summary>
-    public bool OferecerEnviar => PodeEnviar && SessaoUsuario.Atual.Pode(AcessoParaMexer);
+    public bool OferecerEnviar => PodeEnviar && SessaoUsuario.Atual.PodeAlgum(AcessoParaMexer);
 
     /// <summary>
     /// Oferecer "Alterar (nova versão)" — só no papel que se altera assim (o laudo) e só
@@ -135,14 +135,14 @@ public sealed record DocumentoNaTela
     /// cancelado não volta — receita cancelada baixável é a pior espécie de arquivo no ar.
     /// </summary>
     public bool OferecerRenovarLink => JaTeveLink && !Cancelado && !LinkNoAr
-        && SessaoUsuario.Atual.Pode(AcessoParaMexer);
+        && SessaoUsuario.Atual.PodeAlgum(AcessoParaMexer);
 
     /// <summary>
     /// Oferecer "Tirar do ar" — o inverso exato, e por isso vale INCLUSIVE para o cancelado:
     /// o cancelamento já despublica, mas se aquela remoção falhou (o provedor fora do ar na
     /// hora) o arquivo continua acessível, e é justamente aí que o botão precisa existir.
     /// </summary>
-    public bool OferecerTirarDoAr => LinkNoAr && SessaoUsuario.Atual.Pode(AcessoParaMexer);
+    public bool OferecerTirarDoAr => LinkNoAr && SessaoUsuario.Atual.PodeAlgum(AcessoParaMexer);
 
     /// <summary>
     /// O documento recém-EMITIDO, para a tela imprimi-lo sem esperar a lista recarregar.
@@ -300,7 +300,7 @@ public static class AcoesDoDocumento
             // barreiras DISCORDAVAM sobre que ato é aquele — em quatro dos oito tipos a
             // pessoa atravessava a porta, fazia o trabalho e levava a recusa no fim; e
             // quem tinha `Prescrever` sem o bit do tipo passava direto.
-            SessaoUsuario.Atual.Exigir(doc.AcessoParaMexer, "assinar documento clínico");
+            SessaoUsuario.Atual.ExigirAlgum(doc.AcessoParaMexer, "assinar documento clínico");
 
             // A SEQUÊNCIA (certificado → um escopo → o serviço, com os mesmos argumentos) mora na
             // Application desde out/2026 — a MESMA das telas Blazor. O seletor do A1 é o
@@ -352,7 +352,7 @@ public static class AcoesDoDocumento
     {
         try
         {
-            SessaoUsuario.Atual.Exigir(
+            SessaoUsuario.Atual.ExigirAlgum(
                 doc.AcessoParaMexer, $"republicar o link de {doc.Rotulo.ToLowerInvariant()}");
 
             if (doc.Cancelado)
@@ -397,7 +397,7 @@ public static class AcoesDoDocumento
     {
         try
         {
-            SessaoUsuario.Atual.Exigir(
+            SessaoUsuario.Atual.ExigirAlgum(
                 doc.AcessoParaMexer, $"tirar do ar o link de {doc.Rotulo.ToLowerInvariant()}");
 
             if (!doc.LinkNoAr)
@@ -447,7 +447,7 @@ public static class AcoesDoDocumento
         try
         {
             // Cancelar é do mesmo peso de emitir, e cobra o mesmo bit do TIPO.
-            SessaoUsuario.Atual.Exigir(doc.AcessoParaMexer, "cancelar documento clínico");
+            SessaoUsuario.Atual.ExigirAlgum(doc.AcessoParaMexer, "cancelar documento clínico");
 
             // Motivo OBRIGATÓRIO e vindo da tela (Dialogos, pergunta assíncrona): nulo é desistência,
             // e aqui o vazio não é resposta (checagem 39).

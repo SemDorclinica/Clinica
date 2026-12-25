@@ -153,7 +153,7 @@ public sealed class DocumentosDaRecepcaoIndisponiveis : IDocumentosDaRecepcao
     /// </summary>
     public AtosDoDocumento Atos(DocumentoEmitido doc)
     {
-        var pode = SessaoUsuario.Atual.Pode(CentralDocumentosService.AcessoParaEmitir(doc.Tipo));
+        var pode = SessaoUsuario.Atual.PodeAlgum(CentralDocumentosService.AcessoParaEmitir(doc.Tipo));
         return new(doc.OfereceNovaVersao(SessaoUsuario.Atual),
             false, false, false, false, !doc.Cancelado && pode && doc.RecusaCancelar(SessaoUsuario.Atual) is null);
     }

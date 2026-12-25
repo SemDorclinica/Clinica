@@ -74,7 +74,7 @@ public sealed class AssinaturaNaTela(
         try
         {
             // O bit do TIPO, nunca um fixo (parcela 60) — a mesma barreira do WPF.
-            SessaoUsuario.Atual.Exigir(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "assinar documento clínico");
+            SessaoUsuario.Atual.ExigirAlgum(CentralDocumentosService.AcessoParaEmitir(doc.Tipo), "assinar documento clínico");
 
             var assinado = await AssinaturaDeDocumentoNaTela.AssinarAsync(
                 escopos, doc.DocumentoId, AssinaturaDeDocumentoNaTela.Assunto(doc.Rotulo, doc.Numero),

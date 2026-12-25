@@ -143,11 +143,11 @@ public static class FolhasParaEntregar
             if (!CentralDocumentosService.PodeVer(acessos, folha)) continue;
 
             var (frase, daSessao) = Descrever(chave, heranca);
-            var podeEmitir = acessos.HasFlag(folha.PermissaoEmitir);
+            var podeEmitir = CentralDocumentosService.PodeEmitir(acessos, folha);
 
             var pendencia = podeEmitir
                 ? string.Empty
-                : $"Seu acesso permite ver, não emitir ({PerfisAcesso.Rotular(folha.PermissaoEmitir)}).";
+                : $"Seu acesso permite ver, não emitir ({folha.RotuloDeQuemEmite}).";
 
             cartoes.Add(new FolhaParaEntregar(
                 chave,

@@ -102,9 +102,11 @@ public class DocumentosDoConsultorioTests
             "termo se COLHE com o traço do paciente, não se emite por janela");
     }
 
-    [Fact]
-    public void Sem_o_bit_de_prescrever_o_laudo_nao_entra_na_regua()
-        => DocumentosDoConsultorio.ParaEmitir(Permissao.VerProntuario | Permissao.EditarPaciente)
+    [Theory]
+    [InlineData(Permissao.LancarAtendimento)]
+    [InlineData(Permissao.EditarPaciente)]
+    public void Sem_o_bit_de_prescrever_o_laudo_nao_entra_na_regua(Permissao quemDeclaraAPresenca)
+        => DocumentosDoConsultorio.ParaEmitir(Permissao.VerProntuario | quemDeclaraAPresenca)
             .Select(f => f.Rotulo)
             .Should().NotContain("Laudo médico").And.Contain("Declaração de comparecimento");
 

@@ -1,3 +1,5 @@
+using System.Numerics;
+using System.Text.RegularExpressions;
 using Clinica.Application.Modelos;
 using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
@@ -238,6 +240,155 @@ public class DocumentosPorAcessoTests
     }
 
     // ================================================================
+    // QUEM ATENDE EMITE A DECLARAÇÃO DE COMPARECIMENTO (D178, dez/2026)
+    // ================================================================
+    //
+    // A declaração pedia só `EditarPaciente`, que o médico e a psicóloga não têm: quem atendeu
+    // não declarava a presença do próprio paciente. Agora emite quem lança o atendimento OU quem
+    // cuida do cadastro.
+
+    private static Permissao Acessos(PerfilAcesso perfil,
+        Permissao extras = Permissao.Nenhuma, Permissao negadas = Permissao.Nenhuma)
+        => new UsuarioSistema
+        {
+            Login = "hml.ficticio", Nome = "Usuário Fictício", Perfil = perfil,
+            PermissoesExtras = extras, PermissoesNegadas = negadas
+        }.Efetivas;
+
+    /// <summary>
+    /// As portas que oferecem a emissão — a central, a régua do Consultório, o "entregar agora"
+    /// do atendimento e o combo da folha — e a pergunta do serviço. As cinco respondem igual.
+    /// </summary>
+    private static void AsPortasRespondem(Permissao acessos, string chave, bool emite, string quem)
+    {
+        var folha = CentralDocumentosService.Folha(chave)!;
+        var tipo = folha.TipoClinico!.Value;
+        var outro = tipo == TipoDocumentoClinico.Receita ? TipoDocumentoClinico.Atestado : TipoDocumentoClinico.Receita;
+
+        CentralDocumentosService.PodeEmitir(acessos, folha).Should().Be(emite, $"{quem}: {chave}");
+        CentralDeDocumentosNaTela.Cartoes(acessos, temPaciente: true, caixaNesteAplicativo: true)
+            .Any(c => c.Folha.Chave == chave && c.PodeGerar).Should().Be(emite, $"{quem}: {chave} na central");
+        DocumentosDoConsultorio.ParaEmitir(acessos)
+            .Any(f => f.Chave == chave).Should().Be(emite, $"{quem}: {chave} na régua do Consultório");
+        EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(x => (acessos & x) != Permissao.Nenhuma, outro)
+            .Contains(tipo).Should().Be(emite, $"{quem}: {chave} no combo da folha");
+
+        // O relatório e a anamnese não são oferecidos ao fim da sessão, para ninguém.
+        if (FolhasParaEntregar.Ordem.Contains(chave))
+            FolhasParaEntregar.Montar(new HerancaDaSessao(1), acessos)
+                .Any(c => c.Chave == chave && c.PodeEmitir).Should().Be(emite, $"{quem}: {chave} no atendimento");
+    }
+
+    [Theory]
+    [InlineData(PerfilAcesso.Psicologia, true)]
+    [InlineData(PerfilAcesso.Profissional, true)]
+    [InlineData(PerfilAcesso.Recepcao, true)]
+    [InlineData(PerfilAcesso.Faturista, true)]
+    [InlineData(PerfilAcesso.Gerente, true)]
+    [InlineData(PerfilAcesso.Enfermagem, false)]
+    [InlineData(PerfilAcesso.Financeiro, false)]
+    public void D178_quem_emite_a_declaracao_de_comparecimento(PerfilAcesso perfil, bool emite)
+        => AsPortasRespondem(Acessos(perfil), "comparecimento", emite, perfil.ToString());
+
+    /// <summary>
+    /// Acesso ajustado à mão tem só um dos dois bits, e continua emitindo. É por isso que o bit novo
+    /// ENTROU ao lado do antigo em vez de tomar o lugar dele.
+    /// </summary>
+    [Fact]
+    public void D178_quem_tem_so_o_cadastro_nao_perde_a_declaracao()
+    {
+        var soCadastro = Acessos(PerfilAcesso.Faturista, negadas: Permissao.LancarAtendimento);
+        soCadastro.HasFlag(Permissao.LancarAtendimento).Should().BeFalse();
+        AsPortasRespondem(soCadastro, "comparecimento", true, "faturista sem Lançar atendimento");
+
+        AsPortasRespondem(Acessos(PerfilAcesso.Faturista, negadas: Permissao.LancarAtendimento | Permissao.EditarPaciente),
+            "comparecimento", false, "faturista sem nenhum dos dois");
+    }
+
+    /// <summary>
+    /// A metade que segura a regra: a psicóloga ganha a declaração e MAIS NADA. Receituário, controle
+    /// especial, atestado médico, laudo e exames são de quem tem CRM/CRO (R6-A1), mesmo que alguém
+    /// marque "Prescrever" no acesso dela.
+    /// </summary>
+    [Theory]
+    [InlineData("receita")]
+    [InlineData("receita-controle-especial")]
+    [InlineData("atestado")]
+    [InlineData("laudo-medico")]
+    [InlineData("pedido-exame")]
+    public void D178_a_psicologa_continua_sem_os_papeis_do_medico(string chave)
+    {
+        AsPortasRespondem(Acessos(PerfilAcesso.Psicologia), chave, false, "psicologia");
+        AsPortasRespondem(Acessos(PerfilAcesso.Psicologia, extras: Permissao.Prescrever), chave, false,
+            "psicologia com Prescrever marcado à mão");
+    }
+
+    /// <summary>
+    /// Quem vê e não emite lê os DOIS acessos que servem — nomear um só mandaria a direção marcar o do
+    /// cadastro para quem atende.
+    /// </summary>
+    [Fact]
+    public void D178_a_recusa_diz_os_dois_acessos_que_servem()
+    {
+        const string Frase = "Seu acesso permite ver, não emitir (Lançar atendimento ou Cadastrar e editar paciente).";
+        var enfermagem = Acessos(PerfilAcesso.Enfermagem);
+
+        CentralDeDocumentosNaTela.Cartoes(enfermagem, true, true)
+            .Single(c => c.Folha.Chave == "comparecimento").Pendencia.Should().Be(Frase);
+        FolhasParaEntregar.Montar(new HerancaDaSessao(1), enfermagem)
+            .Single(c => c.Chave == "comparecimento").Pendencia.Should().Be(Frase);
+
+        // A folha de um acesso só continua com a frase de sempre.
+        CentralDocumentosService.Folha("receita")!.RotuloDeQuemEmite
+            .Should().Be(PerfisAcesso.Rotular(Permissao.Prescrever));
+    }
+
+    /// <summary>
+    /// A armadilha do segundo acesso, no código inteiro: <c>Pode</c>, <c>Exigir</c> e <c>HasFlag</c>
+    /// sobre DOIS bits são um E. Uma porta que voltasse a eles recusaria a psicóloga, o médico e quem
+    /// só tem o cadastro, sem quebrar build nem teste de tela.
+    /// </summary>
+    [Fact]
+    public void D178_nenhuma_porta_pergunta_o_acesso_de_emitir_com_E()
+    {
+        var raiz = new DirectoryInfo(AppContext.BaseDirectory);
+        while (raiz is not null && !File.Exists(Path.Combine(raiz.FullName, "Clinica.sln"))) raiz = raiz.Parent;
+        var src = Path.Combine(raiz!.FullName, "src");
+
+        var peloTipo = new Regex(@"\b(?:Pode|Exigir|HasFlag)\(\s*(?:CentralDocumentosService\.)?AcessoParaEmitir\((?<tipo>[^)]*)\)");
+        var pelaFolha = new Regex(@"\b(?:Pode|Exigir|HasFlag)\(\s*(?:\w+\??\.)?(?:PermissaoEmitir|AcessosQueEmitem|AcessoParaMexer)\b");
+        var peloCombo = new Regex(@"\bTiposQuePodeEmitir\(\s*SessaoUsuario\.Atual\.Pode\s*,");
+        var erradas = new List<string>();
+        var lidas = 0;
+
+        foreach (var arquivo in Directory.EnumerateFiles(src, "*.*", SearchOption.AllDirectories)
+                     .Where(a => a.EndsWith(".cs") || a.EndsWith(".razor")))
+        {
+            var relativo = Path.GetRelativePath(src, arquivo).Replace('\\', '/');
+            if (relativo.Contains("/obj/") || relativo.Contains("/bin/")) continue;
+            var texto = File.ReadAllText(arquivo);
+            if (texto.Contains("AcessoParaEmitir(")) lidas++;
+
+            // Tipo FIXO de um acesso só (o pedido de exame, a anamnese do posto) pode perguntar com Pode.
+            foreach (Match m in peloTipo.Matches(texto))
+            {
+                var fixo = m.Groups["tipo"].Value.Replace("TipoDocumentoClinico.", "");
+                if (Enum.TryParse<TipoDocumentoClinico>(fixo, out var tipo)
+                    && BitOperations.IsPow2((int)CentralDocumentosService.AcessoParaEmitir(tipo))) continue;
+                erradas.Add($"{relativo}: {m.Value}");
+            }
+
+            // Na linha do tempo, AcessoParaMexer é um parâmetro próprio, sem relação com a folha.
+            if (!relativo.EndsWith("/LinhaDoTempoClinica.razor"))
+                erradas.AddRange(pelaFolha.Matches(texto).Select(m => $"{relativo}: {m.Value}"));
+            erradas.AddRange(peloCombo.Matches(texto).Select(m => $"{relativo}: {m.Value}"));
+        }
+
+        lidas.Should().BeGreaterThan(5, "a varredura precisa achar as portas que diz conferir");
+        erradas.Should().BeEmpty("o acesso de emitir se pergunta com PodeAlgum/ExigirAlgum ou PodeEmitir");
+    }
+
+    // ================================================================
     // AS REGRAS DO CATÁLOGO
     // ================================================================
 
@@ -266,12 +417,10 @@ public class DocumentosPorAcessoTests
     {
         foreach (var f in CentralDocumentosService.Catalogo)
         {
-            var soEmitir = PerfisAcesso.Individuais
-                .Where(p => f.PermissaoEmitir.HasFlag(p))
-                .Aggregate(Permissao.Nenhuma, (a, p) => a | p);
-
-            CentralDocumentosService.CatalogoPara(soEmitir | f.PermissaoVer)
-                .Should().Contain(x => x.Chave == f.Chave);
+            // Um bit de cada vez: a folha que dois acessos emitem (D178) vale para os dois.
+            foreach (var emite in PerfisAcesso.Individuais.Where(p => f.AcessosQueEmitem.HasFlag(p)))
+                CentralDocumentosService.CatalogoPara(emite | f.PermissaoVer)
+                    .Should().Contain(x => x.Chave == f.Chave);
         }
     }
 
@@ -290,6 +439,8 @@ public class DocumentosPorAcessoTests
 
         CentralDocumentosService.AcessoParaVer(TipoDocumentoClinico.Comparecimento)
             .Should().Be(Permissao.VerFichaPaciente);
+        CentralDocumentosService.AcessoParaEmitir(TipoDocumentoClinico.Comparecimento)
+            .Should().Be(Permissao.LancarAtendimento | Permissao.EditarPaciente);
 
         foreach (var tipo in Enum.GetValues<TipoDocumentoClinico>())
         {

@@ -649,7 +649,7 @@
             Informar("Este documento não está disponível para o seu acesso ou para este paciente.", erro: true);
             return;
         }
-        if (!Exigir(folha.PermissaoEmitir, $"emitir {folha.Rotulo.ToLowerInvariant()}")) return;
+        if (!ExigirAlgum(folha.AcessosQueEmitem, $"emitir {folha.Rotulo.ToLowerInvariant()}")) return;
         _papelAberto = (tipo, folha.Rotulo, _folha.Heranca());
     }
 

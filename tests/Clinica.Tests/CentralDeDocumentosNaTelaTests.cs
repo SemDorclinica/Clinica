@@ -52,7 +52,7 @@ public class CentralDeDocumentosNaTelaTests
         // A recepção alcança o termo do procedimento por um segundo bit (só ver) — sem o de emitir,
         // o cartão diz o que falta em vez de ficar aceso.
         var folha = CentralDocumentosService.Folha("termo-procedimento")!;
-        var soVer = folha.AcessosQueVeem & ~folha.PermissaoEmitir;
+        var soVer = folha.AcessosQueVeem & ~folha.AcessosQueEmitem;
         if (soVer == Permissao.Nenhuma) return;
         var c = CentralDeDocumentosNaTela.Cartao(folha, soVer, true, true);
         c.PodeGerar.Should().BeFalse();

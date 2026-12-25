@@ -102,7 +102,7 @@
                     {
                         @* QUAL PAPEL é este, à vista: uma folha branca com editor é parecida em todos os tipos. *@
                         <div class="df-tipos" role="group" aria-label="Tipo de documento">
-                            @foreach (var t in EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(SessaoUsuario.Atual.Pode, r.Tipo))
+                            @foreach (var t in EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(SessaoUsuario.Atual.PodeAlgum, r.Tipo))
                             {
                                 <button type="button" class="chip" aria-pressed="@Bool(t == r.Tipo)" disabled="@(!PodeEditar)"
                                         aria-label="@($"Tipo de documento: {TipoDocumentoInfo.Rotular(t)}")"
@@ -275,7 +275,7 @@
                     <div class="campos">
                         <Campo Rotulo="Tipo de documento" Dica="@(r.PodeTrocarTipo ? null : "A nova versão é do mesmo papel.")">
                             <select class="campo" value="@r.Tipo" disabled="@(!r.PodeTrocarTipo)" @onchange="TrocarTipoPeloComboAsync">
-                                @foreach (var t in EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(SessaoUsuario.Atual.Pode, r.Tipo)) { <option value="@t">@TipoDocumentoInfo.Rotular(t)</option> }
+                                @foreach (var t in EmissaoDeDocumentoNaTela.TiposQuePodeEmitir(SessaoUsuario.Atual.PodeAlgum, r.Tipo)) { <option value="@t">@TipoDocumentoInfo.Rotular(t)</option> }
                             </select>
                         </Campo>
                         <Campo Rotulo="Data de emissão">
@@ -555,7 +555,7 @@
     private bool PodeEditar => _r is not null && !_emitindo && !_carregando && _jaEmitido is null;
     // A primeira barreira do Emitir (Recepção D12): sem o bit do tipo, o botão nasce desabilitado.
     private bool PodeEmitir => _r is not null && _jaEmitido is null && _r.PodeEmitir(_emitindo || _carregando)
-                               && SessaoUsuario.Atual.Pode(CentralDocumentosService.AcessoParaEmitir(_r.Tipo));
+                               && SessaoUsuario.Atual.PodeAlgum(CentralDocumentosService.AcessoParaEmitir(_r.Tipo));
     private bool PodePrever => _r is not null && _jaEmitido is null && !_emitindo && !_carregando && !_gerandoPrevia;
 
     private string TituloDoModal => _r?.TituloDocumento
@@ -865,7 +865,7 @@
         // exigiu: quem abre para "declaração" pode trocar para "Receita" — e receita exige Prescrever.
         try
         {
-            SessaoUsuario.Atual.Exigir(CentralDocumentosService.AcessoParaEmitir(r.Tipo),
+            SessaoUsuario.Atual.ExigirAlgum(CentralDocumentosService.AcessoParaEmitir(r.Tipo),
                 $"emitir {TipoDocumentoInfo.Rotular(r.Tipo).ToLowerInvariant()}");
         }
         catch (Exception ex)
@@ -992,7 +992,7 @@
     /// </summary>
     private bool PerguntarSeEnviaAgora(DocumentoClinico emitido, Emitido concluido)
     {
-        var podeMexer = SessaoUsuario.Atual.Pode(CentralDocumentosService.AcessoParaEmitir(emitido.Tipo));
+        var podeMexer = SessaoUsuario.Atual.PodeAlgum(CentralDocumentosService.AcessoParaEmitir(emitido.Tipo));
         if (!EmissaoDeDocumentoNaTela.OferecerEnvio(emitido.Tipo, emitido.AssinadoEletronicamente, emitido.Cancelado, podeMexer)) return false;
         _envioDocumentoId = emitido.Id;
         _envioRotulo = $"{TipoDocumentoInfo.Rotular(emitido.Tipo)} {emitido.Numero}";
@@ -1061,7 +1061,7 @@
         // A prévia mostra o papel inteiro, com o paciente e o diagnóstico: o MESMO acesso de emitir.
         try
         {
-            SessaoUsuario.Atual.Exigir(CentralDocumentosService.AcessoParaEmitir(r.Tipo),
+            SessaoUsuario.Atual.ExigirAlgum(CentralDocumentosService.AcessoParaEmitir(r.Tipo),
                 $"pré-visualizar {TipoDocumentoInfo.Rotular(r.Tipo).ToLowerInvariant()}");
         }
         catch (Exception ex)
@@ -1136,7 +1136,7 @@
         if (string.IsNullOrWhiteSpace(nome)) { Erro(EmissaoDeDocumentoNaTela.ModeloSemNome); return; }
         try
         {
-            SessaoUsuario.Atual.Exigir(CentralDocumentosService.AcessoParaEmitir(r.Tipo), "guardar modelo de documento");
+            SessaoUsuario.Atual.ExigirAlgum(CentralDocumentosService.AcessoParaEmitir(r.Tipo), "guardar modelo de documento");
             var modelo = r.MontarModelo(nome, id);
             ModeloDocumento salvo;
             using (var escopo = Escopo())
@@ -1162,7 +1162,7 @@
         if (_r is not { } r || _modelo is not { } modelo || !PodeEditar) return;
         try
         {
-            SessaoUsuario.Atual.Exigir(CentralDocumentosService.AcessoParaEmitir(r.Tipo), "apagar modelo de documento");
+            SessaoUsuario.Atual.ExigirAlgum(CentralDocumentosService.AcessoParaEmitir(r.Tipo), "apagar modelo de documento");
             // O botão fica ao lado do "Usar modelo": sem a pergunta, o clique errado apaga o modelo do dia.
             if (!await Dialogos.ConfirmarAsync("Apagar modelo",
                     $"Apagar o modelo \"{modelo.Nome}\"? Os documentos já emitidos com ele NÃO mudam — a emissão copia o conteúdo.",
@@ -1242,7 +1242,7 @@
         {
             var doc = await escopo.ServiceProvider.GetRequiredService<DocumentoClinicoService>().ObterAsync(emitido.DocumentoId);
             _podeEnviarUltimo = doc is not null && EmissaoDeDocumentoNaTela.OferecerEnvio(doc.Tipo, doc.AssinadoEletronicamente, doc.Cancelado,
-                SessaoUsuario.Atual.Pode(CentralDocumentosService.AcessoParaEmitir(doc.Tipo)));
+                SessaoUsuario.Atual.PodeAlgum(CentralDocumentosService.AcessoParaEmitir(doc.Tipo)));
         }
         _mensagem = $"{TipoDocumentoInfo.Rotular(emitido.Tipo)} {emitido.Numero} emitido(a) para {emitido.Paciente}. Faça a próxima daqui.";
         _mensagemEhErro = false;

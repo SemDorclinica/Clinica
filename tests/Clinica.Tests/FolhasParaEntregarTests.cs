@@ -18,7 +18,7 @@ public class FolhasParaEntregarTests
 {
     private const Permissao TudoDoConsultorio =
         Permissao.VerProntuario | Permissao.EditarProntuario | Permissao.Prescrever
-        | Permissao.VerFichaPaciente | Permissao.EditarPaciente;
+        | Permissao.VerFichaPaciente | Permissao.LancarAtendimento;
 
     private static FolhaParaEntregar Cartao(
         HerancaDaSessao heranca, string chave, Permissao acessos = TudoDoConsultorio)
@@ -148,6 +148,7 @@ public class FolhasParaEntregarTests
             Permissao.VerFichaPaciente | Permissao.EditarPaciente);
 
         doBalcao.Select(c => c.Chave).Should().Equal("comparecimento");
+        doBalcao.Single().PodeEmitir.Should().BeTrue("quem só tem o cadastro continua emitindo (D178)");
     }
 
     /// <summary>
