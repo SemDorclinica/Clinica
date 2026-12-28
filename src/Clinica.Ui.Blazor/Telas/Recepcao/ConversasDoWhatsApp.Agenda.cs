@@ -375,7 +375,7 @@ public partial class ConversasDoWhatsApp
         if (preparou) _feitoNaAgenda = e?.Antes is null ? "Marcado na agenda." : "Remarcado na agenda.";
         Notificacoes.Sucesso(e?.Antes is null ? RascunhosDaConversa.DepoisDeMarcar(preparou, janelaFechada)
             : preparou ? "Horário remarcado na agenda. A mensagem ficou pronta no campo: revise e envie." : "Horário remarcado na agenda.");
-        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção — guias deste horário", string.Join("\n\n", avisos));
+        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção a este horário", string.Join("\n\n", avisos));
         await LerVagasAsync();
         if (_diaDaAgenda is not null) await LerOcupadosAsync();
     }

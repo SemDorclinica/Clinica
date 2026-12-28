@@ -3,6 +3,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Avaliacoes;
 using Clinica.Domain.Medidas;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -54,7 +55,7 @@ public static class MedidasNaTela
     public static string ResumoAtual(ResumoMedidas resumo)
         => resumo.Ultimas.Count == 0
             ? "Nenhuma medida registrada para este paciente ainda."
-            : $"{resumo.Ultimas.Count} medida(s) acompanhada(s) · última colheita em "
+            : $"{Plural.Contar(resumo.Ultimas.Count, "medida acompanhada", "medidas acompanhadas")} · última colheita em "
               + $"{resumo.Ultimas.Max(m => m.Data):dd/MM/yyyy}";
 
     public static Linha LinhaDe(MedidaClinica m) => new(
@@ -87,7 +88,7 @@ public static class MedidasNaTela
         var ate = serie.Pontos[^1].Data.ToString("dd/MM/yyyy", PtBr);
         var frase = serie.Melhorou switch
         {
-            true => $"{serie.TipoNome} caminhou na direção esperada entre {de} e {ate}, em {serie.Pontos.Count} colheita(s).",
+            true => $"{serie.TipoNome} caminhou na direção esperada entre {de} e {ate}, em {Plural.Contar(serie.Pontos.Count, "colheita", "colheitas")}.",
             false => $"{serie.TipoNome} piorou entre {de} e {ate}. Vale revisar a conduta.",
             _ => $"{serie.TipoNome} não mudou entre {de} e {ate}."
         };
@@ -109,8 +110,9 @@ public static class MedidasNaTela
     {
         var daEnfermagem = serie.Pontos.Count(p => p.Procedencia == "enfermagem");
         return daEnfermagem > 0
-            ? $"A tabela abaixo lista só as colheitas feitas aqui. As {daEnfermagem} aferição(ões) da ENFERMAGEM "
-              + "aparecem na curva acima e no prontuário — elas se corrigem na evolução de enfermagem, onde foram escritas."
+            ? "A tabela abaixo lista só as colheitas feitas aqui. " + (daEnfermagem == 1
+                ? "A aferição da ENFERMAGEM aparece na curva acima e no prontuário — ela se corrige na evolução de enfermagem, onde foi escrita."
+                : $"As {daEnfermagem} aferições da ENFERMAGEM aparecem na curva acima e no prontuário — elas se corrigem na evolução de enfermagem, onde foram escritas.")
             : null;
     }
 

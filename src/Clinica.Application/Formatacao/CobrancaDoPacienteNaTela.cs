@@ -51,6 +51,6 @@ public static class CobrancaDoPacienteNaTela
             ? recebeuAgora
                 ? "Nenhuma conta vencida — o alerta de cobrança some ao voltar à tela."
                 : "Nada a receber. Nenhuma conta vencida deste paciente."
-            : $"{devedor.Contas} conta(s) vencida(s), somando {devedor.Total.ToString("C2", PtBr)}"
+            : $"{Plural.Contar(devedor.Contas, "conta vencida", "contas vencidas")}, somando {devedor.Total.ToString("C2", PtBr)}"
               + $" · a mais antiga de {devedor.VencimentoMaisAntigo.ToString("dd/MM/yyyy", PtBr)}.";
 }

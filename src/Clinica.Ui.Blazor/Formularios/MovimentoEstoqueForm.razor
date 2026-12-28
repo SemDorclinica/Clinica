@@ -9,6 +9,12 @@
     no atendimento;
   - PERDA exige motivo escrito (a recusa mora no serviço; a tela avisa antes, perto do campo);
   - a compra no financeiro grava estoque e conta JUNTOS (ComprarAsync), e só na entrada.
+
+  Homologação 21/12/2026 (2ª rodada): o formulário lê o item ao abrir. O tipo que o item não aceita (a saída de
+  rotina de item só de procedimentos; qualquer tipo de item inativo) nasce desligado, com o porquê escrito ANTES do
+  Registrar (TelaDoEstoque.RecusaDoTipo). Lote e validade da entrada levam o asterisco quando o item os exige (as
+  regras de EstoqueService), o lote de origem da saída e da perda sugere os lotes com saldo, e a recusa de um tipo
+  não fica na tela quando se troca de tipo.
 *@
 @inject IServiceScopeFactory Escopos
 
@@ -17,11 +23,21 @@
         <div class="segmentado" role="group" aria-label="Tipo do movimento">
             @foreach (var t in Tipos)
             {
-                <button type="button" aria-pressed="@(_tipo == t ? "true" : "false")" @onclick="() => _tipo = t">
+                var recusa = RecusaDe(t);
+                <button type="button" aria-pressed="@(_tipo == t ? "true" : "false")" disabled="@(recusa is not null)" title="@recusa"
+                        @onclick="() => TrocarTipo(t)">
                     <Icone Nome="@(t switch { TipoMovimentoEstoque.Entrada => "entrada", TipoMovimentoEstoque.Saida => "saida", _ => "alerta" })" /> @RotulosEnum.De(t)
                 </button>
             }
         </div>
+        @if (_carregando)
+        {
+            <Esqueleto Altura="24" Largura="60%" />
+        }
+        else if (AvisoDoItem is { } aviso)
+        {
+            <Aviso Tom="info" Texto="@aviso" />
+        }
 
         <div class="campos">
             <Campo Rotulo="Quantidade" Obrigatorio="true" Dica="@(EhEntrada && _emUnidadeCompra ? "Em embalagens de compra." : "Na unidade de consumo. Aceita fração (0,5).")">
@@ -44,7 +60,7 @@
                     <Campo Rotulo="Custo unitário" Obrigatorio="@_gerarContaCompra" Dica="Ex.: 12,50">
                         <input class="campo valor" @bind="_custoUnitario" maxlength="12" inputmode="decimal" placeholder="0,00" />
                     </Campo>
-                    <Campo Rotulo="Validade do lote">
+                    <Campo Rotulo="Validade do lote" Obrigatorio="@_exigeValidade" Dica="@(_exigeValidade ? "Este item exige a validade na entrada." : null)">
                         <input type="date" class="campo" value="@(_validade?.ToString("yyyy-MM-dd"))" @onchange="e => _validade = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : null" />
                     </Campo>
                 </div>
@@ -52,8 +68,17 @@
             </div>
         }
 
-        <Campo Rotulo="@(EhEntrada ? "Lote" : "Lote de origem")" Dica="Conforme a exigência do produto.">
-            <input class="campo" @bind="_lote" maxlength="60" />
+        <Campo Rotulo="@(EhEntrada ? "Lote" : "Lote de origem")" Obrigatorio="@(EhEntrada && _exigeLote)" Dica="@DicaDoLote">
+            <input class="campo" @bind="_lote" maxlength="60" list="@(EhEntrada || _lotes.Count == 0 ? null : IdDosLotes)" aria-label="@(EhEntrada ? "Lote" : "Lote de origem")" />
+            @if (!EhEntrada && _lotes.Count > 0)
+            {
+                <datalist id="@IdDosLotes">
+                    @foreach (var l in _lotes.Where(l => !string.IsNullOrWhiteSpace(l.Lote)))
+                    {
+                        <option value="@l.Lote">@TelaDoEstoque.DescricaoDoLoteComSaldo(l, _unidade)</option>
+                    }
+                </datalist>
+            }
         </Campo>
 
         @if (EhEntrada)
@@ -92,13 +117,16 @@
                Dica="@(EhPerda ? "Perda sem motivo escrito vira estoque que não bate — diga o que houve (quebrou, venceu, extraviou)." : null)">
             <textarea class="campo" rows="2" @bind="_observacao" maxlength="300"></textarea>
         </Campo>
-        <p class="campo-dica">Saída maior que o saldo é recusada: estoque negativo não existe no mundo.</p>
+        @if (!EhEntrada)
+        {
+            <p class="campo-dica">Saída maior que o saldo é recusada: estoque negativo não existe no mundo.</p>
+        }
         <Aviso Tom="erro" Texto="@_mensagem" />
     </ChildContent>
     <Rodape>
         <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
         <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(!PodeSalvar)"
-                title="@(PodeEditar ? null : "Seu acesso não permite movimentar o estoque.")">
+                title="@(PodeEditar ? RecusaDe(_tipo) : "Seu acesso não permite movimentar o estoque.")">
             <Icone Nome="check" />@(_salvando ? "Gravando…" : "Registrar")
         </button>
     </Rodape>
@@ -124,11 +152,60 @@
     private FormaPagamento? _formaCompra;
     private string? _mensagem;
 
+    // O item, lido ao abrir: as recusas de tipo, o que a entrada exige e os lotes com saldo.
+    private ItemEstoque? _cadastro;
+    private IReadOnlyList<LoteComSaldo> _lotes = [];
+    private string _unidade = string.Empty;
+    private bool _exigeLote, _exigeValidade, _carregando = true;
+    private string IdDosLotes => $"lotes-estoque-{ItemId}";
+
+    private string? RecusaDe(TipoMovimentoEstoque tipo) => _cadastro is { } item ? TelaDoEstoque.RecusaDoTipo(item, tipo) : null;
+
+    /// <summary>A frase do item que fica à vista: o inativo, ou a saída de rotina que ele não aceita.</summary>
+    private string? AvisoDoItem => RecusaDe(TipoMovimentoEstoque.Entrada) ?? RecusaDe(TipoMovimentoEstoque.Saida);
+
+    private string DicaDoLote => EhEntrada
+        ? (_exigeLote ? "Este item exige o número do lote na entrada." : "Opcional para este item.")
+        : _lotes.Count == 0 ? "Este item não tem lote com saldo."
+        : "Os lotes com saldo aparecem ao digitar: " + string.Join("; ", _lotes.Take(4).Select(l => TelaDoEstoque.DescricaoDoLoteComSaldo(l, _unidade)))
+          + (_lotes.Count > 4 ? "…" : ".") + " Em branco, baixa do que vence primeiro.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var estoque = escopo.ServiceProvider.GetRequiredService<EstoqueService>();
+            _cadastro = await estoque.ObterItemAsync(ItemId);
+            if (_cadastro is not null)
+            {
+                _unidade = _cadastro.Unidade;
+                _exigeLote = EstoqueService.ExigeLoteNaEntrada(_cadastro);
+                _exigeValidade = EstoqueService.ExigeValidadeNaEntrada(_cadastro);
+                _lotes = await estoque.LotesComSaldoAsync(ItemId);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Sem o item, o formulário segue como antes: a recusa do serviço continua valendo no Registrar.
+            Clinica.Application.Diagnostico.Registrar("Blazor — item do movimento de estoque não pôde ser lido", ex);
+        }
+        finally { _carregando = false; }
+    }
+
+    /// <summary>Trocar de tipo limpa a recusa do anterior (homologação 21/12/2026: ela ficava na aba Perda).</summary>
+    private void TrocarTipo(TipoMovimentoEstoque tipo)
+    {
+        if (RecusaDe(tipo) is not null) return;
+        _tipo = tipo;
+        _mensagem = null;
+    }
+
     private bool EhEntrada => _tipo == TipoMovimentoEstoque.Entrada;
     private bool EhSaida => _tipo == TipoMovimentoEstoque.Saida;
     private bool EhPerda => _tipo == TipoMovimentoEstoque.Perda;
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
-    private bool PodeSalvar => !_salvando && PodeEditar;
+    private bool PodeSalvar => !_salvando && PodeEditar && RecusaDe(_tipo) is null;
 
     private async Task SalvarAsync()
     {

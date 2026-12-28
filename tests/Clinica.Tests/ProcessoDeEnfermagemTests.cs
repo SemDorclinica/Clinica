@@ -321,7 +321,7 @@ public class ProcessoDeEnfermagemTests : IDisposable
         // interessa — o defeito recorrente do projeto vestido de leitura.
         linha.Detalhe.Should().Contain("CONSULTA DE ENFERMAGEM");
         linha.Detalhe.Should().Contain("Dor aguda");
-        linha.Detalhe.Should().Contain("cuidado(s) prescrito(s)");
+        linha.Detalhe.Should().Contain("cuidado prescrito");
     }
 
     [Fact]

@@ -634,6 +634,8 @@ public sealed class EstadoDaPassagem : IPassagemAberta
     /// <summary>Quem escreve é quem fez LOGIN, com o COREN do cadastro dele (copiado no ato).</summary>
     public static IdentificacaoExecutante Executante() => new(
         UsuarioId: SessaoUsuario.Atual.Autenticado ? SessaoUsuario.Atual.UsuarioId : null,
-        Nome: SessaoUsuario.Atual.Autenticado ? SessaoUsuario.Atual.Nome : SessaoUsuario.Atual.Operador,
+        Nome: SessaoUsuario.Atual.Autenticado
+            ? IdentificacaoExecutante.NomeNoRegistro(SessaoUsuario.Atual.Nome, SessaoUsuario.Atual.NomeDoProfissional) // D103
+            : SessaoUsuario.Atual.Operador,
         Conselho: SessaoUsuario.Atual.RegistroConselho);
 }

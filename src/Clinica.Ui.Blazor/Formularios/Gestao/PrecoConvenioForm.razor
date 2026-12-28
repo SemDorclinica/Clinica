@@ -1,8 +1,8 @@
 @*
-  O PREÇO DE UMA GUIA — cadastro e correção (o que no WPF era a PrecoConvenioWindow /
+  O PREÇO DE UM ATENDIMENTO PELO CONVÊNIO, cadastro e correção (o que no WPF era a PrecoConvenioWindow /
   PrecoEdicaoViewModel). Duas regras que precisam de espaço para serem ditas: a ESPECIALIDADE
   declarada VENCE o genérico do tipo, e o REAJUSTE entra como linha nova com a data em que passou
-  a valer — a guia de março continua sendo proposta pelo preço de março.
+  a valer: o atendimento de março continua sendo proposto pelo preço de março.
 
   Correções em relação ao WPF:
   - as OBSERVAÇÕES do preço voltam intactas na edição. A janela não as mostrava e o Salvar
@@ -18,7 +18,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="@(PrecoId == 0 ? "Preço novo" : "Editar preço")"
-       Subtitulo="Quanto a operadora paga por esta guia. É PROPOSTA para a conciliação do Financeiro, não imposição: a operadora pode ter pago menos (glosa parcial), e a linha mostra de onde veio o número."
+       Subtitulo="Quanto a operadora paga por este tipo de atendimento. É uma PROPOSTA, não imposição: a operadora pode ter pago menos (glosa parcial), e a linha mostra de onde veio o número."
        Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         @if (_carregando)
@@ -41,7 +41,7 @@
                         }
                     </select>
                 </Campo>
-                <Campo Rotulo="Tipo de guia" Obrigatorio="true">
+                <Campo Rotulo="Tipo de atendimento" Obrigatorio="true">
                     <select class="campo" value="@_tipo" @onchange="e => { if (Enum.TryParse<TipoCodigo>(e.Value?.ToString(), out var t)) _tipo = t; }">
                         @foreach (var t in Enum.GetValues<TipoCodigo>())
                         {
@@ -63,7 +63,7 @@
             <p class="campo-dica">Preencha a especialidade só quando o valor depender dela. Um preço com especialidade VENCE o genérico do tipo — senão a exceção ficaria cadastrada e a conciliação continuaria propondo o valor da regra geral.</p>
 
             <div class="campos tres">
-                <Campo Rotulo="Valor da guia" Obrigatorio="true" Erro="@_erroValor">
+                <Campo Rotulo="Valor" Obrigatorio="true" Erro="@_erroValor">
                     <input class="campo valor" @bind="_valor" @bind:event="oninput" maxlength="14" inputmode="decimal" placeholder="Ex.: 145,00" />
                 </Campo>
                 <Campo Rotulo="Vigente de">
@@ -73,7 +73,12 @@
                     <input type="date" class="campo" @bind="_vigenteAte" />
                 </Campo>
             </div>
-            <p class="campo-dica">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer. A guia de março continua sendo proposta pelo valor de março, e o que já foi lançado no caixa nunca muda.</p>
+            <p class="campo-dica">Reajuste da operadora entra como uma linha NOVA, com a data em que passou a valer. O atendimento de março continua sendo proposto pelo valor de março, e o que já foi lançado no caixa nunca muda.</p>
+
+            @if (_tipo == TipoCodigo.Eletroacupuntura)
+            {
+                <Aviso Tom="atencao" Texto="@AvisoDoComplemento" />
+            }
 
             <label class="alternar"><input type="checkbox" @bind="_ativo" /> Ativo (a conciliação só propõe preço ativo)</label>
 
@@ -94,6 +99,8 @@
     /// <summary>0 = preço novo.</summary>
     [Parameter] public int PrecoId { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
+    /// <summary>Preço novo vindo de "Faltam na tabela": convênio, tipo e especialidade já escolhidos.</summary>
+    [Parameter] public PrecoQueFalta? Sugestao { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
     private IReadOnlyList<ConvenioCadastro> _convenios = [];
@@ -110,6 +117,15 @@
     private string? _falhaAoAbrir, _mensagem, _erroConvenio, _erroValor;
     private bool _ocupado;
 
+    private IReadOnlyList<PrecoConvenio> _tabela = [];
+
+    // D125: a acupuntura da vigência que se edita (o "valendo de"), não a de hoje.
+    private decimal? _precoDaAcupuntura => PrecoConvenioService
+        .Escolher(_tabela.Where(p => p.Ativo), _convenio, TipoCodigo.Acupuntura, _vigenteDe ?? DateOnly.FromDateTime(DateTime.Today))?.Valor;
+
+    /// <summary>O complemento da eletro: a sessão com eletro DESTE convênio menos a acupuntura dele (D125).</summary>
+    private string AvisoDoComplemento => PrecosConvenioNaTela.AvisoDoComplementoDaEletro(_convenio, _precoDaAcupuntura);
+
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
 
     private static string? Vazio(ChangeEventArgs e) => e.Value?.ToString() is { Length: > 0 } v ? v : null;
@@ -123,10 +139,10 @@
             // Sequencial no mesmo escopo: é o mesmo DbContext.
             var catalogo = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
             PrecoConvenio? existente = null;
+            _tabela = await sp.GetRequiredService<PrecoConvenioService>().CatalogoAsync();
             if (PrecoId != 0)
             {
-                existente = (await sp.GetRequiredService<PrecoConvenioService>().CatalogoAsync())
-                    .FirstOrDefault(p => p.Id == PrecoId);
+                existente = _tabela.FirstOrDefault(p => p.Id == PrecoId);
                 if (existente is null)
                 {
                     _falhaAoAbrir = "Preço não encontrado — ele pode ter sido excluído em outra máquina.";
@@ -134,7 +150,7 @@
                 }
             }
 
-            _convenios = PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, existente?.ConvenioCodigo);
+            _convenios = PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, existente?.ConvenioCodigo, soQuemGeraGuia: true);
             if (existente is { } p)
             {
                 _convenio = _convenios.FirstOrDefault(c =>
@@ -146,6 +162,13 @@
                 _vigenteAte = p.VigenteAte;
                 _ativo = p.Ativo;
                 _observacoes = p.Observacoes;
+            }
+            else if (Sugestao is { } f)
+            {
+                _convenio = _convenios.FirstOrDefault(c =>
+                    string.Equals(c.Codigo, f.ConvenioCodigo, StringComparison.OrdinalIgnoreCase))?.Codigo;
+                _tipo = f.Tipo;
+                _especialidade = f.Especialidade;
             }
         }
         catch (Exception ex)

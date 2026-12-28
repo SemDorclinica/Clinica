@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -29,7 +30,7 @@ public sealed record RegistrosDaSessaoCancelada(int CanceladoId, DateTime Hora, 
         => $"Os registros de enfermagem do horário cancelado das {Hora.ToString("HH:mm", PtBr)} passam a ser deste horário. "
            + "Nada do registro muda (texto, hora, autor); só a sessão a que ele pertence. Fica no rastro dos dois horários.";
 
-    public static string Feito(int quantos) => $"{quantos} registro(s) de enfermagem trazido(s) para este horário.";
+    public static string Feito(int quantos) => $"{Plural.Contar(quantos, "registro de enfermagem trazido", "registros de enfermagem trazidos")} para este horário.";
 
     public const string RecusaJaTemRegistro =
         "Este horário já tem registro de enfermagem próprio. Confira com a enfermagem qual vale; a recepção não junta os dois.";

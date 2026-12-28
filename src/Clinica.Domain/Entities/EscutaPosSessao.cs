@@ -30,6 +30,9 @@ public enum MotivoDaEscuta
 /// A ESCUTA PÓS-SESSÃO (nov/2026, Fila 360): o que o paciente respondeu à pergunta "como você está depois da
 /// sessão?", registrado por quem cuida da retenção.
 ///
+/// A tela que a registrava saiu do sistema em dez/2026 (docs/fila-360.md). O que foi gravado é prontuário: fica
+/// mapeado, na exportação, na guarda e no documento do titular.
+///
 /// ⚠️ É DADO DE SAÚDE (LGPD art. 5º, II) e REGISTRO CLÍNICO (Lei 13.787/2018). Daí as decisões:
 /// <list type="number">
 /// <item><b>Não se apaga nem se edita.</b> Registrou errado: CANCELA com motivo escrito e registra de novo. A linha

@@ -169,7 +169,7 @@ public sealed class TaxaService
             throw new InvalidOperationException("Use até 60 caracteres na adquirente e 40 na bandeira.");
         var deducoes = await CalcularAsync(valor, data, forma, Limpar(adquirente), Limpar(bandeira), parcelas, ct: ct);
         if (exigirTaxaCadastrada && ModalidadeDe(forma) is not null && deducoes.PrevisaoRecebimento is null)
-            throw new InvalidOperationException("Cadastre no Financeiro a taxa e o prazo desta maquininha antes de receber no cartão.");
+            throw new InvalidOperationException($"Cadastre a taxa e o prazo desta maquininha em {Modelos.MaquininhasNaTela.OndeCadastrar} antes de receber no cartão.");
         return deducoes;
     }
 
@@ -182,12 +182,15 @@ public sealed class TaxaService
         ModalidadeCartao modalidade, DateOnly data, string? adquirente = null,
         string? bandeira = null, int parcelas = 1, CancellationToken ct = default)
     {
+        // Espaço sobrando no nome ("Stone ") não muda a adquirente: sem isto a venda ficava sem taxa e sem previsão.
+        adquirente = adquirente?.Trim();
+        bandeira = bandeira?.Trim();
         var candidatas = (await _repo.TaxasCartaoAsync(somenteAtivas: true, ct))
             .Where(t => t.Modalidade == modalidade)
             .Where(t => t.VigenteEm(data))
             .Where(t => t.CobreParcelas(parcelas))
             .Where(t => adquirente is null
-                        || string.Equals(t.Adquirente, adquirente, StringComparison.OrdinalIgnoreCase))
+                        || string.Equals(t.Adquirente?.Trim(), adquirente, StringComparison.OrdinalIgnoreCase))
             .Where(t => t.Bandeira is null
                         || bandeira is null
                         || string.Equals(t.Bandeira, bandeira, StringComparison.OrdinalIgnoreCase))

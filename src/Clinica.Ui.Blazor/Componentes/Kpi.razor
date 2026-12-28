@@ -10,16 +10,19 @@
             <span class="kpi-icone @(string.IsNullOrEmpty(Tom) ? null : "tom-" + Tom)"><Icone Nome="@Icone" /></span>
         }
         <span class="kpi-rotulo-texto">@Rotulo</span>
-        <span class="kpi-menu">
-            <button type="button" class="kpi-menu-botao" title="Opções do cartão" aria-label="Opções do cartão @Rotulo"
-                    aria-expanded="@(_menuAberto ? "true" : "false")" @onclick="() => _menuAberto = !_menuAberto">⋯</button>
+        @* D168: o menu fecha no Esc (sem levar junto o pop-out em que o cartão está), no Tab e no clique fora (o fundo
+           transparente do MenuDeContexto); as setas andam entre os itens em vez de rolar a página. *@
+        <span class="kpi-menu" @onkeydown="TeclaAsync" @onkeydown:preventDefault="_menuAberto" @onkeydown:stopPropagation="_menuAberto">
+            <button type="button" class="kpi-menu-botao" title="Opções do cartão" aria-label="Opções do cartão @Rotulo" aria-haspopup="menu"
+                    aria-expanded="@(_menuAberto ? "true" : "false")" @ref="_botao" @onfocus="() => _foco = -1" @onclick="AlternarMenu">⋯</button>
             @if (_menuAberto)
             {
-                <span class="kpi-menu-lista" role="menu">
+                <span class="menu-contexto-fundo" @onclick="FecharMenuAsync"></span>
+                <span class="kpi-menu-lista" role="menu" aria-label="Opções do cartão @Rotulo">
                     @if (Medido)
                     {
-                        <button type="button" role="menuitem" @onclick="() => CopiarAsync(Valor)">Copiar valor</button>
-                        <button type="button" role="menuitem" @onclick="CopiarParAsync">Copiar rótulo e valor</button>
+                        <button type="button" role="menuitem" @ref="_itens[0]" @onfocus="() => _foco = 0" @onclick="() => CopiarAsync(Valor)">Copiar valor</button>
+                        <button type="button" role="menuitem" @ref="_itens[1]" @onfocus="() => _foco = 1" @onclick="CopiarParAsync">Copiar rótulo e valor</button>
                     }
                     else
                     {
@@ -45,7 +48,66 @@
     [Inject] private Clinica.Ui.Blazor.Hospedagem.IHostDaTela Host { get; set; } = default!;
     [Inject] private Clinica.Ui.Blazor.Hospedagem.Notificacoes Notificacoes { get; set; } = default!;
 
-    private bool _menuAberto;
+    private bool _menuAberto, _focarAoAbrir;
+    private int _foco = -1;
+    private ElementReference _botao;
+    private readonly ElementReference[] _itens = new ElementReference[2];
+    private int Itens => Medido ? 2 : 0;
+
+    private void AlternarMenu()
+    {
+        _menuAberto = !_menuAberto;
+        _focarAoAbrir = _menuAberto;
+    }
+
+    private async Task FecharMenuAsync()
+    {
+        _menuAberto = false;
+        _foco = -1;
+        await FocarAsync(_botao);
+    }
+
+    /// <summary>D168: com o menu aberto, o teclado é dele — Esc e Tab fecham, as setas andam, Enter e espaço escolhem.</summary>
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        if (!_menuAberto) return;
+        switch (e.Key)
+        {
+            case "Escape" or "Tab":
+                await FecharMenuAsync();
+                break;
+            case "ArrowDown" or "ArrowUp" or "Home" or "End" when Itens > 0:
+                var alvo = e.Key switch
+                {
+                    "Home" => 0,
+                    "End" => Itens - 1,
+                    "ArrowDown" => _foco < 0 ? 0 : (_foco + 1) % Itens,
+                    _ => _foco <= 0 ? Itens - 1 : _foco - 1,
+                };
+                await FocarAsync(_itens[alvo]);
+                _foco = alvo;
+                break;
+            case "Enter" or " ":
+                if (_foco < 0) await FecharMenuAsync();
+                else if (_foco == 0) await CopiarAsync(Valor);
+                else await CopiarParAsync();
+                break;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focarAoAbrir || !_menuAberto) return;
+        _focarAoAbrir = false;
+        if (Itens > 0) { await FocarAsync(_itens[0]); _foco = 0; }
+    }
+
+    private static async Task FocarAsync(ElementReference elemento)
+    {
+        try { await elemento.FocusAsync(); }
+        catch (Exception e) when (e is Microsoft.JSInterop.JSException or Microsoft.JSInterop.JSDisconnectedException
+                                      or InvalidOperationException or ArgumentException) { }
+    }
 
     /// <summary>
     /// Valor comprido desce de fonte em vez de virar "R$ 125.00…" (homologação D12): até 11
@@ -64,6 +126,7 @@
     private async Task CopiarAsync(string texto)
     {
         _menuAberto = false;
+        _foco = -1;
         // Falha nunca vira "copiado": colar o conteúdo anterior sem conferir é pior que não copiar.
         if (await Host.CopiarAsync(texto)) Notificacoes.Sucesso("Copiado.");
         else Notificacoes.Erro("A área de transferência está ocupada por outro programa — tente de novo.");

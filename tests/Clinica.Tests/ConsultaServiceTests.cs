@@ -218,7 +218,7 @@ public class ConsultaServiceTests : IDisposable
         lista.Single(s => s.PacienteId == vencido).SeloRenovacao.Should().Be("Consulta vencida");
 
         lista.Single(s => s.PacienteId == aVencer).AvisoRenovacao
-            .Should().Contain("vence em 2 dia(s)");
+            .Should().Contain("vence em 2 dias");
         lista.Single(s => s.PacienteId == aVencer).SeloRenovacao.Should().Be("Consulta a renovar");
     }
 

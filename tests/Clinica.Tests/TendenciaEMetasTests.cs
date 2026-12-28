@@ -59,14 +59,31 @@ public class TendenciaEMetasTests : IDisposable
         StatusAgendamento status = StatusAgendamento.Realizado, string? especialidadeDaConsulta = null)
     {
         for (var i = 0; i < quantas; i++)
+        {
+            // A sessão realizada é o ATENDIMENTO com presença confirmada (ContaComoSessao); o horário diz quem atendeu.
+            // A falta só existe na agenda.
+            var atendimento = status == StatusAgendamento.Realizado ? Atendido(dia, modalidade, especialidadeDaConsulta) : null;
             _db.Agendamentos.Add(new Agendamento
             {
-                PacienteId = _paciente.Id, ProfissionalId = quem.Id,
+                PacienteId = _paciente.Id, ProfissionalId = quem.Id, Atendimento = atendimento,
                 DataHora = dia.ToDateTime(new TimeOnly(8, 0)).AddMinutes(30 * i),
                 Status = status, ModalidadePrevista = CatalogoBase(modalidade), ModalidadeCodigo = modalidade,
                 EspecialidadeConsultaCodigo = especialidadeDaConsulta
             });
+        }
         _db.SaveChanges();
+    }
+
+    private Atendimento Atendido(DateOnly dia, string modalidade, string? especialidade = null)
+    {
+        var atendimento = new Atendimento
+        {
+            PacienteId = _paciente.Id, Data = dia, RealizadoEm = dia.ToDateTime(new TimeOnly(8, 30)),
+            Modalidade = CatalogoBase(modalidade), ModalidadeCodigo = modalidade, EspecialidadeConsultaCodigo = especialidade
+        };
+        atendimento.Codigos.Add(new CodigoFaturamento { Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Primeiro, DataPrevistaFaturamento = dia });
+        _db.Atendimentos.Add(atendimento);
+        return atendimento;
     }
 
     private static ModalidadeAtendimento CatalogoBase(string codigo)
@@ -81,6 +98,38 @@ public class TendenciaEMetasTests : IDisposable
             .Should().Be((new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)));
         TendenciaAtendimentos.PeriodoAnterior(new(2026, 10, 8), new(2026, 10, 14))
             .Should().Be((new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 7)));
+    }
+
+    // D160 (F10.17): o período que ainda corre compara só o trecho que já passou com o mesmo trecho do anterior.
+    [Fact]
+    public void D160_periodo_em_curso_compara_o_mesmo_trecho_do_anterior()
+    {
+        var hoje = new DateOnly(2026, 12, 19);
+        // O recorte livre do caso: 19/12 a 31/12, em 19/12 — um dia contra o primeiro dia do anterior.
+        TendenciaAtendimentos.PeriodoAnterior(new(2026, 12, 19), new(2026, 12, 31), hoje)
+            .Should().Be((new DateOnly(2026, 12, 6), new DateOnly(2026, 12, 6)));
+        // O mês em curso: 1 a 19 de dezembro contra 1 a 19 de novembro.
+        TendenciaAtendimentos.PeriodoAnterior(new(2026, 12, 1), new(2026, 12, 31), hoje)
+            .Should().Be((new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 19)));
+        // Março até o dia 30 contra fevereiro inteiro (não passa do fim do anterior).
+        TendenciaAtendimentos.PeriodoAnterior(new(2027, 3, 1), new(2027, 3, 31), new(2027, 3, 30))
+            .Should().Be((new DateOnly(2027, 2, 1), new DateOnly(2027, 2, 28)));
+        // Período todo no passado (ou terminando hoje): igual a antes.
+        TendenciaAtendimentos.PeriodoAnterior(new(2026, 11, 1), new(2026, 11, 30), hoje)
+            .Should().Be((new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31)));
+        TendenciaAtendimentos.PeriodoAnterior(new(2026, 12, 13), new(2026, 12, 19), hoje)
+            .Should().Be((new DateOnly(2026, 12, 6), new DateOnly(2026, 12, 12)));
+
+        // O quadro: 4 sessões por dia nos dois períodos — sem queda falsa.
+        var fatos = Enumerable.Range(0, 26).SelectMany(i => Enumerable.Repeat(
+            new FatoTendencia(new DateOnly(2026, 12, 6).AddDays(i), 1m, 1, ModalidadeAtendimento.Consulta, null, null, 1, "Dra.", null, default), 4))
+            .Where(f => f.Dia <= hoje).ToList();
+        var p = TendenciaAtendimentos.Montar(new FiltroTendencia(new(2026, 12, 19), new(2026, 12, 31)), fatos, hoje);
+        p.EmCurso.Should().BeTrue();
+        p.AtualAte.Should().Be(hoje);
+        p.TotalAtual.Should().Be(4); p.TotalAnterior.Should().Be(4);
+        p.VariacaoTotal.Should().Be(0);
+        p.EmBaixa.Should().BeEmpty();
     }
 
     [Theory]
@@ -120,6 +169,24 @@ public class TendenciaEMetasTests : IDisposable
         TendenciaAtendimentos.Resumo(p).Should().Contain("Em alta").And.Contain("Em baixa");
         acup.SerieMensal.Should().HaveCount(TendenciaAtendimentos.MesesDaSerie);
         acup.SerieMensal[^1].Should().Be(12);
+    }
+
+    [Fact]
+    public async Task Sessao_sem_horario_na_agenda_conta_e_horario_sem_atendimento_nao()
+    {
+        // 21/12/2026: a Visão geral dizia 327 sessões e a Tendência 322 no mesmo mês. A regra é uma só: o atendimento.
+        Sessoes(3, new(2026, 8, 3), "Acupuntura", _acupunturista);
+        Atendido(new(2026, 8, 4), "Acupuntura");
+        _db.Agendamentos.Add(new Agendamento { PacienteId = _paciente.Id, ProfissionalId = _acupunturista.Id, Status = StatusAgendamento.Realizado,
+            DataHora = new DateTime(2026, 8, 5, 9, 0, 0), ModalidadePrevista = ModalidadeAtendimento.AcupunturaSimples });
+        _db.SaveChanges();
+        await _metas.DefinirAsync(2026, 8, IndicadorMeta.Sessoes, 20);
+
+        var tendencia = await _tendencia.MontarAsync(new FiltroTendencia(new(2026, 8, 1), new(2026, 8, 31)));
+        var meta = (await _metas.ApurarMesAsync(new DateOnly(2026, 8, 31))).Single();
+
+        tendencia.TotalAtual.Should().Be(4);
+        meta.Realizado.Should().Be(4);
     }
 
     [Fact]

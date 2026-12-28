@@ -169,7 +169,7 @@ public sealed class RegistroParaGuiasBlazorTests : IClassFixture<BancoDasTelas>,
         form.Find("input[inputmode='tel']").Change("(21) 92222-0000");
         Salvar(form);
 
-        Esperar(() => form.Markup.Contains("Registro para guias de convênio: O número no conselho leva só letras e números."));
+        Esperar(() => form.Markup.Contains("Registro para o convênio: O número no conselho leva só letras e números."));
         Assert.False(concluiu);
         using var db = Db();
         var p = db.Profissionais.AsNoTracking().Single(x => x.Id == id);

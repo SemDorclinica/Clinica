@@ -166,7 +166,7 @@ public sealed class DocumentoFinanceiroService
         // <paciente>" — o paciente não pagou nada. Quem pagou foi a operadora.
         if (ReceitaDeConvenio(lancamento))
             throw new InvalidOperationException(
-                "Esta receita é o pagamento do convênio pela guia, não do paciente: não há recibo ao paciente por ela.");
+                "Esta receita é o pagamento do convênio, não do paciente: não há recibo ao paciente por ela.");
 
         // A SEGUNDA VIA: o recibo vigente (no "de cada um" do casal, o de quem pagou).
         var vigentes = await _repo.RecibosVigentesDoLancamentoAsync(lancamentoId, ct);
@@ -184,12 +184,26 @@ public sealed class DocumentoFinanceiroService
             FormaPagamento = lancamento.FormaPagamento,
             LancamentoFinanceiroId = lancamento.Id,
             Corpo = DocumentosFinanceirosPdfService.CorpoDoRecibo,
+            Observacoes = await ParteDaContaAsync(lancamento, ct),
             Itens = partes is { Count: > 0 }
                 ? [.. partes.Select(p => new ItemDocumentoFinanceiro
                     { Descricao = Modelos.CasalNaAgenda.ItemDoRecibo(p.Nome), Quantidade = 1, ValorUnitario = p.Valor })]
                 : [new ItemDocumentoFinanceiro { Descricao = lancamento.Descricao, Quantidade = 1, ValorUnitario = lancamento.Valor }]
         }, operador, ct);
     }, ct);
+
+    /// <summary>
+    /// Na conta paga em partes, o recibo diz também quanto ela valia e quanto falta (dez/2026): o papel de R$ 100,00 de uma
+    /// conta de R$ 220,00 não pode parecer quitação. Nulo na conta paga de uma vez.
+    /// </summary>
+    private async Task<string?> ParteDaContaAsync(LancamentoFinanceiro lancamento, CancellationToken ct)
+    {
+        if (lancamento.GrupoObrigacao is not { } grupo || lancamento.ValorOriginalObrigacao is not { } original) return null;
+        var outras = (await _repo.LancamentosDaObrigacaoAsync(grupo, ct)).Where(l => l.Id != lancamento.Id).ToList();
+        return Modelos.DinheiroDaClinica.LinhaDoRecibo(original, lancamento.Valor,
+            outras.Where(l => l.Status == StatusLancamento.Realizado).Sum(l => l.Valor),
+            outras.Where(l => l.Status == StatusLancamento.Previsto).Sum(l => l.Valor));
+    }
 
     /// <summary>
     /// "Recibo de cada um" (casal, dez/2026, §3.9 — decidido em 07/12, botão opcional): dois recibos ligados à MESMA

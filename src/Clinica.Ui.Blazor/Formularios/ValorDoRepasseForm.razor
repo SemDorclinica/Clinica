@@ -1,0 +1,450 @@
+@*
+  O VALOR DE UMA CÉLULA da grade do Repasse (dez/2026, pedido do dono: "Dr. Lucas 150,00 80,00 40,00 30,00,
+  cada campo que se clicar coloca o valor"). Um profissional, um tipo de atendimento, um mês:
+
+  - o VALOR PADRÃO por atendimento, que vale para todos os convênios e para o particular;
+  - recolhido em "Valor diferente por convênio", as exceções convênio → valor (o demonstrativo da clínica
+    paga Amil 65, Petrobras 80, SulAmérica 72): o padrão resolve quase tudo num clique e a exceção fica a um passo.
+  - na coluna Consulta, o tipo: consulta ou consulta de especialidade (a acupuntura que a Petrobras fatura como consulta).
+    Na consulta de especialidade (dez/2026, pedido do dono: "só dá para colocar 1 especialidade. Como faremos com as
+    outras? E se as outras forem valores diferentes?"), TODAS as especialidades do catálogo numa lista, uma linha por
+    especialidade com o valor dela; em branco, a especialidade segue o valor padrão da consulta
+    (RegraDoRepasse.EscolherRegra). As exceções por convênio de cada especialidade abrem dentro da linha ("Por convênio");
+    o link da especialidade na grade abre o formulário com a linha dela já aberta.
+
+  Um Salvar grava TUDO o que o formulário tem (a consulta e todas as especialidades) de uma vez, num SaveChanges só:
+  RepasseService.DefinirValoresAsync (Application, com teste), com as regras do DefinirValorAsync / RemoverValorAsync.
+  Desde 21/12/2026 (nova Gestão) abre como GAVETA, cada valor é em reais ou em percentual (ValorOuPercentual) e a conta
+  "preço → repasse → fica para a clínica" (ContaDoPrecoERepasse) acompanha o que se digita, antes de salvar.
+  O valor vale a partir do mês que a tela mostra; os meses anteriores não mudam. Aqui só se lê o que a pessoa digitou.
+*@
+@using Clinica.Application.Modelos
+@using Microsoft.JSInterop
+@inject IServiceScopeFactory Escopos
+@inject IJSRuntime Js
+
+<Modal Titulo="@Titulo"
+       Subtitulo="@($"Valor por atendimento a partir de {Formato.MesNaFrase(Mes)}. Os meses anteriores não mudam.")" Largura="gaveta" AoFechar="AoFechar">
+    <ChildContent>
+        @if (_carregando)
+        {
+            <Esqueleto Altura="200" />
+        }
+        else
+        {
+            @if (EhConsulta)
+            {
+                @* Fora do componente Campo: o rótulo dele daria o nome ao primeiro botão (D92). *@
+                <div class="repasse-tipo">
+                    <span class="rotulo" id="repasse-tipo-rotulo">Qual consulta</span>
+                    <div class="segmentado" role="group" aria-labelledby="repasse-tipo-rotulo">
+                        @foreach (var t in ValoresDoRepasseNaTela.TiposDaConsulta)
+                        {
+                            <button type="button" aria-pressed="@(t == _tipo ? "true" : "false")" @onclick="() => _tipo = t">@ValoresDoRepasseNaTela.Rotulo(t)</button>
+                        }
+                    </div>
+                </div>
+            }
+            var emBranco = EhDeEspecialidade ? EmBranco() : null;
+            @if (emBranco is not null)
+            {
+                <p class="suave">@emBranco.Aviso</p>
+                @if (_especialidades.Count == 0)
+                {
+                    <p class="suave">O cadastro de especialidades não tem nenhuma ativa.</p>
+                }
+            }
+            <div class="@(EhDeEspecialidade ? "repasse-especialidades-lista" : null)">
+            @foreach (var g in Visiveis())
+            {
+                <div class="@(EhDeEspecialidade ? "repasse-especialidade" : null)" id="@IdDaLinha(g)" @key="g.Chave">
+                    @if (EhDeEspecialidade)
+                    {
+                        <div class="repasse-excecao">
+                            <span class="repasse-convenio principal">@g.Nome</span>
+                            <ValorOuPercentual @ref="g.Campo" Rotulo="@NomeDoCampo(g)" @bind-Texto="g.Padrao" @bind-EmPercentual="g.EmPercentual"
+                                               Erro="@ErroDe(g)" @bind-Texto:after="() => Digitou(g)" @bind-EmPercentual:after="() => Digitou(g)"
+                                               Placeholder="@emBranco?.NoCampo" Desabilitado="@(g.SoCorrige && g.Celula.Regra is null)" />
+                            <button type="button" class="botao fantasma" aria-expanded="@(g.Abertas ? "true" : "false")" aria-label="@(RotuloPorConvenio(g, true))"
+                                    @onclick="() => g.Abertas = !g.Abertas">
+                                <Icone Nome="@(g.Abertas ? "abaixo" : "direita")" />@(RotuloPorConvenio(g, false))
+                            </button>
+                        </div>
+                        @if (g.SoCorrige)
+                        {
+                            <span class="campo-dica">Gravado antes de haver a lista: vale para a consulta de especialidade sem valor próprio. Apague o valor para tirá-lo.</span>
+                        }
+                    }
+                    else
+                    {
+                        <div class="campos">
+                            <Campo Rotulo="Valor padrão (todos os convênios e particular)" Classe="largo" Dica="@DicaDoPadrao(g)">
+                                <ValorOuPercentual @ref="g.Campo" Rotulo="Valor padrão" @bind-Texto="g.Padrao" @bind-EmPercentual="g.EmPercentual"
+                                                   Erro="@ErroDe(g)" @bind-Texto:after="() => Digitou(g)" @bind-EmPercentual:after="() => Digitou(g)" />
+                            </Campo>
+                        </div>
+                        <div class="repasse-excecoes">
+                            <button type="button" class="botao fantasma" aria-expanded="@(g.Abertas ? "true" : "false")" @onclick="() => g.Abertas = !g.Abertas">
+                                <Icone Nome="@(g.Abertas ? "abaixo" : "direita")" />Valor diferente por convênio@(g.Excecoes.Count > 0 ? $" ({g.Excecoes.Count})" : "")
+                            </button>
+                        </div>
+                    }
+                    @if (g.Abertas)
+                    {
+                        <div class="repasse-excecoes">
+                            @foreach (var e in g.Excecoes)
+                            {
+                                <div class="repasse-excecao" @key="e.Codigo">
+                                    <span class="repasse-convenio principal">@e.Nome</span>
+                                    <Campo Rotulo="@($"Valor {e.Nome}")">
+                                        <ValorOuPercentual @ref="e.Campo" Rotulo="@($"Valor {e.Nome}{g.Sufixo}")" @bind-Texto="e.Valor" @bind-EmPercentual="e.EmPercentual"
+                                                           Erro="@ErroDe(g, e)" @bind-Texto:after="() => Digitou(g, e)" @bind-EmPercentual:after="() => Digitou(g, e)" />
+                                    </Campo>
+                                    <button type="button" class="botao fantasma" aria-label="@($"Tirar o valor de {e.Nome}{g.Sufixo}")" title="Volta a valer o padrão para este convênio"
+                                            @onclick="() => g.Excecoes.Remove(e)"><Icone Nome="x" />Tirar</button>
+                                </div>
+                            }
+                            @if (!g.SoCorrige)
+                            {
+                                <div class="repasse-excecao">
+                                    <Campo Rotulo="Convênio" Classe="repasse-convenio">
+                                        <select class="campo" aria-label="@($"Convênio da exceção{g.Sufixo}")" value="@(g.NovoConvenio ?? "")"
+                                                @onchange="ev => g.NovoConvenio = ev.Value?.ToString() is { Length: > 0 } v ? v : null">
+                                            <option value="" selected="@(g.NovoConvenio is null)">Escolha o convênio</option>
+                                            @foreach (var c in Disponiveis(g))
+                                            {
+                                                <option value="@c.Codigo" selected="@string.Equals(c.Codigo, g.NovoConvenio, StringComparison.OrdinalIgnoreCase)">@c.Nome</option>
+                                            }
+                                        </select>
+                                    </Campo>
+                                    <Campo Rotulo="Valor">
+                                        <ValorOuPercentual Rotulo="@($"Valor da exceção{g.Sufixo}")" @bind-Texto="g.NovoValor" @bind-EmPercentual="g.NovoEmPercentual"
+                                                           Placeholder="@(g.NovoEmPercentual ? "30" : "65,00")" />
+                                    </Campo>
+                                    <button type="button" class="botao" disabled="@(g.NovoConvenio is null)" @onclick="() => Adicionar(g)"><Icone Nome="mais" />Adicionar</button>
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (!g.SoCorrige && (!EhDeEspecialidade || g.Abertas))
+                    {
+                        <ContaDaClinicaTabela Titulo="@($"O que fica para a clínica{g.Sufixo}")" Coluna="Quem paga" Linhas="@Conta(g)"
+                                              Vazio="Sem preço cadastrado para este atendimento: cadastre em Preços e prazos para ver a conta." />
+                    }
+                </div>
+            }
+            </div>
+        }
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || _carregando || !PodeEditar)"
+                title="@(PodeEditar ? null : "Seu acesso não permite mexer nos repasses.")">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public int ProfissionalId { get; set; }
+    [Parameter, EditorRequired] public string Profissional { get; set; } = string.Empty;
+    /// <summary>A coluna clicada. Na coluna Consulta o formulário deixa escolher a consulta de especialidade.</summary>
+    [Parameter, EditorRequired] public TipoCodigo Tipo { get; set; }
+    /// <summary>O mês da tela: o valor vale a partir do dia 1º dele.</summary>
+    [Parameter, EditorRequired] public DateOnly Mes { get; set; }
+    /// <summary>As regras do profissional que valem no mês (as da grade e as antigas).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<RegraRepasse> Regras { get; set; } = [];
+    /// <summary>
+    /// Abre na consulta de especialidade, com a linha desta especialidade aberta (o código do catálogo, ou
+    /// <see cref="ValoresDoRepasseNaTela.CodigoQualquerEspecialidade"/>): o clique na especialidade da célula.
+    /// </summary>
+    [Parameter] public string? Especialidade { get; set; }
+    [Parameter] public EventCallback AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private sealed class Excecao
+    {
+        public required string Codigo { get; init; }
+        public required string Nome { get; init; }
+        public string? Valor { get; set; }
+        public bool EmPercentual { get; set; }
+        public ValorOuPercentual? Campo { get; set; }
+    }
+
+    /// <summary>
+    /// Um valor do formulário: a célula do tipo (o valor padrão e as exceções por convênio) ou, na consulta de
+    /// especialidade, a de uma especialidade, com o que a pessoa digitou.
+    /// </summary>
+    private sealed class Grupo
+    {
+        public required TipoCodigo Tipo { get; init; }
+        /// <summary>A especialidade que vai ao serviço: nula fora da consulta de especialidade e na gravada antes da lista.</summary>
+        public string? Especialidade { get; init; }
+        public required string Chave { get; init; }
+        public required string Nome { get; init; }
+        public required CelulaDoRepasse Celula { get; init; }
+        /// <summary>A gravada antes da lista, sem especialidade: só se corrige ou tira o que já existe.</summary>
+        public bool SoCorrige { get; init; }
+        public string? Padrao { get; set; }
+        public bool EmPercentual { get; set; }
+        public List<Excecao> Excecoes { get; set; } = new();
+        public bool Abertas { get; set; }
+        public string? NovoConvenio { get; set; }
+        public string? NovoValor { get; set; }
+        public bool NovoEmPercentual { get; set; }
+        public ValorOuPercentual? Campo { get; set; }
+        /// <summary>", Psiquiatria": o fim do nome dos campos da linha, para cada campo ter nome próprio.</summary>
+        public string Sufixo => Especialidade is null && !SoCorrige ? "" : $", {Nome}";
+    }
+
+    /// <summary>A recusa de UM campo: o do valor padrão do grupo ou, com <paramref name="excecao"/>, o do convênio.</summary>
+    private sealed class CampoInvalido(Grupo grupo, Excecao? excecao, string frase) : InvalidOperationException(frase)
+    {
+        public Grupo Grupo { get; } = grupo;
+        public Excecao? Excecao { get; } = excecao;
+    }
+
+    private TipoCodigo _tipo;
+    /// <summary>O campo recusado no último Salvar: a frase sai embaixo dele, até a pessoa mexer nele.</summary>
+    private CampoInvalido? _invalido;
+    /// <summary>Aonde levar a pessoa na próxima pintura: a linha da especialidade do link ou o campo recusado.</summary>
+    private Func<Task>? _irAte;
+    private Grupo? _principal;
+    private List<Grupo> _especialidades = new();
+    private IReadOnlyList<PrecoConvenio> _precos = [];
+    private IReadOnlyList<PrecoParticular> _precosParticular = [];
+    private IReadOnlyList<ConvenioCadastro> _convenios = [];
+    private string? _mensagem;
+    private bool _ocupado;
+    private bool _carregando = true;
+
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+    private bool EhConsulta => Tipo == TipoCodigo.Consulta;
+    private bool EhDeEspecialidade => _tipo == TipoCodigo.ConsultaEspecialidade;
+
+    private IReadOnlyList<Grupo> Visiveis()
+    {
+        if (EhDeEspecialidade) return _especialidades;
+        return _principal is null ? new List<Grupo>() : new List<Grupo> { _principal };
+    }
+
+    /// <summary>Tudo o que o Salvar grava: a célula da coluna e, na Consulta, as especialidades.</summary>
+    private IEnumerable<Grupo> Todos()
+    {
+        if (_principal is not null) yield return _principal;
+        foreach (var g in _especialidades) yield return g;
+    }
+
+    private string Titulo => $"{Profissional} · {ValoresDoRepasseNaTela.Rotulo(_tipo)}";
+
+    private static string NomeDoCampo(Grupo g) => $"Valor da consulta de {g.Nome}";
+
+    /// <summary>"Por convênio (1)"; com <paramref name="comNome"/>, o nome acessível: "Por convênio, Geriatria (1)".</summary>
+    private static string RotuloPorConvenio(Grupo g, bool comNome)
+        => "Por convênio" + (comNome ? $", {g.Nome}" : "") + (g.Excecoes.Count > 0 ? $" ({g.Excecoes.Count})" : "");
+
+    private static string DicaDoPadrao(Grupo g)
+        => g.Celula.RegraAntiga is { } antiga && g.Celula.Regra is null
+            ? $"Hoje vale a regra antiga ({antiga}). O valor digitado passa a valer no lugar dela para este tipo."
+            : "Deixe em branco para este tipo não ter valor padrão.";
+
+    private IEnumerable<ConvenioCadastro> Disponiveis(Grupo g)
+        => _convenios.Where(c => !g.Excecoes.Any(e => string.Equals(e.Codigo, c.Codigo, StringComparison.OrdinalIgnoreCase)));
+
+    private static Grupo Montar(TipoCodigo tipo, string? especialidade, string chave, string nome, CelulaDoRepasse celula, bool soCorrige = false)
+        => new()
+        {
+            Tipo = tipo, Especialidade = especialidade, Chave = chave, Nome = nome, Celula = celula, SoCorrige = soCorrige,
+            Padrao = celula.Percentual is { } pc ? ParaCampo(pc) : celula.Valor is { } v ? Formato.ParaCampo(v) : null,
+            EmPercentual = celula.Percentual is not null,
+            Excecoes = celula.Excecoes.Select(e => new Excecao
+            {
+                Codigo = e.ConvenioCodigo, Nome = e.Convenio, EmPercentual = e.Percentual is not null,
+                Valor = e.Percentual is { } p ? ParaCampo(p) : Formato.ParaCampo(e.Valor)
+            }).ToList()
+        };
+
+    /// <summary>"35" ou "37,5": o percentual como a pessoa o digita.</summary>
+    private static string ParaCampo(decimal percentual) => percentual.ToString("0.##", Formato.PtBr);
+
+    /// <summary>
+    /// A conta do que está DIGITADO: a célula como ficaria, sobre os preços de hoje (ou do 1º dia do mês, no mês que vem). O
+    /// número ainda ilegível fica de fora da conta até ficar certo; quem recusa é o Salvar.
+    /// </summary>
+    private IReadOnlyList<LinhaDaContaDaClinica> Conta(Grupo g)
+        => ContaDoPrecoERepasse.PorPagador(ProfissionalId, g.Tipo, g.Especialidade, DiaDaConta(),
+            ComACelula(EhDeEspecialidade ? RegrasDaEspecialidadeEmBranco() : Regras, g), _precos, _precosParticular,
+            _convenios.Select(c => (c.Codigo, c.Nome)));
+
+    /// <summary>O que a especialidade em branco paga, com as mesmas regras e o mesmo dia da conta de cada linha (D225).</summary>
+    private EspecialidadeEmBranco EmBranco()
+        => ValorDoRepasseNoFormulario.EmBranco(ProfissionalId, DiaDaConta(), RegrasDaEspecialidadeEmBranco(), _convenios.Select(c => (c.Codigo, c.Nome)));
+
+    /// <summary>A especialidade em branco segue o que está digitado aqui mesmo: a consulta e a gravada antes da lista.</summary>
+    private IReadOnlyList<RegraRepasse> RegrasDaEspecialidadeEmBranco()
+    {
+        var regras = _principal is { } consulta ? ComACelula(Regras, consulta) : Regras;
+        return _especialidades.FirstOrDefault(g => g.SoCorrige) is { } qualquer ? ComACelula(regras, qualquer) : regras;
+    }
+
+    private DateOnly DiaDaConta()
+    {
+        var hoje = DateOnly.FromDateTime(HoraDaClinica.Agora());
+        return Mes > hoje || Mes.AddMonths(1) <= hoje ? Mes : hoje;
+    }
+
+    private IReadOnlyList<RegraRepasse> ComACelula(IReadOnlyList<RegraRepasse> lista, Grupo grupo)
+    {
+        static NumeroDoRepasse? Tentar(string? texto, bool emPercentual)
+            => LeituraDeValores.TentarLerDecimal(texto ?? "", out var n) && n > 0m && (!emPercentual || n <= 100m) ? new NumeroDoRepasse(n, emPercentual) : null;
+        return ContaDoPrecoERepasse.ComACelula(lista, ProfissionalId, grupo.Tipo, grupo.Especialidade, Tentar(grupo.Padrao, grupo.EmPercentual),
+            grupo.Excecoes.Select(e => (e.Codigo, Numero: Tentar(e.Valor, e.EmPercentual))).Where(e => e.Numero is not null)
+                .Select(e => (e.Codigo, e.Numero!.Value)));
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tipo = EhConsulta && Especialidade is not null ? TipoCodigo.ConsultaEspecialidade : Tipo;
+        _principal = Montar(Tipo, null, "principal", ValoresDoRepasseNaTela.Rotulo(Tipo), ValoresDoRepasseNaTela.Celula(Regras, Tipo));
+        _principal.Abertas = _principal.Excecoes.Count > 0;
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            if (EhConsulta)
+            {
+                var catalogo = await escopo.ServiceProvider.GetRequiredService<EspecialidadeCatalogoService>().ListarAsync();
+                _especialidades = ValoresDoRepasseNaTela.EspecialidadesDoFormulario(catalogo.Select(e => (e.Codigo, e.Nome, e.Ativo)), Regras)
+                    .Select(e => Montar(TipoCodigo.ConsultaEspecialidade, e.Codigo, e.Codigo ?? ValoresDoRepasseNaTela.CodigoQualquerEspecialidade,
+                        e.Nome, e.Celula, soCorrige: e.Codigo is null))
+                    .ToList();
+                // O link da especialidade na grade: a linha dela já aberta, com as exceções por convênio à vista.
+                if (_especialidades.FirstOrDefault(g => string.Equals(g.Chave, Especialidade, StringComparison.OrdinalIgnoreCase)) is { } foco)
+                {
+                    foco.Abertas = true;
+                    _irAte = async () =>
+                    {
+                        try { await Js.InvokeVoidAsync("clinicaChat.rolarAte", IdDaLinha(foco)); } catch { }
+                        if (foco.Campo is { } campo) await campo.FocarAsync();
+                    };
+                }
+            }
+            var convenios = await escopo.ServiceProvider.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
+            var lista = convenios.Where(c => c.Ativo).OrderBy(c => c.Nome, StringComparer.Create(Formato.PtBr, true)).ToList();
+            // O particular do repasse vale sempre, mesmo onde o particular do cadastro tem outro código.
+            if (!lista.Any(c => string.Equals(c.Codigo, RegraDoRepasse.CodigoParticular, StringComparison.OrdinalIgnoreCase)))
+                lista.Add(new ConvenioCadastro { Codigo = RegraDoRepasse.CodigoParticular, Nome = RegraDoRepasse.NomeParticular, Ativo = true });
+            _convenios = lista;
+            _precos = await escopo.ServiceProvider.GetRequiredService<PrecoConvenioService>().CatalogoAsync(somenteAtivos: true);
+            _precosParticular = await escopo.ServiceProvider.GetRequiredService<PrecoParticularService>().CatalogoAsync(somenteAtivos: true);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — especialidades e convênios não puderam ser lidos para o valor do repasse", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _carregando = false; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_carregando || _irAte is not { } ir) return;
+        // Na primeira pintura quem recebe o foco é a janela (Modal): a vez do campo é a seguinte.
+        if (firstRender) { StateHasChanged(); return; }
+        _irAte = null;
+        await ir();
+    }
+
+    private static string? IdDaLinha(Grupo g) => g.Tipo == TipoCodigo.ConsultaEspecialidade ? $"repasse-especialidade-{g.Chave}" : null;
+
+    private string? ErroDe(Grupo g, Excecao? e = null) => _invalido is { } i && i.Grupo == g && i.Excecao == e ? i.Message : null;
+
+    private void Digitou(Grupo g, Excecao? e = null)
+    {
+        if (ErroDe(g, e) is not null) _invalido = null;
+    }
+
+    /// <summary>
+    /// A recusa vai para o campo (D220: a frase saía no fim da janela, e o campo errado podia estar em outra aba ou fora da
+    /// vista): mostra a aba dele, abre os convênios se for uma exceção, e leva o cursor até lá.
+    /// </summary>
+    private void Apontar(CampoInvalido invalido)
+    {
+        _invalido = invalido;
+        _tipo = invalido.Grupo.Tipo;
+        if (invalido.Excecao is not null) invalido.Grupo.Abertas = true;
+        _irAte = () => (invalido.Excecao is { } e ? e.Campo : invalido.Grupo.Campo)?.FocarAsync() ?? Task.CompletedTask;
+    }
+
+    private void Adicionar(Grupo g)
+    {
+        if (g.NovoConvenio is not { } codigo) return;
+        var nome = _convenios.FirstOrDefault(c => string.Equals(c.Codigo, codigo, StringComparison.OrdinalIgnoreCase))?.Nome ?? codigo;
+        g.Excecoes.Add(new Excecao { Codigo = codigo, Nome = nome, Valor = g.NovoValor, EmPercentual = g.NovoEmPercentual });
+        g.NovoConvenio = null;
+        g.NovoValor = null;
+        g.NovoEmPercentual = false;
+    }
+
+    /// <summary>O número do valor padrão do grupo ou do convênio; em branco, nulo. O ilegível vira a recusa do próprio campo.</summary>
+    private static decimal? Ler(Grupo g, Excecao? e = null)
+    {
+        var (texto, emPercentual) = e is null ? (g.Padrao, g.EmPercentual) : (e.Valor, e.EmPercentual);
+        if (string.IsNullOrWhiteSpace(texto)) return null;
+        if (LeituraDeValores.TentarLerDecimal(texto, out var valor) && valor > 0m && (!emPercentual || valor <= 100m)) return valor;
+        var deQuem = e is not null ? $"{e.Nome}{g.Sufixo}" : g.Sufixo.Length == 0 ? null : g.Nome;
+        throw new CampoInvalido(g, e, ValorDoRepasseNoFormulario.Recusa(deQuem, emPercentual));
+    }
+
+    /// <summary>
+    /// O lote do Salvar: de cada valor do formulário, o padrão (vazio tira), as exceções que saíram (tiradas) e as que
+    /// ficaram. O que não mudou o serviço deixa de fora.
+    /// </summary>
+    private List<ValorDaCelulaNoLote> Lote()
+    {
+        var lote = new List<ValorDaCelulaNoLote>();
+        foreach (var g in Todos())
+        {
+            // Em branco só TIRA o valor que a célula mostra: a regra antiga (sem tipo) não é dela.
+            if (Ler(g) is { } padrao) lote.Add(Celula(g, null, padrao, g.EmPercentual));
+            else if (g.Celula.Regra is not null) lote.Add(new ValorDaCelulaNoLote(g.Tipo, g.Especialidade, null, null));
+            foreach (var antes in g.Celula.Excecoes.Where(a => !g.Excecoes.Any(e => string.Equals(e.Codigo, a.ConvenioCodigo, StringComparison.OrdinalIgnoreCase))))
+                lote.Add(new ValorDaCelulaNoLote(g.Tipo, g.Especialidade, antes.ConvenioCodigo, null));
+            foreach (var e in g.Excecoes)
+                lote.Add(Celula(g, e.Codigo, Ler(g, e)
+                    ?? throw new CampoInvalido(g, e, $"Informe o valor de {e.Nome}{g.Sufixo} ou tire o convênio."), e.EmPercentual));
+        }
+        return lote;
+
+        static ValorDaCelulaNoLote Celula(Grupo g, string? convenio, decimal numero, bool emPercentual)
+            => new(g.Tipo, g.Especialidade, convenio, emPercentual ? null : numero, emPercentual ? numero : null);
+    }
+
+    private async Task SalvarAsync()
+    {
+        if (_ocupado) return;
+        _mensagem = null;
+        _invalido = null;
+        try
+        {
+            _ocupado = true;
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "mexer nos repasses");
+            // O convênio escolhido sem tocar em Adicionar também é do Salvar: fechar sem ele perderia o que se digitou.
+            foreach (var g in Todos()) Adicionar(g);
+            // Lê tudo antes de gravar: um valor ilegível não deixa a metade gravada.
+            var lote = Lote();
+            using var escopo = Escopos.CreateScope();
+            var mudaram = await escopo.ServiceProvider.GetRequiredService<RepasseService>()
+                .DefinirValoresAsync(ProfissionalId, lote, Mes, SessaoUsuario.Atual.Operador);
+            // Sem nada a mudar, nada se gravou: só fecha, sem o "Valor gravado" de quem abriu a gaveta (D226).
+            await (mudaram == 0 ? AoFechar : AoConcluir).InvokeAsync();
+        }
+        catch (CampoInvalido ex) { Apontar(ex); }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — valor do repasse não pôde ser salvo", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _ocupado = false; }
+    }
+}

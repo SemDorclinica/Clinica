@@ -37,8 +37,8 @@ public class QuemMeDeveTelaTests
     [Fact]
     public void A_frase_do_devedor_distingue_uma_conta_de_varias()
     {
-        QuemMeDeveTela.ResumoDoDevedor(Devedor("Ana", 20, 100m)).Should().Be("1 conta · vencida faz 20 dia(s)");
-        QuemMeDeveTela.ResumoDoDevedor(Devedor("Ana", 80, 300m, contas: 3)).Should().Be("3 contas · a mais antiga faz 80 dia(s)");
+        QuemMeDeveTela.ResumoDoDevedor(Devedor("Ana", 20, 100m)).Should().Be("1 conta · vencida faz 20 dias");
+        QuemMeDeveTela.ResumoDoDevedor(Devedor("Ana", 80, 300m, contas: 3)).Should().Be("3 contas · a mais antiga faz 80 dias");
     }
 
     [Fact]
@@ -57,8 +57,8 @@ public class QuemMeDeveTelaTests
     {
         var resumo = InadimplenciaService.Resumir([Devedor("Ana", 20, 100m), Devedor("Bia", 40, 200m, contas: 2)]);
 
-        QuemMeDeveTela.ResumoDaLista(resumo, 2, filtroAtivo: false).Should().Be("2 paciente(s) com 3 conta(s) vencida(s).");
-        QuemMeDeveTela.ResumoDaLista(resumo, 1, filtroAtivo: true).Should().Be("1 de 2 devedor(es) no filtro.");
+        QuemMeDeveTela.ResumoDaLista(resumo, 2, filtroAtivo: false).Should().Be("2 pacientes com 3 contas vencidas.");
+        QuemMeDeveTela.ResumoDaLista(resumo, 1, filtroAtivo: true).Should().Be("1 de 2 devedores no filtro.");
         QuemMeDeveTela.ResumoDaLista(InadimplenciaService.Resumir([]), 0, false)
             .Should().Be("Nenhuma conta de paciente vencida. Nada a cobrar hoje.");
 
@@ -108,6 +108,16 @@ public class QuemMeDeveTelaTests
     }
 
     [Fact]
+    public void D2_D4_a_faixa_de_90_dias_zerada_nao_fica_em_vermelho_e_a_nota_tem_o_plural_certo()
+    {
+        QuemMeDeveTela.FaixaCritica(new FaixaInadimplencia(FaixasInadimplencia.Acima90, 0, 0m)).Should().BeFalse();
+        QuemMeDeveTela.FaixaCritica(new FaixaInadimplencia(FaixasInadimplencia.Acima90, 1, 80m)).Should().BeTrue();
+        QuemMeDeveTela.PacientesDaFaixa(new FaixaInadimplencia(FaixasInadimplencia.Acima90, 0, 0m)).Should().Be("ninguém");
+        QuemMeDeveTela.PacientesDaFaixa(new FaixaInadimplencia(FaixasInadimplencia.Acima90, 1, 80m)).Should().Be("1 paciente");
+        QuemMeDeveTela.PacientesDaFaixa(new FaixaInadimplencia(FaixasInadimplencia.Acima90, 3, 240m)).Should().Be("3 pacientes");
+    }
+
+    [Fact]
     public void Resumo_do_plano_de_contas_conta_entradas_e_saidas()
     {
         var categorias = new List<CategoriaFinanceira>
@@ -116,7 +126,7 @@ public class QuemMeDeveTelaTests
             new() { Codigo = "S1", Nome = "Aluguel", Tipo = TipoLancamento.Saida },
             new() { Codigo = "S2", Nome = "Folha", Tipo = TipoLancamento.Saida, Ativa = false }
         };
-        PlanoDeContasTela.Resumo(categorias).Should().Be("3 categoria(s) · 1 de entrada · 2 de saída");
-        PlanoDeContasTela.Resumo([]).Should().Be("0 categoria(s) · 0 de entrada · 0 de saída");
+        PlanoDeContasTela.Resumo(categorias).Should().Be("3 categorias · 1 de entrada · 2 de saída");
+        PlanoDeContasTela.Resumo([]).Should().Be("0 categorias · 0 de entrada · 0 de saída");
     }
 }

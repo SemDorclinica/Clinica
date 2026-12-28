@@ -54,10 +54,10 @@ public sealed class SementeGuiaSulAmericaNaBaixa : ISemente
             };
             db.Add(paciente);
             db.SaveChanges();
-            var atendimento = new Atendimento { PacienteId = paciente.Id, Data = dia, Modalidade = modalidade };
+            var marcado = dia.ToDateTime(hora);
+            var atendimento = new Atendimento { PacienteId = paciente.Id, Data = dia, Modalidade = modalidade, RealizadoEm = marcado.AddMinutes(32) };
             db.Add(atendimento);
             db.SaveChanges();
-            var marcado = dia.ToDateTime(hora);
             db.Add(new Agendamento
             {
                 PacienteId = paciente.Id, ProfissionalId = profissional.Id, AtendimentoId = atendimento.Id, DataHora = marcado,

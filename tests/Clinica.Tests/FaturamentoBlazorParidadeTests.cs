@@ -42,6 +42,9 @@ public sealed class FaturamentoBlazorParidadeTests : IClassFixture<BancoDasTelas
         // aqui ele é desligado no banco desta classe. O fluxo com o envio ligado é do BaixaQueEnviaBlazorTests.
         using var db = new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(banco.Conexao).Options);
         new CredenciaisTissService(new ClinicaRepositorio(db)).DefinirEnvioAsync("Petrobras", false, "teste").GetAwaiter().GetResult();
+        // O lote com guia de eletro só sai com o TUSS próprio da eletro informado (bloqueio de 17/12/2026): sem ele a
+        // tela avisa "Lote bloqueado" ANTES de perguntar o destino, que é outro teste. Aqui o parâmetro está preenchido.
+        new ParametrosService(new ClinicaRepositorio(db)).SalvarTussDaEletroAsync("31601030").GetAwaiter().GetResult();
     }
 
     public void Dispose() => new SessaoUsuario().Entrar(new UsuarioSistema());

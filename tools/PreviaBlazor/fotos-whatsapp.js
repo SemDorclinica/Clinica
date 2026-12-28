@@ -43,7 +43,7 @@ async function linha(p, texto) {
 async function filtro(p, nome) { await p.locator('.wa-filtros button', { hasText: nome }).first().click({ timeout: 8000 }); await p.mouse.move(0, 0); await pausa(900); }
 // A caixa única (dez/2026): a resolvida sai da lista e só a busca a acha, junto com as abertas.
 async function buscar(p, texto) { await p.locator('.wa-filtros input[type=search]').fill(texto); await pausa(900); }
-// O modo Retenção saiu da aba em nov/2026 (a retenção é a Fila 360): as fotos 14–19, 24, 66 e 67 eram dele.
+// O modo Retenção saiu da aba em nov/2026 (a Fila 360, que a recebeu, saiu do sistema em dez/2026): as fotos 14–19, 24, 66 e 67 eram dele.
 
 const ROTEIRO = [
   ['01-lista', async p => {}],

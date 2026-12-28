@@ -2,12 +2,12 @@
   WHATSAPP DA CLÍNICA — A TELA NATIVA DA RECEPÇÃO (out/2026, PR 3 e PR 4 de
   docs/whatsapp-nativo-implementacao.md; o desenho aprovado é docs/mockups/whatsapp-nativo/).
 
-  Três colunas: a LISTA (as conversas, do CRM — a retenção mora na Fila 360 desde nov/2026), a
+  Três colunas: a LISTA (as conversas, do CRM), a
   CONVERSA (do CRM) e o PACIENTE (ficha, horários, confirmação e o caso — lidos do APP, nunca do
   CRM). Tudo o que a tela afirma — selo, janela de 24 h, o que pede ação, a linha do tempo, os
   grupos da retenção, o modelo — vem de ConversasNaTela, RetencaoNaTela e ModeloDoWhatsApp; a
   leitura e cada escrita passam pelo WhatsAppDaRecepcaoService, que chama os MESMOS métodos das
-  telas vizinhas (Confirmações, Agenda, Acompanhamento). Aqui só se desenha.
+  telas vizinhas (Confirmações, Agenda). Aqui só se desenha.
 
   - Permissão: a da aba (EditarAgenda, como a moldura de antes e a ponte do CRM). O "Como foi?"
     do caso pede o que o Acompanhamento pede (VerFichaPaciente e GerenciarCampanhas ou
@@ -44,7 +44,7 @@ else if (_naoConfigurado)
     <div class="pagina wa-estado">
         <section class="cartao lista-cartao">
             <EstadoVazio Titulo="O WhatsApp da clínica ainda não foi ligado aqui" Icone="chat"
-                         Descricao="A direção informa o endereço do CRM em Gerente → Configurações → Integrações. Até lá, as conversas continuam no CRM pelo navegador." />
+                         Descricao="A direção informa o endereço do CRM em Administração → Configurações → Mensagens e integrações. Até lá, as conversas continuam no CRM pelo navegador." />
         </section>
     </div>
 }
@@ -70,7 +70,6 @@ else
         <aside class="wa-lista" aria-label="Conversas">
             <div class="wa-lista-topo">
                 <h1 class="wa-sr">WhatsApp da clínica · @conta.Todas abertas</h1>
-                @* O modo Retenção saiu (nov/2026): a retenção é a Fila 360 — uma porta por pergunta. *@
                 <p class="wa-lista-titulo">Conversas</p>
                 @if (PodeSaudacao)
                 {
@@ -83,7 +82,7 @@ else
                caixa inteira (ConversasNaTela.Contar), nunca do filtro ligado. *@
             <div class="wa-filtros">
                 <div class="busca"><Icone Nome="busca" /><input class="campo" type="search" placeholder="Buscar nome, telefone ou mensagem" @ref="_buscaListaEl"
-                                                               aria-label="Buscar" autocomplete="off" value="@_busca" @oninput="e => _busca = e.Value?.ToString() ?? string.Empty" /></div>
+                                                               aria-label="Buscar" autocomplete="off" @bind="_busca" @bind:event="oninput" /></div>
                 <div class="wa-segmento" role="group" aria-label="Quais conversas">
                     <button type="button" aria-pressed="@Bool(!_filtroCaixa.SoNaoLidas)" @onclick="() => _filtroCaixa = FiltroDaCaixa.Todas">Todas @if (ConversasNaTela.NumeroDoFiltro(conta.Todas) is { } todas) { <b>@todas</b> }</button>
                     <button type="button" aria-pressed="@Bool(_filtroCaixa.SoNaoLidas)" @onclick="() => _filtroCaixa = FiltroDaCaixa.NaoLidas">Não lidas @if (ConversasNaTela.NumeroDoFiltro(conta.NaoLidas) is { } naoLidas) { <b>@naoLidas</b> }</button>
@@ -123,14 +122,14 @@ else
                         @Avatar(l.PacienteId, l.Iniciais, l.TomDoAvatar, @<span class="wa-canal @(l.Sms ? "sms" : null)" title="@(l.Sms ? "SMS" : "WhatsApp")"><Icone Nome="@(l.Sms ? "sms" : "chat")" /></span>)
                         <span class="wa-linha-corpo">
                             <span class="wa-linha-topo"><span class="wa-linha-nome">@l.Nome</span>@if (Fixada(l.Id)) { <span class="wa-fixada" title="Fixada no topo"><Icone Nome="fixado" /><span class="wa-sr">Fixada</span></span> }<span class="wa-linha-hora">@l.Hora</span></span>
-                            <span class="wa-linha-previa">@if (l.Tick is { } t) { @Tick(t) }@if (l.SemDor is { } etiqueta) { @SeloDoSemDor(etiqueta) }@if (l.Selo is { } selo) { <span class="selo tom-@selo.Tom">@selo.Texto</span> }@if (RascunhoNaLista(l.Id) is { } rascunho) { <span class="texto"><b class="wa-rascunho">Rascunho:</b> @rascunho</span> } else { <span class="texto">@l.Previa</span> }@if (l.NaoLidas > 0) { <b class="wa-nao-lidas" aria-label="@($"{l.NaoLidas} não lidas")">@l.NaoLidas</b> }</span>
+                            <span class="wa-linha-previa">@if (l.Tick is { } t) { @Tick(t) }@if (l.SemDor is { } etiqueta) { @SeloDoSemDor(etiqueta) }@if (l.Selo is { } selo) { <span class="selo tom-@selo.Tom">@selo.Texto</span> }@if (RascunhoNaLista(l.Id) is { } rascunho) { <span class="texto"><b class="wa-rascunho">Rascunho:</b> @rascunho</span> } else { <span class="texto">@l.Previa</span> }@if (l.ForaDaCaixa is { } fora) { <span class="selo wa-selo-situacao tom-@fora.Tom" title="@fora.Dica">@if (fora.Icone is { } icone) { <Icone Nome="@icone" /> }@fora.Texto<span class="wa-sr">: @fora.Dica</span></span> }@if (l.NaoLidas > 0) { <b class="wa-nao-lidas" aria-label="@($"{l.NaoLidas} não lidas")">@l.NaoLidas</b> }</span>
                             @* O selo que pede ação (não vem, sem resposta, não entregue) abre a prévia, no lugar da etiqueta do @SemDor
                                (as duas só se juntam na urgência): no rodapé, ele espremia a opção até sumir na coluna de 1024 e 1366.
                                O rodapé (proposta aprovada): há quanto o paciente espera, a opção que ele escolheu e, na busca, "Resolvida 28/11". *@
                             @* A trava de outra pessoa (dez/2026): "Bruna respondendo" no lugar do "Aguardando" — quem abre a lista vê quem já
                                está naquela conversa antes de entrar nela, e o paciente já está sendo atendido (a trava só existe 15 min depois
                                de a pessoa escrever). Os dois juntos espremiam a opção até uma letra em 1366 (a bateria das duas abas). *@
-                            <span class="wa-linha-rodape">@{ var travaDaLinha = TravaDaLinha(l.Id); var espera = travaDaLinha is null ? l.Aguardando : null; }@if (travaDaLinha is not null) { <span class="wa-respondendo" title="@TravaDaConversaNoApp.Titulo(travaDaLinha)"><Icone Nome="pessoa" />@TravaDaConversaNoApp.Selo(travaDaLinha)</span> }@if (espera is not null) { <span class="wa-aguardando">Aguardando · @espera</span> }@if (l.Opcao is { } escolhida) { @if (travaDaLinha is not null || espera is not null) { <span class="wa-sep" aria-hidden="true"></span> }<span class="wa-linha-opcao">@escolhida</span> }@if (l.ForaDaCaixa is { } fora) { @if (travaDaLinha is not null || espera is not null || l.Opcao is not null) { <span class="wa-sep" aria-hidden="true"></span> }<span class="selo tom-@fora.Tom">@fora.Texto</span> }</span>
+                            <span class="wa-linha-rodape">@{ var travaDaLinha = TravaDaLinha(l.Id); var espera = travaDaLinha is null ? l.Aguardando : null; }@if (travaDaLinha is not null) { <span class="wa-respondendo" title="@TravaDaConversaNoApp.Titulo(travaDaLinha)"><Icone Nome="pessoa" />@TravaDaConversaNoApp.Selo(travaDaLinha)</span> }@if (espera is not null) { <span class="wa-aguardando">Aguardando · @espera</span> }@if (l.Opcao is { } escolhida) { @if (travaDaLinha is not null || espera is not null) { <span class="wa-sep" aria-hidden="true"></span> }<span class="wa-linha-opcao">@escolhida</span> }</span>
                         </span>
                     </button>
                 }
@@ -245,8 +244,7 @@ else
                 @if (c.Acao is { } acao)
                 {
                     var faixa = ConversasNaTela.DividirBotoes(acao);
-                    @* Só "Como foi?" (todos os botões são desfecho): a Fila 360 o mostra na coluna da direita e o tira daqui. *@
-                    <div class="aviso @acao.Tom wa-acao @(acao.Botoes.Count > 0 && acao.Botoes.All(b => b.Acao == BotaoDaAcao.Desfecho) ? "wa-acao-desfecho" : null)" role="status">
+                    <div class="aviso @acao.Tom wa-acao" role="status">
                         <span class="wa-acao-ic"><Icone Nome="fixado" /></span>
                         <div class="wa-acao-texto"><strong>@acao.Titulo</strong><span>@acao.Frase</span></div>
                         <div class="botoes-linha">@foreach (var b in faixa.AVista) { @Botao(c, b, mini: true) }
@@ -270,7 +268,7 @@ else
                 {
                     <div class="wa-busca-conversa">
                         <div class="busca"><Icone Nome="busca" /><input class="campo" type="search" placeholder="Buscar nesta conversa e nas notas" aria-label="Buscar nesta conversa" autocomplete="off"
-                                                                       value="@_buscaConversa" @oninput="e => { _buscaConversa = e.Value?.ToString() ?? string.Empty; _achadoAtual = 0; }"
+                                                                       @bind:get="_buscaConversa" @bind:set="TrocarBuscaConversa" @bind:event="oninput"
                                                                        @ref="_buscaEl" /></div>
                         <small>@Achados(c)</small>
                         <button type="button" class="botao icone fantasma" aria-label="Achado anterior" disabled="@(_contaAchados == 0)" @onclick="() => IrAoAchadoAsync(-1, _contaAchados)"><Icone Nome="entrada" /></button>
@@ -479,8 +477,8 @@ else
                                 {
                                     <button type="button" class="wa-opcao" disabled="@_ocupado" @onclick="() => AgendarAsync(c, h.Quando)"><strong><Icone Nome="relogio" />@h.Rotulo</strong></button>
                                 }
-                                <div class="wa-agendar-campo"><input class="campo" type="datetime-local" aria-label="Dia e hora" value="@_quandoAgendar" @oninput="e => _quandoAgendar = e.Value?.ToString()" />
-                                    <button type="button" class="botao primario mini" disabled="@(_ocupado || string.IsNullOrWhiteSpace(_quandoAgendar))" @onclick="() => AgendarNoCampoAsync(c)">Agendar</button></div>
+                                <div class="wa-agendar-campo"><input class="campo" type="datetime-local" aria-label="Dia e hora" @bind="_quandoAgendar" @bind:event="oninput" />
+                                    <button type="button" class="botao primario mini" disabled="@(_ocupado || _quandoAgendar is null)" @onclick="() => AgendarNoCampoAsync(c)">Agendar</button></div>
                                 <p class="wa-dica">Fora das 24 h da última mensagem do paciente, só modelo aprovado.</p>
                             </div>
                         </div>
@@ -577,7 +575,7 @@ else
                                         {
                                             var indice = i;
                                             <Campo Rotulo="@_variaveis[indice].Rotulo" Obrigatorio="true">
-                                                <input class="campo" value="@_valores[indice]" maxlength="200" @oninput="e => _valores[indice] = e.Value?.ToString() ?? string.Empty" />
+                                                <input class="campo" @bind="_valores[indice]" @bind:event="oninput" maxlength="200" />
                                             </Campo>
                                         }
                                     </div>
@@ -602,6 +600,15 @@ else
         {
             <div class="wa-desfazer" role="status" @key="resolvida.Conversa.Id"><span class="wa-desfazer-ok" aria-hidden="true"><Icone Nome="check" /></span><span class="wa-desfazer-texto"><strong>@resolvida.Titulo</strong><span class="wa-desfazer-nome">@resolvida.Nome</span></span>
                 <button type="button" class="wa-desfazer-botao" disabled="@(!PodeEscrever || _ocupado)" @onclick="DesfazerResolvidaAsync">Desfazer</button></div>
+        }
+
+        @* Nota que diz "resolvido" (dez/2026): a nota só guarda texto, não muda a situação da conversa. Depois de guardá-la, o aviso
+           oferece o clique que de fato resolve — antes, a nota "resolvido" ficava no lugar do Resolver e a conversa seguia na lista. *@
+        @if (_ofertaDeResolver is { } oferta && _resolvida is null && _aberta?.Conversa is { } daOferta && daOferta.Id == oferta && !ConversasNaTela.EstaResolvida(daOferta))
+        {
+            <div class="wa-desfazer wa-oferta-resolver" role="status" @key="@("oferta-" + oferta)"><span class="wa-desfazer-ok" aria-hidden="true"><Icone Nome="info" /></span><span class="wa-desfazer-texto"><strong>Marcar esta conversa como resolvida?</strong><span class="wa-desfazer-nome">A nota guardou o texto, mas a conversa continua aberta.</span></span>
+                <button type="button" class="wa-desfazer-botao" disabled="@(!PodeEscrever || _ocupado)" @onclick="ResolverAsync">Marcar como resolvida</button>
+                <button type="button" class="wa-desfazer-botao wa-oferta-fechar" aria-label="Fechar o aviso" @onclick="FecharOfertaDeResolver"><Icone Nome="x" /></button></div>
         }
 
         @* ---------------- coluna 3: o paciente, lido do app ---------------- *@
@@ -661,7 +668,7 @@ else
                 {
                     var selo = RetencaoNaTela.SeloNaColuna(caso, a.Conversa?.LastIncoming, agora);
                     <section class="wa-secao wa-caso">
-                        <h3>Acompanhamento · @(caso.Tipo == TipoAcompanhamento.NovoBsv ? "Novo BSV" : "Recall") <button type="button" class="link" @onclick="AbrirAcompanhamentoAsync">Ver caso</button></h3>
+                        <h3>Acompanhamento · @(caso.Tipo == TipoAcompanhamento.NovoBsv ? "Novo BSV" : "Recall")</h3>
                         <dl class="wa-pares">
                             <dt>Tratamento</dt><dd>@RetencaoNaTela.Tratamento(caso.Modalidade)</dd>
                             <dt>@(caso.Tipo == TipoAcompanhamento.NovoBsv ? "Indicado em" : "Última sessão")</dt><dd>@caso.ReferenciaEm.ToString("dd/MM/yyyy", Formato.PtBr) <span class="wa-dias tom-neutro">@RetencaoNaTela.Dias(caso)</span></dd>
@@ -829,7 +836,7 @@ else
             <dt>O quê</dt><dd>@(oque?.Rotulo ?? "—")</dd>
         </dl>
         <label class="wa-ag-campo">Nome
-            <input class="campo" maxlength="@ReservaDeHorario.NomeMaximo" value="@_nomeDaReserva" @oninput="e => _nomeDaReserva = e.Value?.ToString() ?? string.Empty" autocomplete="off" />
+            <input class="campo" maxlength="@ReservaDeHorario.NomeMaximo" @bind="_nomeDaReserva" @bind:event="oninput" autocomplete="off" />
             <small>Como a pessoa se apresentou no WhatsApp. Dá para corrigir.</small>
         </label>
         <div class="wa-ag-campo">Atendimento
@@ -1043,6 +1050,7 @@ else
     {
         if (_aberta?.Conversa is not { } conv || _ocupado || ConversasNaTela.EstaResolvida(conv) || ConversasNaTela.EnvioEmAndamento(conv)) return;
         if (await GravarNoCrmAsync(s => s.MarcarResolvidaAsync(conv, true), null, "resolver a conversa") is not { } nova) return;
+        FecharOfertaDeResolver();
         FecharConversa();
         MostrarDesfazer(nova);
         await ReleiaDepoisDoAtoAsync();
@@ -1055,6 +1063,26 @@ else
         if (await GravarNoCrmAsync(s => s.MarcarResolvidaAsync(conv, false), "Conversa reaberta: ela voltou para a lista.", "reabrir a conversa") is null) return;
         if (_resolvida?.Conversa.Id == conv.Id) { _resolvida = null; _geracaoDoDesfazer++; } // reaberta pela busca: o Desfazer dela já foi feito
         await ReleiaDepoisDoAtoAsync();
+    }
+
+    /// <summary>A conversa cuja nota acabou de dizer "resolvido": o aviso "Resolver agora" aparece enquanto ela estiver aberta (e some em 20 s).</summary>
+    private string? _ofertaDeResolver;
+    private int _geracaoDaOferta;
+
+    private void FecharOfertaDeResolver() { _ofertaDeResolver = null; _geracaoDaOferta++; }
+
+    private void OferecerResolver(string conversaId)
+    {
+        _ofertaDeResolver = conversaId;
+        _ = SumirAOfertaAsync(++_geracaoDaOferta);
+    }
+
+    private async Task SumirAOfertaAsync(int geracao)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(20));
+        if (Descartada || geracao != _geracaoDaOferta || _ofertaDeResolver is null) return;
+        _ofertaDeResolver = null;
+        await InvokeAsync(StateHasChanged);
     }
 
     /// <summary>Quanto tempo o aviso do Desfazer fica (depois dele, quem quiser desfazer acha a conversa pela busca e reabre).</summary>
@@ -1127,6 +1155,9 @@ else
     private FiltroDaCaixa _filtroCaixa = FiltroDaCaixa.Todas;
     private string _busca = "";
     private string? _buscaConversa;
+
+    // D15: a busca da conversa ligada por @bind:get/@bind:set; trocar o termo volta ao primeiro achado.
+    private void TrocarBuscaConversa(string? termo) { _buscaConversa = termo ?? string.Empty; _achadoAtual = 0; }
     private bool _fichaAberta;
     private Popover _popover;
     private AppTemplate[]? _modelos;
@@ -1376,7 +1407,7 @@ else
         }
     }
 
-    /// <summary>O caso da retenção sem conversa ainda (a conversa ao lado, pedida pela Fila 360): abre a abertura do convite.</summary>
+    /// <summary>O caso da retenção sem conversa ainda (a conversa ao lado): abre a abertura do convite.</summary>
     private Task AbrirCasoAsync(LinhaAcompanhamento caso) => AbrirConversaAsync(null, 0, caso);
 
     /// <summary>Abre uma conversa (ou o caso da retenção). Contador de geração: clicar rápido em duas não mistura as colunas.</summary>
@@ -1562,6 +1593,7 @@ else
         if (nova is null) return;
         r.Saiu();
         _popover = Popover.Nenhum;
+        if (nota && ConversasNaTela.NotaDizResolvido(texto) && !ConversasNaTela.EstaResolvida(nova)) OferecerResolver(nova.Id);
     }
 
     /// <summary>A tecla no campo: Enter envia (a nota, guarda), Shift+Enter quebra a linha — a quebra o js/conversa-do-whatsapp.js impede; Esc fecha o popover.</summary>
@@ -1746,7 +1778,7 @@ else
             Recompor(resultado.Conversa);
             if (resultado.Pendencia is { } p) Recado(p, "atencao");
             else Notificacoes.Sucesso(caso is null ? $"{ModeloDoWhatsApp.NomeNaTela(modelo.Name)} enviado. Quando a pessoa responder, a janela de 24 h abre."
-                : $"Convite enviado e contato gravado no Acompanhamento. Quando a pessoa responder, a janela de 24 h abre.");
+                : $"Convite enviado e contato gravado. Quando a pessoa responder, a janela de 24 h abre.");
             _ocupado = false;
             if (caso is not null) await ReleiaDepoisDoAtoAsync(); else await LerTudoAsync(silencioso: true);
         }
@@ -1831,7 +1863,7 @@ else
         var preparou = PrepararRascunhoDoCancelamento(h);
         FecharForm();
         Notificacoes.Info(pendencia ?? RascunhosDaConversa.DepoisDeCancelar(preparou));
-        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção — guias deste horário", string.Join("\n\n", avisos));
+        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção, sobre este horário", string.Join("\n\n", avisos));
         await ReleiaDepoisDoAtoAsync();
         return null;
     }
@@ -1842,7 +1874,7 @@ else
         var rascunho = await HorarioMudouAsync();
         Notificacoes.Sucesso(rascunho ? "Horário remarcado na agenda. A mensagem ficou pronta no campo: revise e envie."
             : "Horário remarcado na agenda.");
-        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção — guias deste horário", string.Join("\n\n", avisos));
+        if (avisos.Count > 0) await Dialogos.AvisoAsync("Atenção, sobre este horário", string.Join("\n\n", avisos));
     }
 
     /// <summary>Relê depois de remarcar e deixa a mensagem do que a clínica FEZ no campo. Verdadeiro = preparou o rascunho.</summary>
@@ -2039,25 +2071,13 @@ else
     private async Task AbrirAgendaAsync()
     {
         if (_aberta?.ProximoHorario is not { } h) return;
-        using (var escopo = Escopo()) escopo.ServiceProvider.GetService<PedidoDaAgendaDoDia>()?.Definir(DateOnly.FromDateTime(h.Quando), h.ProfissionalId);
-        if (!await Host.NavegarAsync("agenda-recepcao"))
-            Notificacoes.Info("A agenda não está disponível neste aplicativo.");
-    }
-
-    /// <summary>A chave da aba do Acompanhamento na Recepção (ChavesSuite.RetornoPacientes — o Ui.Blazor não enxerga o shell).</summary>
-    private const string ChaveDoAcompanhamento = "retorno-pacientes";
-
-    private async Task AbrirAcompanhamentoAsync()
-    {
-        if (_aberta?.Caso is not { } caso) return;
-        // Abre o caso desta pessoa, não a fila inteira (PedidoDoAcompanhamento).
-        var pedido = Servicos.GetService<PedidoDoAcompanhamento>();
-        pedido?.PedirCaso(caso.Id);
-        if (!await Host.NavegarAsync(ChaveDoAcompanhamento))
-        {
-            pedido?.ConsumirCaso();
-            Notificacoes.Info("O Acompanhamento não está disponível neste aplicativo.");
-        }
+        // D84: do provedor da tela (o pedido é do navegador), e não de um escopo novo — na gestão web ele é por circuito.
+        // 22/12/2026: quem lê este pedido é a Agenda do dia ("fila"); a Grade não o lê e abria em hoje.
+        var pedido = Servicos.GetService<PedidoDaAgendaDoDia>();
+        pedido?.Definir(DateOnly.FromDateTime(h.Quando), h.ProfissionalId);
+        if (await Host.NavegarAsync("fila")) return;
+        pedido?.Consumir(); // sem a tela, o pedido não pode esperar a próxima visita à agenda
+        Notificacoes.Info("A agenda não está disponível neste aplicativo.");
     }
 
     // ==================================================================== desenho

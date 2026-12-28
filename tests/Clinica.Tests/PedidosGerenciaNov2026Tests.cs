@@ -72,8 +72,8 @@ public class PedidosGerenciaNov2026Tests
         var filtro = FiltroPendencias.Nenhum with { Forma = FormaObtencao.App };
 
         filtro.Aplicar(todas).Single().PacienteNome.Should().Be("App");
-        PainelPendenciasFaturamento.RecorteDoRelatorio(filtro, 1, 2).Should().Be("1 de 2 guia(s) pendentes — pelo app do paciente");
-        PainelPendenciasFaturamento.RecorteDoRelatorio(FiltroPendencias.Nenhum, 2, 2).Should().Be("Todas as 2 guia(s) pendentes");
+        PainelPendenciasFaturamento.RecorteDoRelatorio(filtro, 1, 2).Should().Be("1 de 2 guias pendentes — pelo app do paciente");
+        PainelPendenciasFaturamento.RecorteDoRelatorio(FiltroPendencias.Nenhum, 2, 2).Should().Be("Todas as 2 guias pendentes");
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public class PedidosGerenciaNov2026Tests
         };
 
         Clinica.Application.Formatacao.LancamentosNaTela.PacientesDistintos(linhas).Should().Be(2);
-        Clinica.Application.Formatacao.LancamentosNaTela.ResumoComPacientes(linhas, 5).Should().Be("3 de 5 atendimento(s) · 2 paciente(s)");
+        Clinica.Application.Formatacao.LancamentosNaTela.ResumoComPacientes(linhas, 5).Should().Be("3 de 5 atendimentos · 2 pacientes");
         var csv = Clinica.Application.Formatacao.LancamentosNaTela.LinhaCsv(linhas[0]);
         csv.Should().HaveCount(Clinica.Application.Formatacao.LancamentosNaTela.CabecalhoCsv.Count);
         csv[0].Should().Be("03/11/2026");
@@ -198,9 +198,9 @@ public class PedidosGerenciaNov2026Tests
         contagem[Clinica.Application.Formatacao.ProcedimentoDaAgenda.Bsv].Should().Be(2);
         contagem[Clinica.Application.Formatacao.ProcedimentoDaAgenda.Consulta].Should().Be(1, "a consulta cancelada não é atendimento");
         Clinica.Application.Formatacao.VisaoGeralDaAgendaNaTela.ResumoDaLista(linhas[2..4], 6, Clinica.Application.Formatacao.ProcedimentoDaAgenda.Bsv)
-            .Should().Be("2 de 6 horário(s) — BSV");
+            .Should().Be("2 de 6 horários — BSV");
         Clinica.Application.Formatacao.VisaoGeralDaAgendaNaTela.ResumoDaLista(linhas, 6, Clinica.Application.Formatacao.ProcedimentoDaAgenda.Todos)
-            .Should().Be("6 horário(s) na lista (com 1 cancelado(s) ou falta(s))");
+            .Should().Be("6 horários na lista (com 1 cancelado ou falta)");
     }
 
     [Fact]
@@ -257,7 +257,9 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
     private async Task<int> SessaoAsync(int paciente, int profissional, DateOnly dia, StatusAgendamento status = StatusAgendamento.Realizado,
         params (TipoCodigo Tipo, StatusCodigo Status)[] guias)
     {
-        var a = new Atendimento { PacienteId = paciente, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples };
+        // A presença confirmada no horário confirma também o atendimento (é o que a Produção pela tabela lê).
+        var a = new Atendimento { PacienteId = paciente, Data = dia, Modalidade = ModalidadeAtendimento.AcupunturaSimples,
+            RealizadoEm = status == StatusAgendamento.Realizado ? dia.ToDateTime(new TimeOnly(9, 0)) : null };
         foreach (var (tipo, st) in guias)
             a.Codigos.Add(new CodigoFaturamento { Tipo = tipo, Status = st, DataPrevistaFaturamento = dia });
         _db.Atendimentos.Add(a);
@@ -280,7 +282,7 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
 
         var dia1 = await SessaoAsync(paciente, prof, Inicio.AddDays(2), guias:
             [(TipoCodigo.Acupuntura, StatusCodigo.Baixado), (TipoCodigo.Eletroacupuntura, StatusCodigo.Aberto)]);
-        // A guia justificada como não conformidade não vira valor de ninguém.
+        // A não conformidade é pendência da GUIA, não do atendimento: o item vale pela tabela, como na Produção.
         await SessaoAsync(paciente, prof, Inicio.AddDays(3), guias:
             [(TipoCodigo.Acupuntura, StatusCodigo.Aberto), (TipoCodigo.Eletroacupuntura, StatusCodigo.NaoConformidade)]);
         // Horário cancelado que manteve o atendimento não é sessão dada.
@@ -293,8 +295,8 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
         p.Quantidade.Should().Be(2);
         p.PacientesDistintos.Should().Be(1);
         p.Atendimentos[0].ValorTabela.Should().Be(85m);
-        p.Atendimentos[1].ValorTabela.Should().Be(60m);
-        p.TotalTabela.Should().Be(145m);
+        p.Atendimentos[1].ValorTabela.Should().Be(85m);
+        p.TotalTabela.Should().Be(170m);
         p.TotalRecebido.Should().Be(30m);
         p.SemPreco.Should().Be(0);
         AtendimentosPorProfissionalService.LinhasCsv(r).Should().HaveCount(2)
@@ -302,7 +304,7 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
     }
 
     [Fact]
-    public async Task Guia_sem_preco_nao_vira_zero_e_o_total_diz_quantas_ficaram_de_fora()
+    public async Task Parte_sem_preco_entra_com_o_que_tem_preco_e_o_total_diz_quantos_ficaram_incompletos()
     {
         var (paciente, prof) = await BaseAsync();
         await _precos.SalvarAsync(new PrecoConvenio { ConvenioCodigo = nameof(Convenio.Amil), Tipo = TipoCodigo.Acupuntura, Valor = 60m });
@@ -312,11 +314,14 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
         var r = await _servico.GerarAsync(Inicio, Fim);
 
         var a = r.Profissionais.Single().Atendimentos.Single();
-        a.ValorTabela.Should().BeNull("somar só a guia com preço afirmaria um valor menor com cara de exato");
+        a.ValorTabela.Should().Be(60m, "o que tem preço entra, como na Produção pela tabela");
         a.GuiasSemPreco.Should().Be(1);
-        AtendimentosPorProfissionalService.ValorDeTabela(a).Should().Be("sem preço (1 guia)");
+        AtendimentosPorProfissionalService.ValorDeTabela(a).Should().Be("R$ 60,00 + parte sem preço");
         r.SemPreco.Should().Be(1);
-        AtendimentosPorProfissionalService.RessalvaSemPreco(r.SemPreco).Should().Contain("Preços por convênio");
+        // D97: o caminho citado existe nos dois menus da Gestão.
+        AtendimentosPorProfissionalService.RessalvaSemPreco(r.SemPreco).Should()
+            .Contain("Gestão › Convênios › Preços e prazos").And.Contain("Gestão › Tabela de preços › Convênios")
+            .And.NotContain("Preços por convênio");
         System.Text.Encoding.ASCII.GetString(AtendimentosPorProfissionalService.Pdf(r, null, "Clínica"), 0, 4).Should().Be("%PDF");
     }
 
@@ -340,8 +345,8 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
 
         var soAna = await _servico.GerarAsync(Inicio, Fim, ana);
         soAna.Profissionais.Single().Profissional.Should().Be("Dra. Ana");
-        // Sessão sem guia (sem tabela a somar) diz "sem guia", nunca R$ 0,00.
-        AtendimentosPorProfissionalService.ValorDeTabela(soAna.Profissionais.Single().Atendimentos.Single()).Should().Be("sem guia");
+        // Sessão sem item a cobrar (sem tabela a somar) diz isso por extenso, nunca R$ 0,00 nem "guia".
+        AtendimentosPorProfissionalService.ValorDeTabela(soAna.Profissionais.Single().Atendimentos.Single()).Should().Be("sem item a cobrar");
     }
 
     [Fact]
@@ -358,6 +363,40 @@ public sealed class AtendimentosPorProfissionalTests : IDisposable
         var r = await _servico.GerarAsync(Inicio, Fim);
 
         r.Profissionais.Single().Atendimentos.Single().AtendimentoId.Should().Be(id);
+    }
+
+    [Fact]
+    public async Task Total_de_convenio_e_o_da_Producao_pela_tabela_com_ou_sem_guia_baixada()
+    {
+        var (paciente, prof) = await BaseAsync();
+        await _precos.SalvarAsync(new PrecoConvenio { ConvenioCodigo = nameof(Convenio.Amil), Tipo = TipoCodigo.Acupuntura, Valor = 60m });
+        await SessaoAsync(paciente, prof, Inicio.AddDays(1), guias: [(TipoCodigo.Acupuntura, StatusCodigo.Baixado)]);
+        await SessaoAsync(paciente, prof, Inicio.AddDays(2), guias: [(TipoCodigo.Acupuntura, StatusCodigo.Aberto)]);
+        await SessaoAsync(paciente, prof, Inicio.AddDays(3), guias:
+            [(TipoCodigo.Acupuntura, StatusCodigo.Aberto), (TipoCodigo.Bsv, StatusCodigo.Aberto)]);   // parte sem preço
+        // Lançado avulso, sem horário na agenda: é produção e precisa aparecer.
+        var avulso = new Atendimento { PacienteId = paciente, Data = Inicio.AddDays(4), Modalidade = ModalidadeAtendimento.AcupunturaSimples,
+            RealizadoEm = Inicio.AddDays(4).ToDateTime(new TimeOnly(10, 0)) };
+        avulso.Codigos.Add(new CodigoFaturamento { Tipo = TipoCodigo.Acupuntura, Status = StatusCodigo.Aberto, DataPrevistaFaturamento = Inicio.AddDays(4) });
+        _db.Atendimentos.Add(avulso);
+        await _db.SaveChangesAsync();
+
+        var r = await _servico.GerarAsync(Inicio, Fim);
+        var producao = await new ProducaoPorAtendimentoService(_repo, _precos).LerAsync(Inicio, Fim);
+
+        r.TotalTabela.Should().Be(240m).And.Be(producao.Sum(a => a.ValorTabela));
+        r.SemPreco.Should().Be(producao.Count(a => a.SemPreco));
+        r.Profissionais.Last().Profissional.Should().Be(AtendimentosPorProfissionalService.SemProfissional);
+        r.Profissionais.Last().TotalTabela.Should().Be(60m);
+
+        // Baixar a guia de quem estava aberto não muda nada.
+        foreach (var c in _db.Codigos) c.Status = StatusCodigo.Baixado;
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        (await _servico.GerarAsync(Inicio, Fim)).TotalTabela.Should().Be(240m);
+
+        // Filtrado por profissional, o bloco sem horário não aparece.
+        (await _servico.GerarAsync(Inicio, Fim, prof)).TotalTabela.Should().Be(180m);
     }
 
     /// <summary>

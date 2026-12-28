@@ -17,7 +17,7 @@
             <label class="campo-bloco">
                 <span class="campo-rotulo">Conexão</span>
                 <textarea class="campo" rows="4" spellcheck="false" @ref="_caixa"
-                          value="@_entrada" @oninput="AoDigitar"
+                          @bind:get="_entrada" @bind:set="AoDigitar" @bind:event="oninput"
                           placeholder="Host=…;Database=…;Username=…;Password=…  ou  postgresql://…"></textarea>
             </label>
 
@@ -49,9 +49,10 @@
         try { await _caixa.FocusAsync(); } catch (Exception) { }
     }
 
-    private void AoDigitar(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void AoDigitar(string? entrada)
     {
-        _entrada = e.Value?.ToString() ?? "";
+        _entrada = entrada ?? "";
         if (_validada is null) return;
         _validada = null;
         _info = _sucesso = _erro = null;

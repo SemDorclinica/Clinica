@@ -65,8 +65,10 @@
   .tela-paciente.na-folha .tp-secao{padding:3px var(--space-3)}
   .tela-paciente.na-folha .tp-grupo{margin:var(--space-1) 0 2px var(--space-2)}
 }
-/* Janela estreita: o rail é uma régua por cima da seção, e a seção leva o resto da altura. */
-@media (max-width:1100px) and (min-height:500px){
+/* Janela estreita: o rail é uma régua por cima da seção, e a seção leva o resto da altura. No celular e no
+   tablet em pé (até 900 px) a página rola inteira, como no Histórico: preso na altura da tela, o cartão da folha
+   rolava por dentro com ~130 px à vista, e quem escrevia não via a EVA e o texto juntos (D148). */
+@media (min-width:901px) and (max-width:1100px) and (min-height:500px){
   .tela-paciente.na-folha{height:100%;padding-top:var(--space-3);padding-bottom:var(--space-3);gap:var(--space-2)}
   .tela-paciente.na-folha .tp-corpo{flex:1 1 auto;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:var(--space-2);align-items:stretch}
   .tela-paciente.na-folha .tp-coluna-esquerda{gap:var(--space-2)}

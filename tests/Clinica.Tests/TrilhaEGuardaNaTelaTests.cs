@@ -105,7 +105,7 @@ public class TrilhaEGuardaNaTelaTests
         var vazio = TrilhaDeAuditoriaNaTela.Resumo(new ResumoAuditoria(0, [], []), 0, 300);
 
         cortado.NoLimite.Should().BeTrue();
-        // A frase diz o que está na lista; o "estreite o filtro" é do aviso abaixo dela, uma vez só.
+        // A frase diz o que está na lista; o "estreite o filtro" é da tela, na mesma faixa, uma vez só.
         cortado.Texto.Should().Be("Mostrando os 300 eventos mais recentes — há mais no período.");
         cortado.Texto.Should().NotContain("Estreite");
         inteiro.NoLimite.Should().BeFalse();
@@ -161,7 +161,7 @@ public class TrilhaEGuardaNaTelaTests
         var r = GuardaDoProntuarioNaTela.Retrato(new ResumoGuarda(10, 8, 3, new DateOnly(2000, 1, 5), 50));
 
         r.MaisAntigo.Should().Be("05/01/2000");
-        r.Resumo.Should().StartWith("3 prontuário(s)").And.Contain("O sistema não elimina nada").And.Contain("art. 7º");
+        r.Resumo.Should().StartWith("3 prontuários").And.Contain("O sistema não elimina nada").And.Contain("art. 7º");
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public class TrilhaEGuardaNaTelaTests
     public void O_resumo_dos_acessos_diz_o_vazio_e_o_corte()
     {
         GuardaDoProntuarioNaTela.ResumoDosAcessos(0).Should().Contain("parcela 52");
-        GuardaDoProntuarioNaTela.ResumoDosAcessos(3).Should().Be("3 acesso(s) registrados (leituras da mesma pessoa em até 30 min contam como um).");
+        GuardaDoProntuarioNaTela.ResumoDosAcessos(3).Should().Be("3 acessos registrados (leituras da mesma pessoa em até 30 min contam como um).");
         GuardaDoProntuarioNaTela.ResumoDosAcessos(100).Should().Contain("mostrando os 100 mais recentes");
     }
 

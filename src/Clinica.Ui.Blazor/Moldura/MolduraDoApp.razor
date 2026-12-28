@@ -1,6 +1,6 @@
 @*
   A MOLDURA dos apps (out/2026 — era a ShellWindow do WPF). Cabeçalho com a marca, o menu do
-  topo, a busca (Ctrl+F), o sino, a conta conectada e, embaixo, as abas da tela composta e o
+  topo, a busca (Ctrl+F; Ctrl K também, desde 21/12/2026), o sino, a conta conectada e, embaixo, as abas da tela composta e o
   PALCO com as telas — tudo no MESMO navegador da janela. A navegação, o filtro de permissões
   e o sino continuam no ShellViewModel; esta moldura só desenha e repassa os cliques.
 
@@ -12,14 +12,22 @@
 @inject Dialogos Dialogos
 @inject Notificacoes Notificacoes
 @inject IJSRuntime JS
+@inject Microsoft.AspNetCore.Components.NavigationManager Navegacao
 @using Microsoft.JSInterop
 
 <div class="moldura">
-    <header class="moldura-topo">
+    @if (EmHomologacao)
+    {
+        <div class="moldura-homologacao" role="status">Homologação · pacientes fictícios · sem validade clínica</div>
+    }
+    <header class="moldura-topo @(Moldura.NavegacaoV2 ? "navegacao-v2" : null)">
         <div class="moldura-marca">
             <img src="img/logo-cor.png" alt="Clínica SemDor" />
-            <span class="moldura-separador" aria-hidden="true"></span>
-            <span class="moldura-app" title="@Moldura.NomeDoApp">@Moldura.NomeDoApp</span>
+            @if (!Moldura.NavegacaoV2)
+            {
+                <span class="moldura-separador" aria-hidden="true"></span>
+                <span class="moldura-app" title="@Moldura.NomeDoApp">@Moldura.NomeDoApp</span>
+            }
         </div>
 
         <nav class="moldura-nav" aria-label="Navegação principal" @onmouseleave="() => _grupoAberto = null">
@@ -39,24 +47,35 @@
                         {
                             <button type="button" role="menuitem" aria-haspopup="true" aria-expanded="@(aberto ? "true" : "false")"
                                     @onclick="() => Alternar(g)">
-                                @g.Rotulo@Contador(g.Contador) <Icone Nome="abaixo" />
+                                @g.Rotulo@Contador(g.Contador, g.Colunas.Count > 0 ? DicaDoSetor(g.Contador) : null) <Icone Nome="abaixo" />
                             </button>
-                            @if (aberto)
+                            @if (aberto && g.Colunas is { Count: > 0 } colunas)
+                            {
+                                @* O menu Gestão em colunas por área (21/12/2026): os mesmos itens, com o título da área. *@
+                                <ul class="moldura-submenu em-colunas" role="menu" aria-label="@g.Rotulo">
+                                    @foreach (var (titulo, itens) in colunas)
+                                    {
+                                        <li class="moldura-coluna" role="none">
+                                            <span class="moldura-coluna-titulo" id="@($"coluna-{colunas.ToList().FindIndex(c => c.Titulo == titulo)}")">@titulo</span>
+                                            <ul role="group" aria-labelledby="@($"coluna-{colunas.ToList().FindIndex(c => c.Titulo == titulo)}")">
+                                                @foreach (var i in itens)
+                                                {
+                                                    <li role="none">@ItemDoSubmenu(i)</li>
+                                                }
+                                            </ul>
+                                        </li>
+                                    }
+                                    <li class="moldura-colunas-rodape" role="none">
+                                        <span>Não achou? Aperte <kbd>Ctrl</kbd> <kbd>K</kbd> e escreva o nome, mesmo o antigo.</span>
+                                    </li>
+                                </ul>
+                            }
+                            else if (aberto)
                             {
                                 <ul class="moldura-submenu" role="menu" aria-label="@g.Rotulo">
                                     @foreach (var item in g.Itens)
                                     {
-                                        var i = item;
-                                        <li>
-                                            <button type="button" role="menuitem" class="@(i.Ativo ? "ativo" : null)"
-                                                    @onclick="() => Navegar(i.Chave)">
-                                                <span class="moldura-item-rotulo">@i.Rotulo@Contador(i.Contador)</span>
-                                                @if (!string.IsNullOrWhiteSpace(i.Descricao))
-                                                {
-                                                    <span class="moldura-item-descricao">@i.Descricao</span>
-                                                }
-                                            </button>
-                                        </li>
+                                        <li>@ItemDoSubmenu(item)</li>
                                     }
                                 </ul>
                             }
@@ -69,22 +88,35 @@
         <div class="moldura-busca" @onfocusout="AoSairDaBusca">
             <div class="busca">
                 <Icone Nome="busca" />
-                <input id="pesquisa-global" class="campo" type="search" placeholder="Buscar tela (Ctrl+F)"
-                       aria-label="Buscar tela" autocomplete="off" spellcheck="false"
+                <input id="pesquisa-global" class="campo" type="search" placeholder="@Moldura.RotuloDaBusca"
+                       aria-label="@(Moldura.BuscaComAcoes ? "Ir para ou fazer" : "Buscar tela")" autocomplete="off" spellcheck="false"
+                       role="combobox" aria-autocomplete="list" aria-controls="pesquisa-resultados"
+                       aria-expanded="@(Moldura.PesquisaAberta && Moldura.ResultadosPesquisa.Count > 0 ? "true" : "false")"
+                       aria-activedescendant="@(IndiceDaBusca(Moldura.ResultadosPesquisa.Count) is int ativo ? $"pesquisa-r{ativo}" : null)"
                        @bind:get="Moldura.TextoPesquisa" @bind:set="AoDigitarBusca" @bind:event="oninput"
                        @onkeydown="TeclaDaBusca" />
             </div>
             @if (Moldura.PesquisaAberta && Moldura.ResultadosPesquisa.Count > 0)
             {
-                <ul class="moldura-resultados" role="listbox" aria-label="Telas encontradas">
-                    @foreach (var r in Moldura.ResultadosPesquisa)
+                var resultados = Moldura.ResultadosPesquisa;
+                var marcado = IndiceDaBusca(resultados.Count);
+                <ul id="pesquisa-resultados" class="moldura-resultados" role="listbox" aria-label="Telas encontradas">
+                    @for (var n = 0; n < resultados.Count; n++)
                     {
-                        var res = r;
+                        var res = resultados[n];
+                        var esta = n == marcado;
+                        if (Moldura.BuscaComAcoes && (n == 0 || resultados[n - 1].Acao != res.Acao))
+                        {
+                            <li class="moldura-resultados-grupo" role="presentation">@(res.Acao ? "Fazer" : "Ir para")</li>
+                        }
                         <li>
-                            <button type="button" role="option" @onmousedown:preventDefault="true"
+                            @* As setas marcam a linha e o Enter abre a MARCADA (antes o Enter só abria a primeira,
+                               e as setas não faziam nada). O botão não leva o foco: quem digita continua no campo. *@
+                            <button type="button" role="option" id="pesquisa-r@(n)" tabindex="-1" class="@(esta ? "marcado" : null)"
+                                    aria-selected="@(esta ? "true" : "false")" @onmousedown:preventDefault="true"
                                     @onclick="() => AbrirResultado(res)">
                                 <span>@res.Rotulo</span>
-                                @if (res.Caminho is { } caminho)
+                                @if (res.CaminhoCompleto is { } caminho)
                                 {
                                     @* "Caixa › Fechamento": sem o caminho, quem procurou não entende por que caiu noutra tela. *@
                                     <span class="texto-secundario"> — em @caminho</span>
@@ -318,11 +350,13 @@
                                     }
                                 </section>
                             }
-                            @if (soNaoLidas && respostas.Count == 0 && pedidos.Count == 0 && semdor.Count == 0 && esperas.Count == 0)
+                            @* "Horários sem chegada" (nov/2026) entrou no sino e ficou fora das duas frases de vazio: com só ele
+                               não lido, o sino mostrava a linha E "Você está em dia" logo embaixo. *@
+                            @if (soNaoLidas && respostas.Count == 0 && pedidos.Count == 0 && semdor.Count == 0 && esperas.Count == 0 && semChegada.Count == 0)
                             {
                                 <div class="sino-vazio"><Icone Nome="check" /><p>Você está em dia. Nada novo desde a última vez.</p></div>
                             }
-                            else if (!soNaoLidas && !Moldura.Respostas.Visivel && !Moldura.Pedidos.Visivel && semdor.Count == 0 && esperas.Count == 0 && Moldura.Historico.Count == 0)
+                            else if (!soNaoLidas && !Moldura.Respostas.Visivel && !Moldura.Pedidos.Visivel && semdor.Count == 0 && esperas.Count == 0 && semChegada.Count == 0 && Moldura.Historico.Count == 0)
                             {
                                 <div class="sino-vazio"><Icone Nome="sino" /><p>Nenhum aviso desde que você entrou.</p></div>
                             }
@@ -379,7 +413,13 @@
 
     <div class="moldura-corpo">
     <main class="moldura-area">
-        <PalcoDeTelas Palco="Moldura.Palco" />
+        @* D48 (homologação 19/12/2026): na v2 o sobretítulo de cada tela diz o SETOR da barra, e não o lugar
+           da navegação antiga, que é texto fixo em cada tela ("Financeiro · Caixa"). Fora da v2, nulo: vale o da tela. *@
+        <CascadingValue Name="@CabecalhoPagina.SetorDaNavegacao" Value="@SetorDaNavegacao">
+            <CascadingValue Name="@CabecalhoPagina.AbaDaNavegacao" Value="@AbaDaNavegacao">
+                <PalcoDeTelas Palco="Moldura.Palco" />
+            </CascadingValue>
+        </CascadingValue>
         @if (Moldura.FalhaDaTela is { } falha)
         {
             <div class="moldura-falha">
@@ -401,9 +441,30 @@
 </div>
 
 @code {
+    /// <summary>Um item do submenu (a lista comum e o menu em colunas desenham o mesmo botão).</summary>
+    private RenderFragment ItemDoSubmenu(ItemDaBarra i) => @<button type="button" role="menuitem" class="@(i.Ativo ? "ativo" : null)"
+            @onclick="() => Navegar(i.Chave)">
+        <span class="moldura-item-rotulo">@i.Rotulo@Contador(i.Contador, i.Coluna is null ? null : DicaDoSetor(i.Contador))</span>
+        @if (!string.IsNullOrWhiteSpace(i.Descricao))
+        {
+            <span class="moldura-item-descricao">@i.Descricao</span>
+        }
+    </button>;
+
+    /// <summary>O setor ativo da barra da v2 (D48, D99); nulo fora da v2 ou numa tela que não está na barra.</summary>
+    private string? SetorDaNavegacao => SetorDaBarra.Do(Moldura.NavegacaoV2, Moldura.Barra);
+
+    /// <summary>O rótulo da aba à vista na v2, para a tela que mora em dois setores dizer o nome da aba; nulo fora dela.</summary>
+    private string? AbaDaNavegacao => Moldura.NavegacaoV2 ? Moldura.Abas.FirstOrDefault(a => a.Ativa)?.Rotulo : null;
+
     [Parameter, EditorRequired] public IMolduraDoApp Moldura { get; set; } = default!;
 
     private string? _grupoAberto;
+
+    // Dez/2026 (#63): a equipe usa o endereço de homologação; a faixa vem do endereço, sem configuração
+    // nova no servidor, e nunca aparece na produção nem nos apps instalados (host local).
+    // D177: a MESMA regra que o servidor usa para não mandar nada ao paciente (AmbienteDoServidor).
+    private bool EmHomologacao => Clinica.Application.Servicos.AmbienteDoServidor.EhHomologacao(Navegacao.ToAbsoluteUri(Navegacao.Uri).Host);
 
     // ----- o sino (out/2026) -----
     // A aba abre em "Não lidas" quando há o que ler e em "Todas" quando não há — abrir num
@@ -440,12 +501,12 @@
     };
 
     /// <summary>O número ao lado do rótulo do menu (quem espera resposta no "WhatsApp", 25/10); nada sem número.</summary>
-    private static RenderFragment Contador(string? n) => b =>
+    private static RenderFragment Contador(string? n, string? dica = null) => b =>
     {
         if (string.IsNullOrEmpty(n)) return;
         b.OpenElement(0, "span");
         b.AddAttribute(1, "class", "moldura-contador");
-        b.AddAttribute(2, "title", n == "1" ? "1 paciente espera resposta" : $"{n} pacientes esperam resposta");
+        b.AddAttribute(2, "title", dica ?? (n == "1" ? "1 paciente espera resposta" : $"{n} pacientes esperam resposta"));
         b.AddContent(3, n);
         b.CloseElement();
     };
@@ -459,15 +520,21 @@
     protected override void OnInitialized()
     {
         Moldura.Mudou += Redesenhar;
-        // Os avisos do shell (snackbar das telas WPF que ainda abrem por cima) e as perguntas do
-        // IDialogoService passam a sair em HTML, neste navegador.
-        Moldura.Ligar(Dialogos, Notificacoes);
+        // Os avisos do shell (snackbar das telas WPF que ainda abrem por cima) saem em HTML, neste navegador.
+        Moldura.Ligar(Notificacoes);
     }
 
     private void Redesenhar() => _ = InvokeAsync(StateHasChanged);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_rolarMarcado)
+        {
+            // A lista rola sozinha até a linha marcada (são até 12, e a caixa mostra umas nove).
+            _rolarMarcado = false;
+            try { await JS.InvokeVoidAsync("clinicaMoldura.mostrarMarcado"); }
+            catch (Exception ex) { Clinica.Application.Diagnostico.Registrar("Blazor — rolar a busca da moldura", ex); }
+        }
         if (!firstRender) return;
         try
         {
@@ -486,6 +553,18 @@
         Moldura.FecharSobreposicoes();
         StateHasChanged();
     });
+
+    /// <summary>O foco saiu do menu do topo (Tab para a busca): só a lista fecha — o sino e a conta não.</summary>
+    [JSInvokable]
+    public Task FecharMenu() => InvokeAsync(() =>
+    {
+        if (_grupoAberto is null) return;
+        _grupoAberto = null;
+        StateHasChanged();
+    });
+
+    /// <summary>A dica do número de um setor da Gestão: é pendência a resolver, não paciente esperando resposta.</summary>
+    private static string DicaDoSetor(string? n) => n == "1" ? "1 item para resolver" : $"{n} itens para resolver";
 
     private void AoPassar(GrupoDaBarra g)
     {
@@ -507,12 +586,44 @@
 
     // Dez/2026 (homologação D47, reteste): com value= + @oninput, o Blazor regravava o campo no meio
     // da digitação e engolia letras ("inadimplencia" virava "a"). Com @bind o navegador manda no texto.
-    private void AoDigitarBusca(string? texto) => Moldura.TextoPesquisa = texto ?? "";
+    private void AoDigitarBusca(string? texto)
+    {
+        _marcadoNaBusca = 0;
+        Moldura.TextoPesquisa = texto ?? "";
+    }
+
+    // A linha marcada pelas setas (dez/2026, Gerente v2). Começa na primeira — o Enter de sempre abre a
+    // primeira — e volta a ela a cada letra digitada, porque a lista muda.
+    private int _marcadoNaBusca;
+    private bool _rolarMarcado;
+
+    /// <summary>O índice marcado dentro da lista à vista; nulo quando não há lista.</summary>
+    private int? IndiceDaBusca(int total)
+        => Moldura.PesquisaAberta && total > 0 ? Math.Clamp(_marcadoNaBusca, 0, total - 1) : null;
 
     private void TeclaDaBusca(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter") Moldura.AbrirResultado(null);
-        else if (e.Key == "Escape") Moldura.FecharPesquisa();
+        var resultados = Moldura.ResultadosPesquisa;
+        switch (e.Key)
+        {
+            case "ArrowDown" or "ArrowUp" when IndiceDaBusca(resultados.Count) is int atual:
+                // Dá a volta nas pontas, como a lista de escolha do sistema.
+                var passo = e.Key == "ArrowDown" ? 1 : -1;
+                _marcadoNaBusca = (atual + passo + resultados.Count) % resultados.Count;
+                _rolarMarcado = true;
+                break;
+            case "Enter":
+                // A primeira continua indo como "nulo" — o caminho de sempre de cada moldura (o shell escolhe
+                // a primeira, e a gestão mantém o texto quando não há nada); só a marcada pelas setas vai nomeada.
+                var escolhido = IndiceDaBusca(resultados.Count) is int i and > 0 ? resultados[i] : null;
+                _marcadoNaBusca = 0;
+                Moldura.AbrirResultado(escolhido);
+                break;
+            case "Escape":
+                _marcadoNaBusca = 0;
+                Moldura.FecharPesquisa();
+                break;
+        }
     }
 
     private void AbrirResultado(ResultadoDaPesquisa r) => Moldura.AbrirResultado(r);
@@ -539,7 +650,7 @@
     private async Task TrocarUsuarioAsync()
     {
         var saida = Moldura.Saida;
-        if (!await Dialogos.ConfirmarAsync(saida.Titulo, saida.Texto, confirmar: saida.Confirmar))
+        if (!await Dialogos.ConfirmarAsync(saida.Titulo, saida.Texto, confirmar: saida.Confirmar, voltar: saida.Voltar))
             return;
         Moldura.TrocarUsuario();
     }

@@ -50,12 +50,12 @@ public static class PrecosParticularNaTela
     public const string QualquerEspecialidade = "qualquer especialidade";
 
     public const string VazioSemTabela =
-        "Nenhum preço cadastrado. Sem tabela, o Finalizar do particular e a Conciliação pedem o valor digitado — o sistema não inventa um valor.";
+        "Nenhum preço cadastrado. Sem tabela, o valor é digitado ao receber a sessão — o sistema não inventa um valor.";
 
     public const string VazioComFiltro =
         "Nenhum preço vale hoje — desmarque o filtro para ver a tabela inteira.";
 
-    public const string Cadastrado = "Preço cadastrado — o Finalizar do particular já vai propor esse valor.";
+    public const string Cadastrado = "Preço cadastrado — ao receber a sessão, esse valor já vem preenchido.";
 
     public const string Atualizado = "Preço atualizado. Vale para as sessões novas; o que já foi lançado não muda.";
 
@@ -98,7 +98,8 @@ public static class PrecosParticularNaTela
     public static string Situacao(PrecoParticular p, DateOnly hoje)
     {
         if (!p.Ativo) return "inativo";
-        if (p.VigenteDe is { } de && hoje < de) return "ainda não vale";
+        // D139: o preço que começa depois diz quando começa ("a partir de 31/12/2027"), não só que ainda não vale.
+        if (p.VigenteDe is { } de && hoje < de) return $"a partir de {de.ToString("dd/MM/yyyy", PtBr)}";
         if (p.VigenteAte is { } ate && hoje > ate) return "vigência encerrada";
         return "valendo agora";
     }
@@ -112,10 +113,10 @@ public static class PrecosParticularNaTela
     {
         var vigentes = todas.Count(p => p.ValendoAgora);
         return todas.Count == 0
-            ? "Nenhum preço cadastrado — o Finalizar e a Conciliação continuam pedindo o valor digitado."
+            ? "Nenhum preço cadastrado — o valor continua sendo digitado ao receber a sessão."
             : soValendoHoje
-                ? $"{noFiltro} de {todas.Count} preço(s) valendo hoje."
-                : $"{noFiltro} preço(s) cadastrado(s) · {vigentes} valendo hoje.";
+                ? $"{noFiltro} de {Plural.Contar(todas.Count, "preço", "preços")} valendo hoje."
+                : $"{Plural.Contar(noFiltro, "preço cadastrado", "preços cadastrados")} · {vigentes} valendo hoje.";
     }
 
     public static string Vazio(bool soValendoHoje) => soValendoHoje ? VazioComFiltro : VazioSemTabela;
@@ -137,6 +138,7 @@ public static class PrecosParticularNaTela
         {
             "inativo" => "está inativo",
             "vigência encerrada" => "já teve a vigência encerrada",
+            var s when s.StartsWith("a partir de", StringComparison.Ordinal) => "só vale " + s,
             var s => s,
         };
         return ($"{(novo ? "Preço cadastrado" : "Preço atualizado")}. Ele {estado} ({gravado.Vigencia}): desliguei o filtro \"Só o que vale hoje\" para ele aparecer na lista.", true);

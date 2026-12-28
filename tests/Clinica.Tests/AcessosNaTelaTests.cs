@@ -59,11 +59,11 @@ public class AcessosNaTelaTests
     {
         var padrao = PerfisAcesso.Padrao(PerfilAcesso.Recepcao);
         AcessosNaTela.ResumoDasExcecoes(PerfilAcesso.Recepcao, padrao | Permissao.VerFinanceiro | Permissao.EditarFinanceiro)
-            .Should().Be("2 permissão(ões) LIBERADA(S) além do padrão de Recepção.");
+            .Should().Be("2 permissões LIBERADAS além do padrão de Recepção.");
         AcessosNaTela.ResumoDasExcecoes(PerfilAcesso.Recepcao, padrao & ~Permissao.EditarPaciente)
-            .Should().Be("1 permissão(ões) TIRADA(S) do padrão de Recepção.");
+            .Should().Be("1 permissão TIRADA do padrão de Recepção.");
         AcessosNaTela.ResumoDasExcecoes(PerfilAcesso.Recepcao, (padrao | Permissao.VerFinanceiro) & ~Permissao.EditarPaciente)
-            .Should().Be("1 liberada(s) e 1 tirada(s) em relação ao padrão de Recepção.");
+            .Should().Be("1 liberada e 1 tirada em relação ao padrão de Recepção.");
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class AcessosNaTelaTests
 
         var ajustado = AcessosNaTela.Linha(Usuario(PerfilAcesso.Recepcao, extras: Permissao.EditarFinanceiro,
             negadas: Permissao.EditarPaciente, ultimoAcesso: new DateTime(2026, 10, 3, 14, 5, 0)));
-        ajustado.Ajustes.Should().Be("1 liberada(s) · 1 tirada(s) à mão");
+        ajustado.Ajustes.Should().Be("1 liberada · 1 tirada à mão");
         ajustado.TemAjuste.Should().BeTrue();
         ajustado.UltimoAcesso.Should().Be("03/10/2026 14:05");
         ajustado.PodeExcluir.Should().BeFalse("quem já entrou se desativa, para a auditoria continuar dizendo quem era quem");
@@ -198,5 +198,33 @@ public class AcessosNaTelaTests
     {
         AcessosNaTela.AjudaDaSenha(novo: true).Should().Be($"Mínimo de {HashSenha.TamanhoMinimoSenha} caracteres.");
         AcessosNaTela.AjudaDaSenha(novo: false).Should().Be("Deixe em branco para manter a senha atual.");
+    }
+    [Fact]
+    public void Mapa_dos_perfis_traz_todo_perfil_com_os_assuntos_do_formulario()
+    {
+        var mapa = AcessosNaTela.MapaDosPerfis();
+        var assuntos = AcessosNaTela.Grupos().Select(g => g.Assunto).ToList();
+
+        mapa.Select(m => m.Perfil).Should().Equal(Enum.GetValues<PerfilAcesso>());
+        mapa.Should().OnlyContain(m => m.Alcances.Select(a => a.Assunto).SequenceEqual(assuntos));
+    }
+
+    [Fact]
+    public void Mapa_dos_perfis_conta_pelo_padrao_e_separa_o_dado_de_saude()
+    {
+        var mapa = AcessosNaTela.MapaDosPerfis().ToDictionary(m => m.Perfil);
+
+        // A direção tem tudo; o balcão não lê prontuário (parcela 49).
+        mapa[PerfilAcesso.Gerente].Alcances.Should().OnlyContain(a => a.Rotulo == "Tudo");
+        var clinicoDaRecepcao = mapa[PerfilAcesso.Recepcao].Alcances.Single(a => a.Assunto == "Clínico (dado sensível)");
+        clinicoDaRecepcao.Tem.Should().Be(0);
+        clinicoDaRecepcao.Rotulo.Should().Be("—");
+
+        var agenda = mapa[PerfilAcesso.Recepcao].Alcances.Single(a => a.Assunto == "Agenda e balcão");
+        agenda.Rotulo.Should().Be("Tudo");
+        agenda.Detalhe.Should().Contain(PerfisAcesso.Rotular(Permissao.EditarAgenda));
+
+        var parcial = new AlcanceDoPerfil("X", 2, 5, "a · b");
+        parcial.Rotulo.Should().Be("2 de 5");
     }
 }

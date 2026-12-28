@@ -5,7 +5,7 @@ namespace Clinica.Application.Modelos;
 // ==================== BI (feature 12) ====================
 
 /// <summary>Quantos atendimentos um pagador (convênio, ou "Particular") teve no período, e quantos pacientes.</summary>
-public sealed record AtendidosPorPagador(string Pagador, bool Particular, int Atendidos, int Pacientes);
+public sealed record AtendidosPorPagador(string Pagador, bool Particular, int Atendidos, int Pacientes, int Faltas = 0);
 
 /// <summary>
 /// Números da agenda num período. Ocupação e no-show são as duas perguntas que a
@@ -29,6 +29,28 @@ public sealed record IndicadoresAgenda(
     /// Do maior para o menor.
     /// </summary>
     public IReadOnlyList<AtendidosPorPagador> PorPagador { get; init; } = [];
+
+    /// <summary>
+    /// As SESSÕES REALIZADAS do período (D38, dez/2026), pela leitura única das telas da gestão
+    /// (<c>ProducaoPeloAtendimento.SessoesAsync</c>): o mesmo número da DRE, da Margem e do Repasse do mês.
+    /// <see cref="Atendidos"/> continua sendo o horário realizado na AGENDA (o funil de faltas e a ocupação).
+    /// Nulo quando a leitura não foi pedida.
+    /// </summary>
+    public int? SessoesRealizadas { get; init; }
+
+    /// <summary>O número de "Sessões realizadas" que a Mesa e os Indicadores mostram: a leitura única, quando lida.</summary>
+    public int SessoesNaTela => SessoesRealizadas ?? Atendidos;
+
+    /// <summary>Das <see cref="SessoesRealizadas"/>, as que não têm horário com profissional na agenda (D38).</summary>
+    public int SessoesSemHorario { get; init; }
+
+    /// <summary>O que a tela diz da diferença para a agenda (D38): "4 sem horário na agenda", ou nada.</summary>
+    public string? NotaSemHorario => SessoesSemHorario switch
+    {
+        0 => null,
+        1 => "1 sem horário na agenda",
+        var n => $"{n} sem horário na agenda"
+    };
 
     /// <summary>Horários que chegaram ao fim: atendidos + faltas (o denominador honesto do no-show).</summary>
     public int Fechados => Atendidos + Faltas;

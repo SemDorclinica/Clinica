@@ -95,9 +95,12 @@ public sealed class DinheiroNaTelaTests : IDisposable
     {
         var com = new ResultadoPorCompetencia(2026, 10, 0, 0, 0, 0, 0, 3, 1);
         DinheiroNaTela.ProducaoSemValor(com).Should()
-            .Be("3 guias baixadas e 1 sessão particular do mês ainda sem valor lançado — ficam fora deste número, que está abaixo do real.");
+            .Be("3 atendimentos de convênio e 1 atendimento particular do mês ainda sem valor lançado — ficam fora deste número, que está abaixo do real.");
 
-        var sem = com with { GuiasSemReceita = 0, SessoesParticularesSemReceita = 0 };
+        DinheiroNaTela.ProducaoSemValor(com with { SessoesParticularesSemReceita = 0, AtendimentosDeConvenioSemValor = 1 }).Should()
+            .Be("1 atendimento de convênio do mês ainda sem valor lançado — fica fora deste número, que está abaixo do real.");
+
+        var sem = com with { AtendimentosDeConvenioSemValor = 0, SessoesParticularesSemReceita = 0 };
         DinheiroNaTela.ProducaoSemValor(sem).Should().BeNull();
     }
 
@@ -112,15 +115,17 @@ public sealed class DinheiroNaTelaTests : IDisposable
     }
 
     [Fact]
-    public void A_nota_da_mesa_diz_o_a_receber_e_a_producao_sem_valor()
+    public void A_nota_do_resultado_diz_a_margem_e_os_atendimentos_sem_preco()
     {
-        MesaDaDirecaoNaTela.NotaDaCompetencia(null).Should().Be("não pôde ser lido agora");
-        MesaDaDirecaoNaTela.NotaDaCompetencia(new ResultadoPorCompetencia(2026, 10, 0, 5_430m, 0, 0, 0, 2, 1))
-            .Should().Be("inclui R$ 5.430 a receber · 3 atendimentos sem valor lançado");
-        MesaDaDirecaoNaTela.NotaDaCompetencia(new ResultadoPorCompetencia(2026, 10, 0, 0, 0, 0, 0, 0, 0))
-            .Should().Be("nada do mês a receber");
-        MesaDaDirecaoNaTela.NotaDaCompetencia(new ResultadoPorCompetencia(2026, 10, 0, 0, 0, 0, 0, null, 0))
-            .Should().Be("nada do mês a receber · produção sem valor não conferida");
+        MesaDaDirecaoNaTela.NotaDoResultado(null).Should().Be("não pôde ser lido agora");
+        MesaDaDirecaoNaTela.NotaDoResultado(new DreGerencial(2026, 10, 10_000m, 40, 3, 4_000m, 3_500m))
+            .Should().Be("margem de 25% · 3 atendimentos sem preço fora da conta");
+        MesaDaDirecaoNaTela.NotaDoResultado(new DreGerencial(2026, 10, 10_000m, 40, 0, 4_000m, 3_500m))
+            .Should().Be("margem de 25%");
+        MesaDaDirecaoNaTela.NotaDoResultado(new DreGerencial(2026, 10, 0m, 0, 1, 0m, 900m))
+            .Should().Be("sem receita no mês · 1 atendimento sem preço fora da conta");
+        MesaDaDirecaoNaTela.NotaDoResultado(new DreGerencial(2026, 10, 0m, 0, 0, 0m, 0m))
+            .Should().Be("nada lançado no mês ainda");
     }
 
     // ==================== Projeção (pura) ====================
@@ -163,7 +168,7 @@ public sealed class DinheiroNaTelaTests : IDisposable
         p.AtrasadoAPagar.Should().Be(150m);
         p.AtrasadoAReceber.Should().Be(97m);
         p.SemData.Should().HaveCount(2);
-        p.SemData.Single(x => x.Tipo == TipoLancamento.Entrada).Origem.Should().Be(OrigemDaParcela.GuiaAReceber);
+        p.SemData.Single(x => x.Tipo == TipoLancamento.Entrada).Origem.Should().Be(OrigemDaParcela.ConvenioAReceber);
         p.SemDataAPagar.Should().Be(50m);
 
         // A fixa de ontem não é inventada como atrasada: o molde não diz que ela venceu sem pagar.
@@ -186,7 +191,7 @@ public sealed class DinheiroNaTelaTests : IDisposable
             .Be("Conta fixa (todo mês) ainda não gerada · vence 10/11 · valor do molde");
         parcelas.Single(x => x.Origem == OrigemDaParcela.Cartao).Procedencia.Should()
             .Be("Cartão · Stone · 4 vendas · bruto R$ 1.000,00, taxa R$ 30,00 · previsto para 27/10");
-        p.SemData.Single().Procedencia.Should().Be("Receita de guia a receber · baixada em 30/09 · o convênio não prometeu data");
+        p.SemData.Single().Procedencia.Should().Be("Receita de convênio a receber · lançada em 30/09 · o convênio não prometeu data");
     }
 
     [Fact]
@@ -221,8 +226,45 @@ public sealed class DinheiroNaTelaTests : IDisposable
         c.ReceitaRecebida.Should().Be(300m);
         c.ReceitaAReceber.Should().Be(500m);
         c.Despesas.Should().Be(0m);
-        c.GuiasSemReceita.Should().Be(0);
+        c.AtendimentosDeConvenioSemValor.Should().Be(0);
         c.SessoesParticularesSemReceita.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Producao_sem_valor_conta_atendimentos_e_a_baixa_da_guia_nao_muda_a_conta()
+    {
+        var atendimentos = new AtendimentoService(_repo);
+        async Task<Atendimento> AtendeAsync(string codigo, Convenio familia)
+        {
+            var paciente = new Paciente { Nome = $"P {codigo} {Guid.NewGuid():N}", Convenio = familia, ConvenioCodigo = codigo };
+            await _repo.AdicionarPacienteAsync(paciente);
+            await _repo.SalvarAsync();
+            var r = await atendimentos.LancarAsync(paciente.Id, new DateOnly(2026, 10, 5), ModalidadeAtendimento.AcupunturaSimples);
+            return r.Atendimento;
+        }
+        var unimed = await AtendeAsync("Unimed", Convenio.UnimedPadrao);
+        await AtendeAsync("Unimed", Convenio.UnimedPadrao);
+        await AtendeAsync("Amil", Convenio.Amil);
+        var servico = new ResultadoMensalService(_repo);
+
+        (await servico.CompetenciaDoMesAsync(2026, 10)).AtendimentosDeConvenioSemValor.Should().Be(3);
+
+        // Baixar a guia não dá valor a ninguém: a conta é do atendimento e do dinheiro.
+        foreach (var c in unimed.Codigos) { c.Status = StatusCodigo.Baixado; c.DataBaixa = new DateOnly(2026, 10, 6); }
+        await _repo.SalvarAsync();
+        (await servico.CompetenciaDoMesAsync(2026, 10)).AtendimentosDeConvenioSemValor.Should().Be(3);
+
+        // O convênio registrou o pagamento do mês (Demonstrativos): os atendimentos dele têm valor.
+        // O "Unimed" entra no catálogo: o pagamento recusa o código que ele não conhece (D67).
+        _db.Convenios.Add(new ConvenioCadastro { Codigo = "Unimed", Nome = "Unimed Costa do Sol", Familia = Convenio.UnimedPadrao, Ativo = true });
+        await _db.SaveChangesAsync();
+        var financeiro = new FinanceiroService(_repo);
+        await new DemonstrativosService(_repo, new PrecoConvenioService(_repo),
+                new PrevisaoDeRecebimentoService(_repo, new PrecoConvenioService(_repo), new ParametrosService(_repo)), financeiro)
+            .RegistrarPagamentoAsync("Unimed", new DateOnly(2026, 10, 1), Hoje, 200m, null, "gerente", Hoje);
+        var c1 = await servico.CompetenciaDoMesAsync(2026, 10);
+        c1.AtendimentosDeConvenioSemValor.Should().Be(1);
+        DinheiroNaTela.ProducaoSemValor(c1).Should().StartWith("1 atendimento de convênio do mês ainda sem valor lançado");
     }
 
     [Fact]
@@ -242,7 +284,7 @@ public sealed class DinheiroNaTelaTests : IDisposable
         parcelas.Should().HaveCount(3);
         parcelas.Count(x => x.Origem == OrigemDaParcela.ContaLancada).Should().Be(1);
         parcelas.Count(x => x.Origem == OrigemDaParcela.ContaFixaNaoGerada).Should().Be(2);
-        p.SemData.Should().ContainSingle(x => x.Origem == OrigemDaParcela.GuiaAReceber && x.Valor == 800m);
+        p.SemData.Should().ContainSingle(x => x.Origem == OrigemDaParcela.ConvenioAReceber && x.Valor == 800m);
         luz.Id.Should().BeGreaterThan(0);
     }
 
@@ -257,5 +299,14 @@ public sealed class DinheiroNaTelaTests : IDisposable
         var lista = await _repo.PrevistosSemVencimentoAsync();
 
         lista.Select(l => l.Descricao).Should().Equal("Sem data");
+    }
+
+    [Fact]
+    public void D167_as_duas_respostas_a_quanto_vou_receber_dizem_o_que_contam()
+    {
+        // A projeção não conta os convênios pela tabela e diz onde eles estão.
+        DinheiroNaTela.ConveniosFicamNaMesa.Should().Contain("convênios do mês pela tabela").And.Contain("Previsão de recebimento da Mesa");
+        // A previsão da Visão geral conta tudo, convênio incluído, e diz isso.
+        NumerosDaDirecao.Previsao.Should().Contain("convênios pelo prazo de pagamento").And.Contain("depósitos de cartão");
     }
 }

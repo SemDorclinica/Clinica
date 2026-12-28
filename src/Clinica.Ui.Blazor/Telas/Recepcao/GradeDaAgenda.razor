@@ -67,7 +67,7 @@
         </label>
         <label class="rg-campo rg-curto">
             <span class="campo-rotulo">Duração (min)</span>
-            <input class="campo" inputmode="numeric" maxlength="3" aria-label="Duração para consultar vagas" value="@_duracao" @oninput="TrocarDuracao" />
+            <input class="campo" inputmode="numeric" maxlength="3" aria-label="Duração para consultar vagas" @bind:get="_duracao" @bind:set="TrocarDuracao" @bind:event="oninput" />
         </label>
         <label class="rg-campo">
             <span class="campo-rotulo">Sala</span>
@@ -143,7 +143,7 @@
                 <div class="rg-busca-linha">
                     <label class="busca rg-campo-busca">
                         <Icone Nome="busca" />
-                        <input class="campo" type="search" placeholder="Digite o nome do paciente" aria-label="Buscar paciente pelo nome" value="@_filtro.Busca" @oninput="Buscar" maxlength="80" />
+                        <input class="campo" type="search" placeholder="Digite o nome do paciente" aria-label="Buscar paciente pelo nome" @bind:get="_filtro.Busca" @bind:set="Buscar" @bind:event="oninput" maxlength="80" />
                     </label>
                     <select class="campo rg-combo" aria-label="Filtrar por modalidade" value="@(_filtro.Modalidade ?? AgendaDoDiaNaTela.TodasModalidades)" @onchange="FiltrarModalidade">
                         @foreach (var nomeMod in _recorte.Modalidades) { <option value="@nomeMod">@nomeMod</option> }
@@ -165,7 +165,7 @@
                     @{ var (nVencidos, nEmBreve) = GradeDaAgendaNaTela.ContagemDeVencidos(_leitura, _recorte.Visiveis); }
                     @if (nVencidos > 0)
                     {
-                        <span class="selo tom-vencido" title="Horários com guia ou consulta vencida — o cartão inteiro fica em azul neon"><i class="vencido-marca" aria-hidden="true">!</i>Vencidos <b>@nVencidos</b></span>
+                        <span class="selo tom-vencido" title="Horários com consulta vencida — o cartão inteiro fica em azul neon"><i class="vencido-marca" aria-hidden="true">!</i>Vencidos <b>@nVencidos</b></span>
                     }
                     @if (nEmBreve > 0)
                     {
@@ -232,7 +232,7 @@
                                             @if (!string.IsNullOrEmpty(col.Fechamentos)) { <span class="rg-fechado" title="Fechado neste dia: @col.Fechamentos">@col.Fechamentos</span> }
                                             @if (GradeDaAgendaNaTela.VencidosNaColuna(_leitura, col, _recorte.Visiveis) is > 0 and var naColuna)
                                             {
-                                                <span class="rg-col-vencidos" title="Horários desta coluna com guia ou consulta vencida">@naColuna vencido@(naColuna == 1 ? "" : "s")</span>
+                                                <span class="rg-col-vencidos" title="Horários desta coluna com consulta vencida">@naColuna vencido@(naColuna == 1 ? "" : "s")</span>
                                             }
                                         </header>
                                         <div class="rg-linha" style="height:@Px(_grade.Altura)">
@@ -243,7 +243,7 @@
                                                     var pode = PodeMarcarNoVao(cel);
                                                     <button type="button" class="rg-vao @(b.Disponivel ? "disponivel" : null) @(b.Bloqueado ? "bloqueado" : null)"
                                                             style="@Posicao(b)" disabled="@(!pode)"
-                                                            title="@(pode ? cel.DicaDoVao : b.Detalhe ?? b.Rotulo)" @onclick="() => AgendarNaFaixaAsync(cel)">
+                                                            title="@(pode ? cel.DicaDoVao : b.Detalhe ?? b.Rotulo)" aria-label="@b.NomeAcessivel" @onclick="() => AgendarNaFaixaAsync(cel)">
                                                         <span>@b.Rotulo</span>
                                                     </button>
                                                 }
@@ -251,7 +251,7 @@
                                                 {
                                                     var selosVencido = GradeDaAgendaNaTela.SelosDeVencido(_leitura, c.AgendamentoId);
                                                     var dicaDoCartao = GradeDaAgendaNaTela.DicaDoCartao(selosVencido, c.Contexto);
-                                                    var rotuloDoCartao = GradeDaAgendaNaTela.RotuloDoCartao(c.Paciente, selosVencido)
+                                                    var rotuloDoCartao = GradeDaAgendaNaTela.RotuloDoCartao(c.Paciente, selosVencido, c.Situacao)
                                                         + (c.SeloDoCasal is { } casalNoRotulo ? $" · {casalNoRotulo}" : null); // a marca •• é só visual: o leitor de tela ouve o casal aqui
                                                     <div class="rg-bloco" style="@Posicao(b)" @key="c.AgendamentoId">
                                                         @* VENCIDO (dez/2026): o cartão INTEIRO em neon — é o que se vê no cartão
@@ -275,13 +275,13 @@
                                                                 {
                                                                     <span class="rg-selos">
                                                                         @if (c.EhEncaixe) { <span class="rg-selo">Encaixe</span> }
-                                                                        @if (c.ParticularApesarDoConvenio) { <span class="rg-selo" title="Horário particular: a ficha tem convênio, mas esta sessão não gera guia — a cobrança é no caixa">Particular</span> }
+                                                                        @if (c.ParticularApesarDoConvenio) { <span class="rg-selo" title="Horário particular: a ficha tem convênio, mas esta sessão é cobrada no caixa">Particular</span> }
                                                                         @if (c.SeloDoCasal is { } seloCasal) { <span class="rg-selo" title="@c.DicaDoCasal">@seloCasal</span> }
                                                                         @if (c.SeloDaInfertilidade is { } seloInfertilidade) { <span class="rg-selo" title="@c.DicaDaInfertilidade">@seloInfertilidade</span> }
                                                                         @if (c.NaoConfirmou) { <span class="rg-selo" title="Avisado na rodada de confirmação e ainda sem resposta">Não confirmou</span> }
                                                                         @if (c.NaoVem) { <span class="rg-selo perigo" title="O paciente respondeu que não vem — ligue para remarcar e libere o horário">Não vem — remarcar</span> }
                                                                         @if (c.PediuCancelar) { <span class="rg-selo perigo" title="O paciente pediu pelo WhatsApp para cancelar — aceite o cancelamento na aba Dia ou na janela do horário">Pediu para cancelar</span> }
-                                                                        @if (c.EhRetornoDoSegundoCodigo) { <span class="rg-selo neutro" title="Legado: guia não é atendimento — pode apagar">2º código</span> }
+                                                                        @if (c.EhRetornoDoSegundoCodigo) { <span class="rg-selo neutro" title="Legado: retorno antigo marcado sem atendimento, pode apagar">2º código</span> }
                                                                     </span>
                                                                 }
                                                             }
@@ -342,7 +342,7 @@
 @if (_horarioAberto is { } horario)
 {
     <HorarioDaAgendaForm AgendamentoId="horario" AoFechar="() => _horarioAberto = null" AoMudou="() => CarregarAsync()" AoVagou="ApontarEspera"
-                         Vencido="@_leitura?.Vencidos.Do(horario)" PrazoGuiaDias="@(_leitura?.Vencidos.PrazoGuiaDias ?? AvisosDeVencido.DiasGuiaVencidaPadrao)" />
+                         Vencido="@_leitura?.Vencidos.Do(horario)" />
 }
 @if (_marcando is { } marc)
 {
@@ -581,7 +581,7 @@
             }
             if (g != _geracao || Descartada) return;
 
-            // O VENCIDO (dez/2026): guia além do prazo e consulta vencida ou para vencer, numa
+            // O VENCIDO (dez/2026): consulta vencida ou para vencer, numa
             // leitura só para o período inteiro (a consulta é a mesma de nov/2026). Falhar não
             // derruba a grade e não some em silêncio: a faixa diz que não conferiu.
             var vencidos = VencidosDosHorarios.Nenhum;
@@ -591,12 +591,12 @@
                 {
                     using var escopo = Escopo();
                     vencidos = await ActivatorUtilities.CreateInstance<LeituraDeVencidos>(escopo.ServiceProvider)
-                        .NosHorariosAsync(tHorarios.Result, Hoje);
+                        .NosHorariosAsync(tHorarios.Result);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     Clinica.Application.Diagnostico.Registrar("Recepção — vencidos da agenda não puderam ser conferidos", ex);
-                    vencidos = VencidosDosHorarios.Nenhum with { GuiasVerificadas = false, ConsultasVerificadas = false };
+                    vencidos = VencidosDosHorarios.Nenhum with { ConsultasVerificadas = false };
                 }
             }
             IReadOnlyDictionary<int, StatusConsultaPaciente> consultas = vencidos.PorHorario
@@ -838,14 +838,15 @@
         InvalidarVagas();
     }
 
-    private void TrocarDuracao(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void TrocarDuracao(string? duracao)
     {
-        _duracao = e.Value?.ToString() ?? string.Empty;
+        _duracao = duracao ?? string.Empty;
         InvalidarVagas();
         Remontar();
     }
 
-    private void Buscar(ChangeEventArgs e) { _filtro = _filtro with { Busca = e.Value?.ToString() ?? string.Empty }; Recortar(); }
+    private void Buscar(string? busca) { _filtro = _filtro with { Busca = busca ?? string.Empty }; Recortar(); }
     private void FiltrarModalidade(ChangeEventArgs e) { _filtro = _filtro with { Modalidade = e.Value?.ToString() }; Recortar(); }
 
     /// <summary>A pílula já marcada não desmarca — "Todos" é a pílula de limpar.</summary>

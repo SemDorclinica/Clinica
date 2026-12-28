@@ -41,9 +41,51 @@ public static class PrecosConvenioNaTela
 
     public const string Cadastrado = "Preço cadastrado — a conciliação já vai propor esse valor.";
 
-    public const string Atualizado = "Preço atualizado. Vale para as guias novas; o que já foi lançado não muda.";
+    public const string Atualizado = "Preço atualizado. Vale para os atendimentos novos; o que já foi lançado não muda.";
 
     public const string Excluido = "Preço excluído.";
+
+    /// <summary>Preço da sessão inteira da Unimed com eletro (acupuntura + eletro).</summary>
+    public const decimal SessaoComEletro = 350.00m;
+
+    /// <summary>
+    /// D125: o valor da sessão inteira com eletro DESTE convênio. Só o da Unimed (Padrão) é conhecido (R$ 350,00);
+    /// para os outros — o Intercâmbio inclusive — o sistema não tem esse número, e o aviso dá só a regra, nunca o
+    /// número da Unimed. A família vem do catálogo (ou do próprio código do embutido); código desconhecido não é Unimed.
+    /// </summary>
+    public static decimal? SessaoComEletroDo(string? convenioCodigo)
+    {
+        var codigo = convenioCodigo?.Trim();
+        if (string.IsNullOrEmpty(codigo)) return null;
+        var familia = CatalogoConvenios.Ativos.FirstOrDefault(e => string.Equals(e.Codigo, codigo, StringComparison.OrdinalIgnoreCase))?.Familia
+                      ?? (Enum.TryParse<Convenio>(codigo, out var embutido) ? embutido : (Convenio?)null);
+        return familia == Convenio.UnimedPadrao ? SessaoComEletro : null;
+    }
+
+    /// <summary>
+    /// O aviso do item eletro: o preço dele é o COMPLEMENTO da sessão (a sessão com eletro DESTE convênio menos a
+    /// acupuntura dele, na vigência que se edita). Sem um dos dois — ou com a acupuntura já maior que a sessão —, mostra
+    /// só a regra, sem números (D125), e cada caso diz o que falta de verdade: mandar cadastrar a acupuntura que já está
+    /// na tabela fazia a pessoa voltar atrás de um preço que existe (D212).
+    /// </summary>
+    public static string AvisoDoComplementoDaEletro(string? convenioCodigo, decimal? precoDaAcupuntura)
+    {
+        const string regra = "O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro menos o da acupuntura deste convênio. ";
+        const string nunca = "Nunca cadastre aqui o valor da sessão inteira.";
+        if (precoDaAcupuntura is not > 0)
+            return regra + "Cadastre primeiro o preço da acupuntura. " + nunca;
+        if (SessaoComEletroDo(convenioCodigo) is not { } sessao)
+            return regra + "A acupuntura já está na tabela; o sistema não tem o valor da sessão com eletro deste convênio: " +
+                           "confirme esse valor com a operadora e desconte a acupuntura. " + nunca;
+        if (precoDaAcupuntura >= sessao)
+            return regra + "O preço da acupuntura na tabela já alcança o da sessão com eletro: confira o preço da acupuntura antes. " + nunca;
+        var acup = precoDaAcupuntura.Value;
+        var complemento = sessao - acup;
+        return $"O preço do item eletro é o COMPLEMENTO da sessão: o valor da sessão com eletro ({sessao.ToString("C", PtBr)}) " +
+               $"menos o da acupuntura deste convênio ({acup.ToString("C", PtBr)}) = {complemento.ToString("C", PtBr)}. " +
+               $"Nunca cadastre os {sessao.ToString("C", PtBr)} inteiros aqui: a sessão passaria a valer " +
+               $"{(sessao + acup).ToString("C", PtBr)} e o repasse e a previsão inflam.";
+    }
 
     public static LinhaDePrecoConvenio LinhaDe(PrecoConvenio p, DateOnly hoje) => new(
         PrecoId: p.Id,
@@ -112,8 +154,8 @@ public static class PrecosConvenioNaTela
         return todas.Count == 0
             ? "Nenhum preço cadastrado — a conciliação continua pedindo o valor digitado."
             : filtroAtivo
-                ? $"{noFiltro} de {todas.Count} preço(s) no filtro · {vigentes} valendo hoje no total."
-                : $"{noFiltro} preço(s) cadastrado(s) · {vigentes} valendo hoje.";
+                ? $"{noFiltro} de {Plural.Contar(todas.Count, "preço", "preços")} no filtro · {vigentes} valendo hoje no total."
+                : $"{Plural.Contar(noFiltro, "preço cadastrado", "preços cadastrados")} · {vigentes} valendo hoje.";
     }
 
     /// <summary>"Não há preço" e "nenhum bate com o filtro" são respostas diferentes.</summary>
@@ -124,9 +166,9 @@ public static class PrecosConvenioNaTela
     /// <summary>A pergunta de excluir: excluir é para o que foi cadastrado ERRADO; o resto se ENCERRA pela vigência.</summary>
     public static string PerguntaDeExcluir(LinhaDePrecoConvenio linha)
         => $"Apagar o preço de {linha.Convenio} ({linha.Descricao})? Se ele já propôs "
-           + "valor a alguma guia, prefira ENCERRAR pela vigência: os lançamentos guardam "
+           + "valor a algum atendimento, prefira ENCERRAR pela vigência: os lançamentos guardam "
            + "o valor copiado, mas apagar a linha apaga a explicação de por que aquela "
-           + "guia valeu aquilo.";
+           + "atendimento valeu aquilo.";
 
     // ---------------------------------------------------------------- formulário
 
@@ -135,10 +177,16 @@ public static class PrecosConvenioNaTela
     /// preço quando ele foi desligado depois. O WPF oferecia só os ativos, e o preço de uma
     /// operadora desligada abria com o convênio em branco e recusava o Salvar ("Escolha o
     /// convênio"), sem jeito de corrigir nem de encerrar a vigência dele.
+    ///
+    /// D127: com <paramref name="soQuemGeraGuia"/> (o formulário de PREÇO), só o convênio que gera guia, como a aba
+    /// Prazos: o preço do Particular e do "A definir" nunca é usado (a sessão deles nasce com o código Não aplicável).
+    /// A Regra de repasse não passa o filtro: lá o Particular faz sentido. O do próprio preço continua oferecido.
     /// </summary>
     public static IReadOnlyList<ConvenioCadastro> ConveniosDoFormulario(
-        IEnumerable<ConvenioCadastro> catalogo, string? codigoAtual)
-        => catalogo.Where(c => c.Ativo
+        IEnumerable<ConvenioCadastro> catalogo, string? codigoAtual, bool soQuemGeraGuia = false)
+        => catalogo.Where(c => (c.Ativo
+                                && (!soQuemGeraGuia
+                                    || (c.GeraGuia && !string.Equals(c.Codigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase))))
                                || (codigoAtual is not null
                                    && string.Equals(c.Codigo, codigoAtual, StringComparison.OrdinalIgnoreCase)))
             .ToList();
@@ -161,10 +209,42 @@ public static class PrecosConvenioNaTela
         }
         if (!LeituraDeValores.TentarLerDecimal(valorDigitado, out valor) || valor <= 0m)
         {
-            erro = "Informe quanto a operadora paga por esta guia (ex.: 145,00).";
+            erro = "Informe quanto a operadora paga por este procedimento (ex.: 145,00).";
             return false;
         }
         erro = null;
         return true;
+    }
+
+    // ---------------- Prazos (homologação 21/12/2026) ----------------
+
+    /// <summary>
+    /// O subtítulo da aba Prazos, com a MESMA regra que a Visão geral e a Previsão de recebimento dizem: sem
+    /// prazo, a previsão conta o atendimento como a receber no próprio mês — não "fica em aberto".
+    /// </summary>
+    public const string SubtituloDosPrazos =
+        "Em quantos dias cada operadora paga. Sem prazo informado, a previsão da Mesa conta os atendimentos daquela "
+        + "operadora como a receber no próprio mês.";
+
+    /// <summary>
+    /// A frase acima da lista de prazos. A lista tem TODA operadora ativa que gera guia; a Visão geral só cita a que
+    /// teve atendimento no mês (homologação 21/12/2026: a Mesa dizia 4 sem prazo e esta aba "5 de 5", com o
+    /// "Personalizado", que não teve atendimento). A frase diz as duas contas e nomeia as que a Mesa cita.
+    /// </summary>
+    public static string ResumoDosPrazos(int total, int semPrazo, IReadOnlyList<string> semPrazoComAtendimentoNoMes)
+    {
+        if (semPrazo == 0) return "Todas com prazo informado.";
+        var inicio = $"{semPrazo} de {total} sem prazo.";
+        var k = semPrazoComAtendimentoNoMes.Count;
+        if (k == 0)
+            return $"{inicio} {(semPrazo == 1 ? "Ela não teve" : "Nenhuma delas teve")} atendimento neste mês, e a Visão geral não "
+                   + (semPrazo == 1 ? "a cita." : "as cita.");
+        var nomes = string.Join(", ", semPrazoComAtendimentoNoMes);
+        if (k == semPrazo)
+            return $"{inicio} {(k == 1 ? "Ela teve" : "Todas tiveram")} atendimento neste mês e "
+                   + $"{(k == 1 ? "aparece" : "aparecem")} na Visão geral: {nomes}.";
+        return $"{inicio} {(k == 1 ? "1 teve" : $"{k} tiveram")} atendimento neste mês e "
+               + $"{(k == 1 ? "aparece" : "aparecem")} na Visão geral: {nomes}. "
+               + (semPrazo - k == 1 ? "A outra só entra na Mesa quando tiver atendimento." : "As outras só entram lá quando tiverem atendimento.");
     }
 }

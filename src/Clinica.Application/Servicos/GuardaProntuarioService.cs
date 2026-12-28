@@ -1,6 +1,7 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Prontuario;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -50,7 +51,7 @@ public sealed record SituacaoGuarda(
         // As canceladas aparecem CONTADAS à parte: elas estão sob guarda, e escondê-las
         // contradiria a razão de terem deixado de ser apagadas.
         if (SessoesCanceladas > 0)
-            partes.Add($"{SessoesCanceladas} sessão(ões) cancelada(s), guardada(s)");
+            partes.Add($"{Plural.Contar(SessoesCanceladas, "sessão cancelada, guardada", "sessões canceladas, guardadas")}");
 
         return partes.Count == 0 ? "nada guardado" : string.Join(" · ", partes);
     }

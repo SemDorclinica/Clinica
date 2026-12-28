@@ -56,11 +56,11 @@ public static class RastroDoHorario
                 ? "desfez a chegada (voltou a \"Marcado\")"
                 : "voltou uma etapa da fila" + (d.Length > 0 ? $" ({Antes(d, " — ").Replace("Apagado o carimbo de ", "apagou ", StringComparison.Ordinal)})" : ""),
             "PresencaConfirmada" => "concluiu a sessão",
-            "AtendimentoPreparado" => "lançou o atendimento e as guias",
+            "AtendimentoPreparado" => "lançou o atendimento",
             "SessaoMarcadaParticular" => "passou o horário a PARTICULAR",
             "SessaoVoltouAoConvenio" => "voltou o horário ao convênio",
             "ConfirmacaoReaberta" => "a confirmação do paciente recomeçou na data nova",
-            "InfertilidadeGuiaInterna" => "trocou a guia interna da infertilidade",
+            "InfertilidadeGuiaInterna" => "trocou a classificação da infertilidade",
             "CasalFormado" => "formou o casal",
             "CasalDesfeito" => "desfez o casal",
             "CasalSeparado" => "separou o casal" + (d.Length > 0 ? $" ({Depois(d, "— ").Split(';')[0].Trim()})" : ""),

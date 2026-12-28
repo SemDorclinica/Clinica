@@ -1,0 +1,11 @@
+@* A regra de um número, a um toque (dez/2026): o title do cartão não abre no celular. O texto vem do catálogo
+   NumerosDaDirecao, uma frase por número, igual em toda tela da Direção. *@
+<div class="explica">
+    <button type="button" class="link explica-botao" aria-expanded="@(_aberta ? "true" : "false")" @onclick="() => _aberta = !_aberta">@(_aberta ? "Fechar explicação" : "Como é contado")</button>
+    @if (_aberta) { <p class="explica-texto">@Texto</p> }
+</div>
+
+@code {
+    private bool _aberta;
+    [Parameter, EditorRequired] public string Texto { get; set; } = string.Empty;
+}

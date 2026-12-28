@@ -84,14 +84,17 @@ public sealed class SessaoDaConexao
 public sealed class AtividadeComSessao(SessaoDaConexao conexao, IServiceScopeFactory escopos, TimeProvider relogio)
     : CircuitHandler
 {
+    private readonly FilaDaConexao _fila = new();
+
     public override Func<CircuitInboundActivityContext, Task> CreateInboundActivityHandler(
         Func<CircuitInboundActivityContext, Task> next)
-        => async contexto =>
+        => contexto => _fila.ExecutarAsync(AindaValeAsync, async () =>
         {
-            if (!await AindaValeAsync()) return;
+            // Revogada enquanto esta esperava a vez (o Sair estava logo à frente): não chega à tela.
+            if (conexao.Encerrada) return;
             using (SessaoUsuario.UsarNesteFluxo(() => conexao.Sessao))
                 await next(contexto);
-        };
+        });
 
     private async Task<bool> AindaValeAsync()
     {
@@ -101,5 +104,44 @@ public sealed class AtividadeComSessao(SessaoDaConexao conexao, IServiceScopeFac
         if (agora - conexao.UltimaConferencia < SessaoDaConexao.IntervaloDeConferencia) return true;
         using var escopo = escopos.CreateScope();
         return await conexao.ReconferirAsync(escopo.ServiceProvider.GetRequiredService<SessaoDoPortalNaGestao>(), agora);
+    }
+}
+
+/// <summary>
+/// As atividades da conexão COMEÇAM na ordem em que chegaram (homologação de 22/12/2026). A conferência da sessão
+/// é uma ida ao banco, e cada atividade fazia a sua por conta própria: a que voltasse primeiro passava na frente.
+/// Quem digitava depressa "Carga 35" podia ter o "35" tratado ANTES do "3" — o campo mostrava o texto inteiro e o
+/// servidor ficava com o de antes, na busca e no que se grava. As conferências continuam em paralelo; só o começo
+/// espera a vez. O fim não: uma atividade demorada não segura a tecla seguinte.
+/// </summary>
+public sealed class FilaDaConexao
+{
+    private readonly object _trava = new();
+    private Task _anteriorComecou = Task.CompletedTask;
+
+    public async Task ExecutarAsync(Func<Task<bool>> conferir, Func<Task> atividade)
+    {
+        var comecou = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task anterior;
+        lock (_trava)
+        {
+            anterior = _anteriorComecou;
+            _anteriorComecou = comecou.Task;
+        }
+
+        Task execucao;
+        try
+        {
+            var conferencia = conferir();
+            await anterior;
+            if (!await conferencia) return;
+            execucao = atividade();
+        }
+        finally
+        {
+            // Recusada ou com falha na conferência, a vez passa do mesmo jeito: a conexão nunca trava.
+            comecou.SetResult();
+        }
+        await execucao;
     }
 }

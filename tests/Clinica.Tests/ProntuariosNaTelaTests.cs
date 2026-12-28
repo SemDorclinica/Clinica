@@ -33,8 +33,8 @@ public class ProntuariosNaTelaTests
     public void O_resumo_diz_que_esta_filtrado()
     {
         var desde = new DateOnly(2026, 9, 1);
-        Assert.StartsWith("1 de 3 registro(s)", ProntuariosNaTela.Resumo(3, 1, true, desde));
-        Assert.StartsWith("3 registro(s)", ProntuariosNaTela.Resumo(3, 3, false, desde));
+        Assert.StartsWith("1 de 3 registros", ProntuariosNaTela.Resumo(3, 1, true, desde));
+        Assert.StartsWith("3 registros", ProntuariosNaTela.Resumo(3, 3, false, desde));
         Assert.EndsWith("desde 01/09/2026", ProntuariosNaTela.Resumo(3, 3, false, desde));
     }
 

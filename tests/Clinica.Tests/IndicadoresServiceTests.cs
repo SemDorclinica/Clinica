@@ -336,4 +336,21 @@ public class IndicadoresServiceTests : IDisposable
         _conn.Dispose();
         GC.SuppressFinalize(this);
     }
+
+    [Fact]
+    public async Task PorConvenio_ContaAsFaltasDoMesmoPagador_SemContarCancelamento()
+    {
+        var paciente = await CriarPacienteAsync();
+        await MarcarAsync(paciente.Id, Inicio, StatusAgendamento.Realizado, hora: 8);
+        await MarcarAsync(paciente.Id, Inicio, StatusAgendamento.Realizado, hora: 9);
+        await MarcarAsync(paciente.Id, Inicio, StatusAgendamento.Faltou, hora: 10);
+        await MarcarAsync(paciente.Id, Inicio, StatusAgendamento.Cancelado, hora: 11);
+
+        var painel = await _indicadores.GerarAsync(Inicio, Fim);
+
+        // A taxa de falta de cada convênio sai desta mesma linha: mesmo pagador, mesmo recorte.
+        var linha = painel.Agenda.PorPagador.Should().ContainSingle().Subject;
+        linha.Atendidos.Should().Be(2);
+        linha.Faltas.Should().Be(1);
+    }
 }

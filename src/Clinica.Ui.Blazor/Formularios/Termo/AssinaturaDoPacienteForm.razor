@@ -91,7 +91,7 @@
                     {
                         <div class="assin-a1-linha">
                             <input class="campo" maxlength="120" placeholder="Alérgico a quê? Só o agente (ex.: dipirona)"
-                                   value="@_coleta.NovaAlergia" @oninput="e => _coleta.NovaAlergia = e.Value?.ToString() ?? string.Empty" />
+                                   @bind="_coleta.NovaAlergia" @bind:event="oninput" />
                             <button type="button" class="botao contorno-perigo" @onclick="_coleta.RegistrarAlergiaAsync">Registrar alergia</button>
                         </div>
                         <p class="secundario">O registro vai para a lista de problemas do paciente — é ela que alerta o médico e a enfermagem em toda prescrição, hoje e nas próximas vezes.</p>
@@ -104,7 +104,7 @@
                 <div class="assin-a1-linha">
                     <Campo Rotulo="Documento conferido" Classe="assin-documento">
                         <input class="campo" maxlength="80" placeholder="ex.: CPF 123.456.789-00 ou RG 12.345.678"
-                               value="@_coleta.DocumentoConferido" @oninput="e => _coleta.DocumentoConferido = e.Value?.ToString() ?? string.Empty" />
+                               @bind="_coleta.DocumentoConferido" @bind:event="oninput" />
                     </Campo>
                     <button type="button" class="botao" @onclick="LimparAsync">Limpar assinatura</button>
                 </div>

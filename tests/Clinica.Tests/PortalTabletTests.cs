@@ -55,6 +55,99 @@ public sealed class PortalTabletTests : IDisposable
         return new(Guid.NewGuid(),c.ConteudoHash,d.Itens.ToDictionary(i=>i.Ordem,i=>(string?)(i.Codigo==RespostaDeclaracao.CodigoAlergiasTablet?alergia:"Sim")),alergia=="Sim"?"Relato fictício":null,Convert.ToBase64String(Png()),true);
     }
 
+    private const long Hora=3_600_000,Dia=24*Hora;
+    private PortalTabletService Servico(DuracaoDaSessao duracao,ClinicaDbContext? outro=null)
+    {
+        var banco=outro ?? db;var r=new ClinicaRepositorio(banco);
+        return new(banco,r,new(r,new(r),new(r)),new(r),pdf,new(r),new([1,2]),relogio,duracao);
+    }
+    private Task<SessaoTablet> Gravada(string token) => db.SessoesTablet.AsNoTracking().SingleAsync(x=>x.Id==ContratoTablet.Hash(token));
+
+    [Fact] public void So_a_homologacao_recebe_a_sessao_longa()
+    {
+        Assert.Equal((TimeSpan.FromHours(2),false),(DuracaoDaSessao.Padrao.Total,DuracaoDaSessao.Padrao.RenovaComUso));
+        Assert.Equal(DuracaoDaSessao.Padrao,DuracaoDaSessao.Do(false,null));
+        Assert.Equal(DuracaoDaSessao.Padrao,DuracaoDaSessao.Do(false,30)); // configurada por engano: ignorada
+        Assert.Equal(DuracaoDaSessao.Padrao,DuracaoDaSessao.Do(true,0));   // desligada na própria homologação
+        Assert.Equal(new(TimeSpan.FromDays(30),true),DuracaoDaSessao.Do(true,null));
+        Assert.Equal(new(TimeSpan.FromDays(7),true),DuracaoDaSessao.Do(true,7));
+        Assert.Equal(new(TimeSpan.FromDays(90),true),DuracaoDaSessao.Do(true,9999));
+    }
+
+    [Fact] public async Task No_padrao_a_sessao_dura_2_horas_e_o_uso_nao_renova()
+    {
+        await Preparar();var e=await svc.EntrarAsync(usuario,"outro",null,default);
+        var prazo=svc.Agora+2*Hora;Assert.Equal(prazo,e.Sessao.ExpiraEm);
+        relogio.Adiantar(7000);
+        Assert.Equal(prazo,await svc.RenovarAsync(await svc.AutorizarAsync(e.Token,"outro",true,default),default));
+        Assert.Equal(prazo,(await Gravada(e.Token)).ExpiraEm);
+        relogio.Adiantar(200);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>svc.AutorizarAsync(e.Token,"outro",true,default));
+    }
+
+    [Fact] public async Task Sessao_longa_renova_com_uma_hora_de_uso_inclusive_a_aberta_na_versao_anterior()
+    {
+        await Preparar();var longa=Servico(DuracaoDaSessao.Do(true,null));
+        var antiga=await svc.EntrarAsync(usuario,"outro",null,default); // 2 h fixas
+        Assert.Equal(svc.Agora+30*Dia,await longa.RenovarAsync(antiga.Sessao,default));
+        var nova=await longa.EntrarAsync(usuario,"terceiro",null,default);var prazo=svc.Agora+30*Dia;
+        Assert.Equal(prazo,nova.Sessao.ExpiraEm);
+        relogio.Adiantar(3500); // menos de uma hora consumida: nenhuma gravação
+        Assert.Equal(prazo,await longa.RenovarAsync(nova.Sessao,default));
+        relogio.Adiantar(200);
+        Assert.Equal(svc.Agora+30*Dia,await longa.RenovarAsync(nova.Sessao,default));
+        Assert.Equal(svc.Agora+30*Dia,(await Gravada(nova.Token)).ExpiraEm);
+        relogio.Adiantar(29*86400);db.ChangeTracker.Clear();
+        Assert.NotNull(await longa.AutorizarAsync(nova.Token,"terceiro",true,default));
+        relogio.Adiantar(2*86400); // 31 dias sem uso
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>longa.AutorizarAsync(nova.Token,"terceiro",true,default));
+    }
+
+    /// <summary>A corrida: o pedido leu a sessão viva e, antes de renovar, ela acabou por outro caminho.</summary>
+    [Theory][InlineData("revogada")][InlineData("vencida")][InlineData("paciente")]
+    public async Task Renovar_nao_ressuscita_a_sessao_que_acabou_no_meio(string como)
+    {
+        await Preparar();var longa=Servico(DuracaoDaSessao.Do(true,null));
+        var e=await svc.EntrarAsync(usuario,"outro",null,default);var lida=e.Sessao;
+        var expira=como=="paciente"?svc.Agora+Hora:svc.Agora;var modo=como=="vencida"?"equipe":como;
+        await db.SessoesTablet.Where(x=>x.Id==lida.Id).ExecuteUpdateAsync(x=>x.SetProperty(p=>p.Modo,modo).SetProperty(p=>p.ExpiraEm,expira));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>longa.RenovarAsync(lida,default));
+        var gravada=await Gravada(e.Token);Assert.Equal((modo,expira),(gravada.Modo,gravada.ExpiraEm));
+    }
+
+    [Theory][InlineData(false)][InlineData(true)]
+    public async Task Sessao_longa_nao_vai_para_a_mao_do_paciente(bool renovacaoSimultanea)
+    {
+        await Preparar();var longa=Servico(DuracaoDaSessao.Do(true,null));
+        // Simultânea: a entrega leu a sessão curta da versão anterior e, antes de gravar, outro pedido a renovou.
+        var e=await (renovacaoSimultanea?svc:longa).EntrarAsync(usuario,"outro",null,default);
+        if(renovacaoSimultanea)
+        {
+            using var outroDb=new ClinicaDbContext(new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(conn).Options);
+            var outro=Servico(DuracaoDaSessao.Do(true,null),outroDb);
+            Assert.Equal(svc.Agora+30*Dia,await outro.RenovarAsync(await outro.AutorizarAsync(e.Token,"outro",true,default),default));
+        }
+        await longa.PrepararAsync(e.Sessao,new(paciente.Id,[2]),default);
+        var gravada=await Gravada(e.Token);
+        Assert.Equal(("paciente",svc.Agora+2*Hora),(gravada.Modo,gravada.ExpiraEm));
+        relogio.Adiantar(5400);
+        Assert.Equal(gravada.ExpiraEm,await longa.RenovarAsync(await longa.AutorizarAsync(e.Token,"outro",false,default),default));
+        Assert.Equal(gravada.ExpiraEm,(await Gravada(e.Token)).ExpiraEm);
+    }
+
+    [Fact] public async Task Sessao_longa_continua_uma_por_aparelho_e_cai_com_a_senha_ou_a_desativacao()
+    {
+        await Preparar();var longa=Servico(DuracaoDaSessao.Do(true,null));
+        var primeira=await longa.EntrarAsync(usuario,"outro",null,default);
+        var segunda=await longa.EntrarAsync(usuario,"outro",null,default);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>longa.AutorizarAsync(primeira.Token,"outro",true,default));
+        await longa.AutorizarAsync(segunda.Token,"outro",true,default);
+        usuario.Ativo=false;await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>longa.AutorizarAsync(segunda.Token,"outro",true,default));
+        usuario.Ativo=true;usuario.SenhaHash="outra";await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>longa.AutorizarAsync(segunda.Token,"outro",true,default));
+    }
+
     [Fact] public async Task Dois_termos_sem_agendamento_arquivam_e_reabrem_os_mesmos_bytes()
     {
         var s=await Preparar(true);

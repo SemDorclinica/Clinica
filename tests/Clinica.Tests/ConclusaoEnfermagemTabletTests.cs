@@ -21,6 +21,21 @@ public sealed partial class AtendimentoTabletTests
         Assert.Equal(horario.Id,ficha.GetProperty("enfermagem")[0].GetProperty("agendamentoId").GetInt32());
     }
 
+    // D103 (homologação 19/12/2026): o posto assinava com o nome da CONTA e a gestão com o do PROFISSIONAL.
+    [Fact] public async Task Registro_do_posto_sai_com_o_nome_do_profissional_e_nao_o_da_conta()
+    {
+        await PrepararBSV();await Enfermeira();
+        usuario.Nome="Conta Fictícia da Homologação";usuario.Profissional!.Nome="Profissional Fictício 108";await db.SaveChangesAsync();
+        var pedido=new RegistroEnfermagemTablet(Guid.NewGuid(),svc.Hoje,new(8,0),"Observação fictícia",false,null,null,AgendamentoId:horario.Id);
+        await Posto.RegistrarEnfermagemAsync(sessao,horario.PacienteId,pedido,default);
+        var e=await db.EvolucoesEnfermagem.SingleAsync();
+        Assert.Equal("Profissional Fictício 108",e.AutorNome);
+        Assert.Equal("COREN-RJ 123456",e.AutorConselho);
+        // Sem profissional vinculado, o nome da conta continua.
+        Assert.Equal("Conta",IdentificacaoExecutante.NomeNoRegistro("Conta",null));
+        Assert.Equal("Profissional",IdentificacaoExecutante.NomeNoRegistro("Conta"," Profissional "));
+    }
+
     [Fact] public async Task Enfermagem_nao_vincula_registro_a_paciente_diferente()
     {
         await PrepararBSV();await Enfermeira();

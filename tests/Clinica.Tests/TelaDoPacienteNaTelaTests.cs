@@ -178,6 +178,32 @@ public class TelaDoPacienteNaTelaTests
     }
 
     [Fact]
+    public void D132_horario_de_dia_que_nao_chegou_nao_inicia_e_a_pilula_diz_o_dia()
+    {
+        var futuro = Horario();
+        futuro.DataHora = new DateTime(2026, 10, 22, 15, 0, 0);
+
+        var s = SessaoDoAtendimentoNaTela.De(futuro, Agora);
+
+        s.PodeIniciar.Should().BeFalse();
+        s.Situacao.Should().Be("Sessão de 22/10/2026 às 15:00 — o dia ainda não chegou");
+    }
+
+    [Fact]
+    public void D132_horario_de_dia_passado_nao_inicia_diz_o_dia_e_ainda_conclui()
+    {
+        var passado = Horario();
+        passado.DataHora = new DateTime(2026, 10, 16, 9, 30, 0);
+
+        var s = SessaoDoAtendimentoNaTela.De(passado, Agora);
+
+        s.PodeIniciar.Should().BeFalse();
+        s.Situacao.Should().Be("Sessão de 16/10/2026 às 09:30 — o paciente não entrou na sala");
+        // A pendência de dia passado continua concluindo: o Finalizar não depende do Iniciar.
+        SessaoDoAtendimentoNaTela.PodeFinalizar(passado, podeConcluirComAcesso: true).Should().BeTrue();
+    }
+
+    [Fact]
     public void Em_atendimento_a_pilula_nao_repete_o_tempo_e_o_cronometro_corre()
     {
         var s = SessaoDoAtendimentoNaTela.De(Horario(inicio: Agora.AddMinutes(-12)), Agora);
@@ -185,6 +211,27 @@ public class TelaDoPacienteNaTelaTests
         s.EmAtendimento.Should().BeTrue();
         s.Situacao.Should().Be("Em atendimento");
         s.Cronometro.Should().Be("00:12:00");
+    }
+
+    /// <summary>
+    /// D189 (homologação do PR 112): o paciente entrou na sala num dia anterior e ninguém encerrou.
+    /// Aberta hoje pelo Evoluir agora, a sessão não está "Em atendimento": a pílula diz o dia dela,
+    /// sem relógio, e o Finalizar continua lá para concluir a pendência.
+    /// </summary>
+    [Fact]
+    public void D189_sessao_de_dia_anterior_aberta_e_nao_encerrada_nao_corre_o_relogio()
+    {
+        var ontem = Horario(inicio: new DateTime(2026, 10, 17, 10, 35, 0));
+        ontem.DataHora = new DateTime(2026, 10, 17, 10, 30, 0);
+
+        var s = SessaoDoAtendimentoNaTela.De(ontem, Agora);
+
+        s.EmAtendimento.Should().BeFalse();
+        s.PodeIniciar.Should().BeFalse();
+        s.Cronometro.Should().BeNull();
+        s.Situacao.Should().Be("Sessão de 17/10/2026 às 10:30 — o atendimento não foi encerrado");
+        SessaoDoAtendimentoNaTela.PodeFinalizar(ontem, podeConcluirComAcesso: true).Should().BeTrue();
+        SessaoDoAtendimentoNaTela.RotuloFinalizar(ontem).Should().Be("Salvar e finalizar");
     }
 
     [Fact]

@@ -19,6 +19,10 @@ else if (Estado.Configuracao is { } configuracao)
 {
     <ConfiguracaoDoBanco Porta="configuracao" />
 }
+else if (Estado.Falha is { } falha)
+{
+    <FalhaDeInicio Porta="falha" />
+}
 
 @code {
     [Parameter, EditorRequired] public EstadoDaJanela Estado { get; set; } = default!;

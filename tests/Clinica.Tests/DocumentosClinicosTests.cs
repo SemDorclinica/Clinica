@@ -390,7 +390,7 @@ public class DocumentosClinicosTests : IDisposable
 
         // A sessão sem o par entra na lista (aconteceu), mas não no que se afirma da dor.
         relatorio.Itens.Should().Contain(i => i.Descricao.Contains("EVA não medida"));
-        relatorio.Corpo.Should().Contain("2 sessão(ões) têm a EVA medida");
+        relatorio.Corpo.Should().Contain("2 sessões têm a EVA medida");
         relatorio.Corpo.Should().Contain("8/10");
         relatorio.Corpo.Should().Contain("2/10");
     }

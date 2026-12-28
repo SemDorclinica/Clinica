@@ -344,8 +344,10 @@ public class ConsentimentoElegibilidadeTests : IDisposable
     }
 
     [Fact]
-    public async Task Elegibilidade_GuiaGlosadaEmAberto_AvisaComOPrazo()
+    public async Task Elegibilidade_GuiaGlosada_NaoViraAvisoNoBalcao()
     {
+        // Dez/2026, pedido do dono: o balcão não se baseia em guia. A glosa continua no
+        // Faturamento; a ficha do balcão não fala dela.
         var pacienteId = await CriarPacienteAsync(Hoje.AddYears(1));
         await ConsentirAsync(pacienteId);
 
@@ -360,42 +362,13 @@ public class ConsentimentoElegibilidadeTests : IDisposable
         codigo.DarBaixa(Hoje.AddDays(-8), "9001", "secretaria", null);
         await _db.SaveChangesAsync();
 
-        // Glosa de ontem: o prazo de recurso ainda corre inteiro.
+        // Glosa de ontem, com o prazo de recurso correndo: antes virava aviso vermelho.
         await glosas.RegistrarAsync(codigo.Id, Hoje.AddDays(-1), "Falta assinatura do paciente");
 
         var resultado = await _elegibilidade.ConferirAsync(pacienteId, Hoje);
 
-        var aviso = resultado.Alertas.Should()
-            .ContainSingle(a => a.Motivo == ImpedimentoElegibilidade.GuiaGlosada).Subject;
-        aviso.Descricao.Should().Contain("assinatura");
-        aviso.Descricao.Should().Contain("recorrer");
-    }
-
-    [Fact]
-    public async Task Elegibilidade_GlosaComPrazoAcabando_FicaVermelha()
-    {
-        var pacienteId = await CriarPacienteAsync(Hoje.AddYears(1));
-        await ConsentirAsync(pacienteId);
-
-        var atendimentos = new AtendimentoService(_repo);
-        var glosas = new GlosaService(_repo, new ParametrosService(_repo));
-
-        await atendimentos.LancarAsync(
-            pacienteId, Hoje.AddDays(-40), ModalidadeAtendimento.AcupunturaComEletro);
-
-        var codigo = (await _repo.CodigosNoPeriodoAsync(Hoje.AddDays(-40), Hoje.AddDays(-40)))
-            .First(c => c.Atendimento!.PacienteId == pacienteId);
-        codigo.DarBaixa(Hoje.AddDays(-38), "9002", "secretaria", null);
-        await _db.SaveChangesAsync();
-
-        // Glosada há 27 dias: com o prazo padrão de 30, restam 3 para recorrer.
-        await glosas.RegistrarAsync(codigo.Id, Hoje.AddDays(-27), "Sem senha");
-
-        var resultado = await _elegibilidade.ConferirAsync(pacienteId, Hoje);
-
-        resultado.Alertas.Should().Contain(a =>
-            a.Motivo == ImpedimentoElegibilidade.GuiaGlosada
-            && a.Urgencia == NivelUrgencia.Vermelho);
+        resultado.Alertas.Should().NotContain(a => a.Descricao.Contains("glos", StringComparison.OrdinalIgnoreCase)
+            || a.Descricao.Contains("guia", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -424,7 +397,7 @@ public class ConsentimentoElegibilidadeTests : IDisposable
         // Glosa resolvida não é notícia. Continuar avisando gastaria a atenção do balcão
         // com o que já está feito — e alerta que se repete sem motivo deixa de ser lido.
         resultado.Alertas.Should().NotContain(a =>
-            a.Motivo == ImpedimentoElegibilidade.GuiaGlosada);
+            a.Descricao.Contains("glos", StringComparison.OrdinalIgnoreCase));
     }
 
     // ===== Consulta renovável =====
@@ -467,7 +440,7 @@ public class ConsentimentoElegibilidadeTests : IDisposable
         var aviso = resultado.Alertas.Should()
             .ContainSingle(a => a.Motivo == ImpedimentoElegibilidade.ConsultaARenovar).Subject;
         aviso.Urgencia.Should().Be(NivelUrgencia.Amarelo);
-        aviso.Descricao.Should().Contain("2 dia(s)");
+        aviso.Descricao.Should().Contain("2 dias");
     }
 
     [Fact]

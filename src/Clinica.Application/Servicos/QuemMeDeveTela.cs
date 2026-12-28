@@ -24,10 +24,10 @@ public static class QuemMeDeveTela
 
     /// <summary>"1 conta · vencida faz 20 dia(s)" / "3 contas · a mais antiga faz 80 dia(s)".</summary>
     public static string ResumoDoDevedor(PacienteInadimplente devedor) => devedor.Contas == 1
-        ? $"1 conta · vencida faz {devedor.DiasMaiorAtraso} dia(s)"
-        : $"{devedor.Contas} contas · a mais antiga faz {devedor.DiasMaiorAtraso} dia(s)";
+        ? $"1 conta · vencida faz {Plural.Contar(devedor.DiasMaiorAtraso, "dia", "dias")}"
+        : $"{devedor.Contas} contas · a mais antiga faz {Plural.Contar(devedor.DiasMaiorAtraso, "dia", "dias")}";
 
-    public static string AtrasoDaConta(ContaEmAtraso conta) => $"venceu faz {conta.DiasEmAtraso} dia(s)";
+    public static string AtrasoDaConta(ContaEmAtraso conta) => $"venceu faz {Plural.Contar(conta.DiasEmAtraso, "dia", "dias")}";
 
     public static bool FiltroAtivo(string? termo, bool soCriticos)
         => soCriticos || !string.IsNullOrWhiteSpace(termo);
@@ -46,10 +46,10 @@ public static class QuemMeDeveTela
     /// </summary>
     public static string ResumoDaLista(ResumoInadimplencia resumo, int noFiltro, bool filtroAtivo)
     {
-        if (filtroAtivo) return $"{noFiltro} de {resumo.Pacientes} devedor(es) no filtro.";
+        if (filtroAtivo) return $"{noFiltro} de {Plural.Contar(resumo.Pacientes, "devedor", "devedores")} no filtro.";
         return resumo.Vazio
             ? "Nenhuma conta de paciente vencida. Nada a cobrar hoje."
-            : $"{resumo.Pacientes} paciente(s) com {resumo.Contas} conta(s) vencida(s).";
+            : $"{Plural.Contar(resumo.Pacientes, "paciente", "pacientes")} com {Plural.Contar(resumo.Contas, "conta vencida", "contas vencidas")}.";
     }
 
     /// <summary>
@@ -73,6 +73,18 @@ public static class QuemMeDeveTela
         => FaixasInadimplencia.Todas
             .Select(f => resumo.Faixas.FirstOrDefault(x => x.Faixa == f) ?? new FaixaInadimplencia(f, 0, 0m))
             .ToList();
+
+    /// <summary>A faixa de mais de 90 dias só fica em vermelho quando tem dívida: R$ 0,00 não é alarme (D2).</summary>
+    public static bool FaixaCritica(FaixaInadimplencia faixa)
+        => faixa.Faixa == FaixasInadimplencia.Acima90 && faixa.Valor > 0m;
+
+    /// <summary>"ninguém", "1 paciente", "3 pacientes" — a nota da faixa, com o plural certo (D4).</summary>
+    public static string PacientesDaFaixa(FaixaInadimplencia faixa) => faixa.Pacientes switch
+    {
+        0 => "ninguém",
+        1 => "1 paciente",
+        var n => $"{n} pacientes"
+    };
 
     /// <summary>"R$ 1.200,00 · 3" — o valor e quantos pacientes; sem paciente, só o valor.</summary>
     public static string ValorDaFaixa(FaixaInadimplencia faixa) => faixa.Pacientes > 0

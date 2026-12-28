@@ -86,6 +86,24 @@ public sealed partial class AtendimentoTabletTests
         Assert.Contains("não pode ser antes da chegada",e.Message);
     }
 
+    /// <summary>D128 (PR 108, F10.15): a chegada salva depois do após já gravado não fica depois dele; igual ou antes passa.</summary>
+    [Fact] public async Task D128_chegada_depois_do_apos_ja_salvo_e_recusada_e_igual_passa()
+    {
+        await PrepararBSV();await Enfermeira();
+        await Posto.RegistrarObservacoesEnfermagemAsync(sessao,horario.PacienteId,new ObservacoesEnfermagemTablet(Guid.NewGuid(),svc.Hoje,horario.Id,
+            [new(new(6,5),"Após aplicação fictícia",false,new SinaisVitais(118,78,70,17,SaturacaoOxigenio:99),FaseAtendimento:"AposAplicacao")]),default);
+        await db.Entry(sessao).ReloadAsync();
+        var depois=new ObservacoesEnfermagemTablet(Guid.NewGuid(),svc.Hoje,horario.Id,
+            [new(new(6,7),"Chegada fictícia",false,new SinaisVitais(120,80,72,18,SaturacaoOxigenio:98),NegaAlergia:true,FaseAtendimento:"Chegada")]);
+        var e=await Assert.ThrowsAsync<InvalidOperationException>(()=>Posto.RegistrarObservacoesEnfermagemAsync(sessao,horario.PacienteId,depois,default));
+        Assert.True(ErroFormularioTablet.EhPublico(e));
+        Assert.Equal("A chegada (06:07) não pode ser depois do registro após a aplicação (06:05). Confira a hora.",e.Message);
+        await db.Entry(sessao).ReloadAsync();
+        var igual=new ObservacoesEnfermagemTablet(Guid.NewGuid(),svc.Hoje,horario.Id,
+            [new(new(6,5),"Chegada fictícia",false,new SinaisVitais(120,80,72,18,SaturacaoOxigenio:98),NegaAlergia:true,FaseAtendimento:"Chegada")]);
+        Assert.Single((await Posto.RegistrarObservacoesEnfermagemAsync(sessao,horario.PacienteId,igual,default)).Ids);
+    }
+
     [Fact] public async Task Pendencias_contam_a_propria_infusao_em_rascunho_e_a_lista_fica_na_fila()
     {
         await Preparar();await Folha(SituacaoPrescricao.Rascunho);await Folha();

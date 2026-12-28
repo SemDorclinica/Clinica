@@ -23,7 +23,7 @@ public sealed record LinhaPedidoDaEnfermagem(LinhaSolicitacaoEnfermagem Pedido)
     public string Faixa => $"{Pedido.Inicio.ToString("HH:mm", PtBr)}–{Pedido.Fim.ToString("HH:mm", PtBr)}";
     public string Status => PedidosDaEnfermagemTela.RotuloSituacao(Pedido.Situacao);
     public string TomDoStatus => PedidosDaEnfermagemTela.TomDaSituacao(Pedido.Situacao);
-    public string Titulo => $"Até {Pedido.Quantidade} atendimentos adicionais · {Pedido.Modalidade}";
+    public string Titulo => PedidosDaEnfermagemTela.DetalheQuantidade(Pedido);
     public string Observacao => string.IsNullOrWhiteSpace(Pedido.Observacao) ? "Sem observação adicional." : Pedido.Observacao;
     public string Meta => $"{Pedido.Autora} · válido até {Pedido.Validade.ToString("dd/MM/yyyy HH:mm", PtBr)}";
 }
@@ -122,8 +122,9 @@ public static class PedidosDaEnfermagemTela
     public static string DetalheTitulo(LinhaSolicitacaoEnfermagem p)
         => $"{p.Inicio.ToString("dd/MM/yyyy", PtBr)} · {p.Inicio.ToString("HH:mm", PtBr)} às {p.Fim.ToString("HH:mm", PtBr)}";
 
+    // Homologação do PR 108 (20/12): "Até 1 atendimentos adicionais" na lista; no singular quando é um.
     public static string DetalheQuantidade(LinhaSolicitacaoEnfermagem p)
-        => $"Até {p.Quantidade} atendimentos adicionais · {p.Modalidade}";
+        => $"Até {p.Quantidade} {(p.Quantidade == 1 ? "atendimento adicional" : "atendimentos adicionais")} · {p.Modalidade}";
 
     public static string DetalheObservacao(LinhaSolicitacaoEnfermagem p)
         => string.IsNullOrWhiteSpace(p.Observacao) ? "Sem observação adicional." : p.Observacao;
@@ -135,11 +136,15 @@ public static class PedidosDaEnfermagemTela
                : string.Empty);
 
     /// <summary>A agenda do período mudou desde o envio — e a quantidade NÃO é vaga reservada.</summary>
+    /// <remarks>D19 (homologação do PR 108): "Havia 1 agendados" — o plural estava fixo no texto.</remarks>
     public static string TextoAgendaAlterada(DetalheSolicitacaoEnfermagem d)
-        => $"Havia {d.Pedido.TotalReferencia} agendados; agora há {d.Periodo.Total}. Confira horários, modalidades e bloqueios antes de marcar. A quantidade solicitada não representa vagas reservadas.";
+        => $"Havia {Agendados(d.Pedido.TotalReferencia)}; agora há {d.Periodo.Total}. Confira horários, modalidades e bloqueios antes de marcar. A quantidade solicitada não representa vagas reservadas.";
 
     public static string ResumoPeriodo(ResumoPeriodoEnfermagem p)
-        => $"{p.Total} agendados · {p.Bsv} BSV · {p.BsvAcupuntura} BSV + acupuntura · {p.OutrasModalidades} outras modalidades";
+        => $"{Agendados(p.Total)} · {p.Bsv} BSV · {p.BsvAcupuntura} BSV + acupuntura · "
+           + (p.OutrasModalidades == 1 ? "1 outra modalidade" : $"{p.OutrasModalidades} outras modalidades");
+
+    private static string Agendados(int n) => n == 1 ? "1 agendado" : $"{n} agendados";
 
     public static IReadOnlyList<string> Bloqueios(ResumoPeriodoEnfermagem p)
         => p.Bloqueios.Select(b => $"{b.Inicio.ToString("HH:mm", PtBr)}–{b.Fim.ToString("HH:mm", PtBr)} · {b.Recurso}").ToList();

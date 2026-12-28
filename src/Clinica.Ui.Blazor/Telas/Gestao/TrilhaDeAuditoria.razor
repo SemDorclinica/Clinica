@@ -19,9 +19,9 @@
 @inherits TelaBase
 @using Clinica.Application.Modelos
 
-<div class="pagina aud @(Carregando && _linhas is not null ? "carregando" : null)">
-    <CabecalhoPagina Sobretitulo="Direção · Conformidade" Titulo="Auditoria"
-                     Subtitulo="Quem fez o quê, e quando. Toda ação que mexe em dinheiro ou permissão grava aqui — baixa de guia, estorno, glosa, lote, lançamento, conta, tributo, preço de convênio, criação de usuário e troca de senha.">
+<div class="pagina @(Embutida ? "embutida" : null) aud @(Carregando && _linhas is not null ? "carregando" : null)">
+    <CabecalhoPagina Embutido="Embutida" Sobretitulo="Direção · Conformidade" Titulo="@(Embutida ? "Alterações" : "Auditoria")"
+                     Subtitulo="Quem fez o quê, e quando. Toda ação que mexe em dinheiro ou permissão grava aqui: baixa, estorno, glosa, lote, lançamento, conta, tributo, preço de convênio, criação de usuário e troca de senha.">
         <button type="button" class="botao" @onclick="CarregarAsync" title="Consultar de novo (F5)"><Icone Nome="atualizar" />Atualizar</button>
         <button type="button" class="botao" @onclick="ExportarAsync" title="Exportar a trilha filtrada em CSV (Ctrl+P)"
                 disabled="@(_linhas is null || !Pode(Permissao.VerAuditoria))"><Icone Nome="baixar" />Exportar CSV</button>
@@ -57,12 +57,15 @@
             <Campo Rotulo="No detalhe">
                 <input class="campo" maxlength="120" value="@_termo" @onchange="@(e => _termo = e.Value?.ToString())" @onkeydown="Enter" />
             </Campo>
+            @if (!PeriodoDeFora)
+            {
             <Campo Rotulo="De" Classe="aud-data">
                 <input type="date" class="campo" value="@Iso(_inicio)" @onchange="@(e => _inicio = Data(e))" />
             </Campo>
             <Campo Rotulo="Até" Classe="aud-data">
                 <input type="date" class="campo" value="@Iso(_fim)" @onchange="@(e => _fim = Data(e))" />
             </Campo>
+            }
             <Campo Rotulo="Limite" Classe="aud-limite">
                 <select class="campo" value="@_limite" @onchange="@(e => _limite = int.TryParse(e.Value?.ToString(), out var l) ? l : TrilhaDeAuditoriaNaTela.LimitePadrao)">
                     @foreach (var l in TrilhaDeAuditoriaNaTela.Limites) { <option value="@l">@l</option> }
@@ -82,13 +85,8 @@
         }
         @if (_resumo is { } r && !_naoVerificado && _avisoPaciente is null)
         {
-            <div class="aud-resumo @(r.NoLimite ? "no-limite" : null)">@r.Texto</div>
-            @if (r.NoLimite)
-            {
-                <div class="aud-faixa">
-                    <Aviso Tom="atencao" Texto="O limite foi atingido: há mais eventos no período do que os mostrados. Estreite o filtro ou aumente o limite antes de concluir qualquer coisa a partir das contagens ao lado." />
-                </div>
-            }
+            @* No limite, uma faixa só: o que está na lista e o que fazer. *@
+            <div class="aud-resumo @(r.NoLimite ? "no-limite" : null)">@r.Texto@(r.NoLimite ? " Estreite o filtro ou aumente o limite antes de concluir qualquer coisa a partir das contagens ao lado." : null)</div>
         }
     </section>
 
@@ -175,6 +173,14 @@
 </div>
 
 @code {
+    /// <summary>Aberta dentro de outra tela: sem margem de página e com o título de seção.</summary>
+    [Parameter] public bool Embutida { get; set; }
+    /// <summary>O período escolhido por quem a abriu (Registros): vale no lugar dos campos De e Até daqui.</summary>
+    [Parameter] public bool PeriodoDeFora { get; set; }
+    [Parameter] public DateOnly? De { get; set; }
+    [Parameter] public DateOnly? Ate { get; set; }
+    private (DateOnly? De, DateOnly? Ate) _periodoLido;
+
     private Paciente? _paciente;
     private bool _somenteAcessos;
     private string? _acao, _operador, _termo;
@@ -204,6 +210,16 @@
         return CarregarAsync();
     }
 
+    /// <summary>O período de fora mudou: consulta de novo (o OnInitialized já leu o primeiro).</summary>
+    protected override Task OnParametersSetAsync()
+    {
+        if (!PeriodoDeFora || _periodoLido == (De, Ate)) return Task.CompletedTask;
+        AplicarPeriodoDeFora();
+        return CarregarAsync();
+    }
+
+    private void AplicarPeriodoDeFora() => (_inicio, _fim) = _periodoLido = (De, Ate);
+
     protected override Task AoVoltarAsync() => CarregarAsync();
 
     protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho switch
@@ -229,6 +245,7 @@
         _avisoPaciente = null;
         _textoPaciente = null;
         _seletor?.Limpar();
+        if (PeriodoDeFora) AplicarPeriodoDeFora();
     }
 
     private Task TrocarPacienteAsync(Paciente? p)

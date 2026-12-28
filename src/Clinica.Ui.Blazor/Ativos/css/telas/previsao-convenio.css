@@ -1,0 +1,10 @@
+/* Estilo PRÓPRIO da tela Previsão por convênio e faixa (Gerente v2, dez/2026). */
+/* Previsto e Recebido lado a lado. O GraficoLinha é um SVG que escala com a largura: sozinho na
+   largura toda de 1366 ele ficava com ~470 px de altura e o texto do eixo em ~30 px. Em duas
+   colunas ele fica perto do tamanho desenhado, e o teto de altura segura o resto. */
+.previsao-convenio .previsao-graficos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
+.previsao-convenio .previsao-graficos .grafico-linha svg{display:block;width:100%;max-height:220px}
+@media (max-width:720px){.previsao-convenio .previsao-graficos{grid-template-columns:1fr}}
+/* A margem do eixo do componente é de número curto; "R$ 8.997,90" passa dela e encostava na
+   borda do cartão. O respiro fica aqui, na tela, sem mexer no componente dos outros gráficos. */
+.previsao-convenio .previsao-graficos .grafico-linha{padding-left:var(--space-6)}

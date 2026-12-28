@@ -91,7 +91,7 @@ internal static class CasalSeparacao
                 atendimento.CasalTitularAtendimento = null;
                 if (avisarSemEntrada && atendimento.RealizadoEm is not null && atendimento.EstornadoEm is null)
                     avisos.Add($"{CasalNaAgenda.PrimeiroNome(a.Paciente?.Nome)} já foi atendido(a) e fica sem entrada própria: "
-                               + "cobre pela Conciliação › Particulares, se for o caso.");
+                               + "se for o caso, cobre pelo botão “Receber” da Agenda do dia, na data da sessão.");
             }
             a.CasalId = null;
             a.CasalTitular = null;

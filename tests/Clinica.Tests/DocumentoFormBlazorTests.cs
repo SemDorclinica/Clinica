@@ -223,6 +223,36 @@ public sealed class DocumentoFormBlazorTests : IClassFixture<BancoDasTelas>, IDi
         Assert.Contains("melhora da dor lombar", docs[1].Corpo);
     }
 
+    /// <summary>
+    /// D15: o CID do laudo virava maiúscula a cada letra, e o campo reescrito no meio da digitação perdia a seguinte. Agora
+    /// ele guarda o que foi digitado, passa a maiúscula ao sair e o documento é gravado em maiúscula de qualquer jeito.
+    /// </summary>
+    [Fact]
+    public void O_CID_do_laudo_nao_e_reescrito_enquanto_se_digita_e_sai_em_maiuscula()
+    {
+        var (_, paciente) = Semear("Laudo com CID", endereco: null);
+        using var ctx = Contexto();
+        DocumentoForm.Emitido? emitido = null;
+        var form = ctx.RenderComponent<DocumentoForm>(p => p
+            .Add(x => x.PacienteId, paciente.Id).Add(x => x.Tipo, TipoDocumentoClinico.LaudoMedico)
+            .Add(x => x.AoConcluir, e => emitido = e));
+        EsperarCarregado(form);
+        Escrever(form, "Quadro clínico estável.");
+
+        Agir(form, f => f.Find("input.df-cid-campo"), e => e.InputAsync(new ChangeEventArgs { Value = "m54.5" }));
+        Assert.Equal("m54.5", form.Find("input.df-cid-campo").GetAttribute("value"));
+        Agir(form, f => f.Find("input.df-cid-campo"), e => e.ChangeAsync(new ChangeEventArgs { Value = "m54.5" }));
+        Assert.Equal("M54.5", form.Find("input.df-cid-campo").GetAttribute("value"));
+
+        // Digitado e emitido sem sair do campo: o documento guarda em maiúscula mesmo assim.
+        Agir(form, f => f.Find("input.df-cid-campo"), e => e.InputAsync(new ChangeEventArgs { Value = "g43.9" }));
+        Clicar(form, "Emitir e imprimir");
+        EsperarEmitido(form, () => emitido is not null);
+
+        using var db = Db();
+        Assert.Equal("G43.9", db.DocumentosClinicos.Single(d => d.PacienteId == paciente.Id).Cid);
+    }
+
     [Fact]
     public void Sem_paciente_a_folha_pergunta_quem_e_o_pedido_sai_com_o_exame()
     {

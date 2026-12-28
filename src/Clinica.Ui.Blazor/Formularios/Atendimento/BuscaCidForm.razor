@@ -11,7 +11,7 @@
        Subtitulo="Os códigos desta clínica. O campo aceita qualquer código — a lista é atalho, não limite.">
     <ChildContent>
         <Campo Rotulo="Código ou descrição">
-            <div class="busca"><Icone Nome="busca" /><input class="campo" value="@_termo" @oninput="Filtrar" maxlength="60"
+            <div class="busca"><Icone Nome="busca" /><input class="campo" @bind:get="_termo" @bind:set="Filtrar" @bind:event="oninput" maxlength="60"
                                                          placeholder="Ex.: M54 ou lombar" aria-label="Buscar CID" /></div>
         </Campo>
         <p class="texto-secundario">@Resumo</p>
@@ -63,9 +63,10 @@
         Aplicar();
     }
 
-    private void Filtrar(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private void Filtrar(string? termo)
     {
-        _termo = e.Value?.ToString() ?? string.Empty;
+        _termo = termo ?? string.Empty;
         Aplicar();
     }
 

@@ -4,6 +4,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Prontuario;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -463,7 +464,7 @@ public sealed class ExportacaoProntuarioService
     private static string LeiaMe(int pacientes) =>
         $"""
          EXPORTAÇÃO DO PRONTUÁRIO ELETRÔNICO
-         Gerada em {DateTime.Now:dd/MM/yyyy HH:mm} — {pacientes} paciente(s).
+         Gerada em {DateTime.Now:dd/MM/yyyy HH:mm} — {Plural.Contar(pacientes, "paciente", "pacientes")}.
 
          FORMATO
          Arquivos CSV, separados por PONTO E VÍRGULA, codificação UTF-8 com BOM.

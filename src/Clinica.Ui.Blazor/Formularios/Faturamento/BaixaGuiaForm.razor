@@ -73,6 +73,11 @@
                     @if (!string.IsNullOrWhiteSpace(_codigo.Descricao)) { <span class="secundario">@_codigo.Descricao</span> }
                     <span class="secundario">@_convenio · prevista para @Formato.Data(_codigo.DataPrevistaFaturamento)@(string.IsNullOrWhiteSpace(_codigo.Atendimento?.Numero) ? null : $" · atendimento nº {_codigo.Atendimento!.Numero}")</span>
                 </div>
+                @* D28: o 2º código da eletro ainda não liberado — o formulário diz antes de qualquer clique. *@
+                @if (!_codigo.Baixado && FaturamentoService.SegundoCodigoAindaNaoLiberado(_codigo, DateOnly.FromDateTime(DateTime.Today)))
+                {
+                    <Aviso Tom="atencao" Texto="@FaturamentoService.RecusaSegundoCodigoAntesDaLiberacao(_codigo.DataPrevistaFaturamento)" />
+                }
                 @* G6-A1: paciente importado sem sexo — a guia espera a recepção; o atalho abre o cadastro aqui mesmo. *@
                 @if (_sexoAConferir)
                 {
@@ -601,6 +606,8 @@
     {
         if (DateOnly.TryParse(e.Value?.ToString(), out var d)) { _data = d; _semData = false; }
         else _semData = true;
+        // D29: a recusa da tentativa anterior falava da data antiga; com a data trocada, ela sai.
+        _mensagem = null;
     }
 
     /// <summary>Conferir para envio não pede número: só a guia completa e o acesso de quem dá baixa.</summary>
@@ -669,6 +676,7 @@
             // publicar o código, para o formulário não piscar da baixa comum para a baixa com guia.
             var proposta = await escopo.ServiceProvider.GetRequiredService<GuiaAnsNaBaixaService>().PrepararAsync(CodigoId);
             _guia = proposta.Exige && proposta.Dados is not null ? GuiaAnsEmEdicao.De(proposta.Dados) : null;
+            if (_guia is not null) _guia.Tipo = codigo.Tipo;
             _avisosDaGuia = proposta.Avisos;
             _alertaDePrazo = proposta.AlertaDePrazo;
             // O envio pelo web service: só se pergunta para a guia que pede a guia ANS, e antes de
@@ -740,11 +748,16 @@
         if (_codigo is null) return;
         _mensagem = null;
         if (!PodeBaixar) { _mensagem = "Seu acesso não permite dar baixa na guia. Fale com a direção da clínica."; return; }
-        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de dar baixa: faltam {ErrosDaGuia.Count} campo(s), marcados em vermelho."; return; }
+        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de dar baixa: {Plural.Palavra(ErrosDaGuia.Count, "falta", "faltam")} {Plural.Contar(ErrosDaGuia.Count, "campo, marcado", "campos, marcados")} em vermelho."; return; }
         if (string.IsNullOrWhiteSpace(_numero)) { _mensagem = "Informe o número da guia gerada no sistema do convênio."; return; }
         if (Critica is { } critica) { _mensagem = critica; return; }
         if (_semData) { _mensagem = FraseSemData; return; }
-        if (FaturamentoService.BaixaNoFuturo(_data)) { _mensagem = FaturamentoService.RecusaBaixaFutura; return; }
+        // D29: futura, antes do atendimento ou 2º código antes da liberação — dito aqui, antes da pergunta.
+        if (FaturamentoService.ConferirDataDaBaixa(_codigo, _data, DateOnly.FromDateTime(DateTime.Today)) is { } recusaDaData)
+        {
+            _mensagem = recusaDaData;
+            return;
+        }
 
         var numero = _numero.Trim();
         // A data vai escrita na pergunta (D35): é o último lugar onde a data errada ainda se corrige.
@@ -790,7 +803,7 @@
         _mensagem = null;
         if (!_envioLigado) { _mensagem = "O envio pelo web service está desligado para este convênio."; return; }
         if (!PodeBaixar) { _mensagem = "Seu acesso não permite dar baixa na guia. Fale com a direção da clínica."; return; }
-        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de enviar: faltam {ErrosDaGuia.Count} campo(s), marcados em vermelho."; return; }
+        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de enviar: {Plural.Palavra(ErrosDaGuia.Count, "falta", "faltam")} {Plural.Contar(ErrosDaGuia.Count, "campo, marcado", "campos, marcados")} em vermelho."; return; }
         if (_semData) { _mensagem = FraseSemData; return; }
         if (!await Dialogos.ConfirmarAsync("Enviar e dar baixa", BaixaComEnvioNaTela.PerguntaDoEnvio(_paciente, _convenio ?? "a operadora"), confirmar: "Enviar"))
             return;
@@ -990,7 +1003,7 @@
         _mensagem = null;
         if (!_envioLigado) { _mensagem = "O envio pelo web service está desligado para este convênio."; return; }
         if (!PodeBaixar) { _mensagem = "Seu acesso não permite conferir a guia. Fale com a direção da clínica."; return; }
-        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de conferir: faltam {ErrosDaGuia.Count} campo(s), marcados em vermelho."; return; }
+        if (!GuiaServe) { _mensagem = $"Complete a guia ANS antes de conferir: {Plural.Palavra(ErrosDaGuia.Count, "falta", "faltam")} {Plural.Contar(ErrosDaGuia.Count, "campo, marcado", "campos, marcados")} em vermelho."; return; }
 
         _ocupado = true;
         try

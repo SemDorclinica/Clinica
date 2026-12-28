@@ -24,23 +24,27 @@ public class AvisosDaVisaoGeralTests
             CasalId = casal, CasalTitular = titular, Paciente = new Paciente { Id = pacienteId, Nome = nome }
         };
 
-    private static PendenciaCodigo Guia(int pacienteId, DateOnly prevista, int codigoId = 1)
-        => new(codigoId, pacienteId, "Paciente Fictício", Convenio.UnimedIntercambio, default, OrdemCodigo.Segundo,
-            prevista, default, Hoje.DayNumber - prevista.DayNumber, NivelUrgencia.Vermelho, null);
+    private static StatusConsultaPaciente ConsultaVencida(int pacienteId)
+        => new(pacienteId, "Paciente Fictício", Convenio.UnimedIntercambio, UsaConsulta: true,
+            UltimaEmissao: Hoje.AddDays(-40), Vencimento: Hoje.AddDays(-12), DiasParaVencer: -12,
+            Vencida: true, PrecisaRenovar: true, Urgencia: NivelUrgencia.Vermelho);
+
+    private static Dictionary<int, StatusConsultaPaciente> Vencidas(params (int Horario, int Paciente)[] quais)
+        => quais.ToDictionary(q => q.Horario, q => ConsultaVencida(q.Paciente));
 
     [Fact]
-    public void A_linha_com_guia_vencida_leva_o_selo_neon_e_a_marca_da_linha()
+    public void A_linha_com_consulta_vencida_leva_o_selo_neon_e_a_marca_da_linha()
     {
         var horarios = new[] { Horario(1, 7, "Paciente Ficticio Um"), Horario(2, 8, "Paciente Ficticio Dois") };
-        var v = AvisosDeVencido.Montar(horarios, [Guia(7, Hoje.AddDays(-12))], new Dictionary<int, StatusConsultaPaciente>(), 10, Hoje);
+        var v = AvisosDeVencido.Montar(horarios, Vencidas((1, 7)));
 
         var avisos = AvisosDaVisaoGeral.PorHorario(horarios, v);
 
         var um = AvisosDaVisaoGeral.Da(avisos, 1);
         um.Vencido.Should().BeTrue();
-        um.SelosDeVencido.Should().ContainSingle().Which.Texto.Should().Be("Guia vencida · 12 dias");
+        um.SelosDeVencido.Should().ContainSingle().Which.Texto.Should().Be("Consulta vencida · venceu 26/11");
         // O MESMO selo da Agenda do dia — não uma segunda regra.
-        um.SelosDeVencido.Should().Equal(AvisosDeVencido.Selos(v.Do(1), 10));
+        um.SelosDeVencido.Should().Equal(AvisosDeVencido.Selos(v.Do(1)));
         AvisosDaVisaoGeral.Da(avisos, 2).Should().Be(AvisosDaLinhaOcupacao.Nenhum);
     }
 
@@ -54,7 +58,8 @@ public class AvisosDaVisaoGeralTests
             Horario(1, 7, "HML Ana Ficticia", status, casal: "c1", titular: true),
             Horario(2, 8, "HML Beto Ficticio", casal: "c1", titular: false)
         };
-        var v = AvisosDeVencido.Montar(horarios, [Guia(7, Hoje.AddDays(-30))], null, 10, Hoje);
+        // O ConsultaService não devolve horário cancelado ou falta: nada a cobrar nele.
+        var v = AvisosDeVencido.Montar(horarios, new Dictionary<int, StatusConsultaPaciente>());
 
         var titular = AvisosDaVisaoGeral.Da(AvisosDaVisaoGeral.PorHorario(horarios, v), 1);
 
@@ -87,14 +92,13 @@ public class AvisosDaVisaoGeralTests
     {
         var hoje = Horario(1, 7, "Paciente Ficticio Hoje");
         var amanha = Horario(2, 8, "Paciente Ficticio Amanha", dia: Hoje.AddDays(1));
-        var v = AvisosDeVencido.Montar([hoje, amanha], [Guia(7, Hoje.AddDays(-20), 1), Guia(8, Hoje.AddDays(-20), 2)], null, 10, Hoje);
+        var v = AvisosDeVencido.Montar([hoje, amanha], Vencidas((1, 7), (2, 8)));
 
         var doDia = AvisosDaVisaoGeral.Recorte(v, [1]);
 
         v.HorariosVencidos.Should().Be(2);
         doDia.HorariosVencidos.Should().Be(1);
         doDia.Do(2).Should().BeNull();
-        doDia.PrazoGuiaDias.Should().Be(10);
         doDia.NaoVerificado.Should().Be(v.NaoVerificado);
     }
 }

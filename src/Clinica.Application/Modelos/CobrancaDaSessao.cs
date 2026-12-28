@@ -9,7 +9,7 @@ namespace Clinica.Application.Modelos;
 /// O problema que isto resolve
 /// ---------------------------
 /// A prévia do Novo atendimento dizia, para todo particular, <i>"Particular — R$ 180,00
-/// (tabela do particular…). O pagamento é registrado no Finalizar da sessão."</i> — inclusive
+/// (tabela do particular…). O pagamento é registrado depois da sessão, no botão “Receber” da Agenda do dia."</i> — inclusive
 /// para quem tem um pacote de dez sessões com sete pelo uso. Nesse caso a sessão NÃO é
 /// cobrada: ela debita do pacote, e é isso que o Finalizar vai propor
 /// (<c>FechamentoSessaoService.PrepararAsync</c> não sugere lançamento quando há pacote —
@@ -81,7 +81,7 @@ public sealed record CobrancaDaSessao(string Frase, bool DebitaDePacote, bool Se
         if (preco.Houve)
             return new CobrancaDaSessao(
                 $"Particular — {preco.Valor.ToString("C", Brasil)} ({preco.Procedencia}). "
-                + (recebeAqui ? "Registre abaixo o pagamento feito no balcão." : "O pagamento é registrado no Finalizar da sessão."),
+                + (recebeAqui ? "Registre abaixo o pagamento feito no balcão." : "O pagamento é registrado depois da sessão, no botão “Receber” da Agenda do dia."),
                 DebitaDePacote: false, SemPreco: false);
 
         // ⚠️ A frase aponta a porta do BALCÃO (set/2026): ela mandava a recepcionista ao
@@ -92,7 +92,7 @@ public sealed record CobrancaDaSessao(string Frase, bool DebitaDePacote, bool Se
         return new CobrancaDaSessao(
             "Particular — sem preço cadastrado para esta modalidade. Cadastre em "
             + "\"Particular e pacotes → Preço da sessão\", "
-            + (recebeAqui ? "ou informe abaixo o valor combinado." : "ou combine o valor no Finalizar da sessão."),
+            + (recebeAqui ? "ou informe abaixo o valor combinado." : "ou informe o valor combinado ao receber, depois da sessão."),
             DebitaDePacote: false, SemPreco: true);
     }
 }

@@ -121,20 +121,21 @@
         var p = _painel;
         var m = p.Filtro.Metrica;
         <p class="tend-periodo">
-            @Formato.Data(p.Filtro.Inicio) a @Formato.Data(p.Filtro.Fim), comparado com
-            @Formato.Data(p.InicioAnterior) a @Formato.Data(p.FimAnterior)@(TemRecorte ? $" · filtrado: {DescreverRecorte()}" : "")
+            @Formato.Data(p.Filtro.Inicio) a @Formato.Data(p.Filtro.Fim)@(p.EmCurso ? $" (ainda não terminou: conta até hoje, {Formato.Data(p.AtualAte)})" : ""), comparado com
+            @(p.EmCurso ? "o mesmo trecho do anterior, " : "")@Formato.Data(p.InicioAnterior) a @Formato.Data(p.FimAnterior)@(TemRecorte ? $" · filtrado: {DescreverRecorte()}" : "")
         </p>
 
         <section class="kpis" aria-label="Resumo do período">
             <Kpi Rotulo="@(m == MetricaTendencia.Receita ? "Receita no período" : "Sessões no período")"
                  Valor="@TendenciaNaTela.Valor(p.TotalAtual, m)" Icone="@(m == MetricaTendencia.Receita ? "moeda" : "calendario")"
-                 Nota="@(m == MetricaTendencia.Receita ? "Realizada e ligada a atendimento" : "Só as realizadas — falta e cancelamento não contam")" />
+                 Dica="@(m == MetricaTendencia.Receita ? null : TendenciaNaTela.DicaDasSessoes)"
+                 Nota="@(m == MetricaTendencia.Receita ? "Realizada e ligada a atendimento" : TendenciaNaTela.NotaDasSessoes)" />
             <Kpi Rotulo="Período anterior" Valor="@TendenciaNaTela.Valor(p.TotalAnterior, m)" Icone="historico" Tom="neutro"
                  Nota="@($"{Formato.DataCurta(p.InicioAnterior)} a {Formato.DataCurta(p.FimAnterior)}")" />
             <Kpi Rotulo="Variação" Valor="@TendenciaNaTela.Variacao(p.VariacaoTotal)" Icone="percentual"
                  Tom="@(p.VariacaoTotal is > 0 ? "sucesso" : p.VariacaoTotal is < 0 ? "perigo" : "neutro")"
                  ClasseValor="@(p.VariacaoTotal is > 0 ? "positivo" : p.VariacaoTotal is < 0 ? "negativo" : null)"
-                 Nota="@(p.VariacaoTotal is null ? "Sem movimento no período anterior — não há base para variação" : "Contra o período anterior de mesmo tamanho")" />
+                 Nota="@(p.VariacaoTotal is null ? "Sem movimento no período anterior — não há base para variação" : p.EmCurso ? "Contra o mesmo trecho do período anterior" : "Contra o período anterior de mesmo tamanho")" />
             <Kpi Rotulo="Em alta · em baixa" Valor="@($"{p.EmAlta.Count} · {p.EmBaixa.Count}")" Icone="resultado" Tom="neutro"
                  Nota="@($"{p.Linhas.Count} {(p.Linhas.Count == 1 ? "grupo" : "grupos")} com movimento")" />
         </section>
@@ -224,7 +225,7 @@
                 <div class="rodape-lista">
                     @(m == MetricaTendencia.Receita
                         ? "Receita realizada ligada a atendimento, pela data do pagamento (regime de caixa). Previsto e estornado não entram."
-                        : "Sessões realizadas, pelo dia do atendimento. A especialidade é a da consulta, ou a de quem atendeu.")
+                        : "Atendimentos com presença confirmada, no dia do atendimento, com ou sem horário na agenda. A especialidade é a da consulta, ou a de quem atendeu.")
                     @if (!AceitaMetaNaDimensao) { <text> Metas por recorte existem para categoria e especialidade.</text> }
                 </div>
             </section>

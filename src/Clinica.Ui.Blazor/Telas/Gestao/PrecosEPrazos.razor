@@ -1,0 +1,296 @@
+@*
+  PREÇOS E PRAZOS (21/12/2026, nova Gestão): uma grade só, no lugar de três abas (Preços, Prazos e Particular). Nas colunas, o
+  Particular e os convênios ativos, com o prazo no cabeçalho; nas linhas, o tipo de atendimento e, debaixo dele, a
+  especialidade que tem preço próprio. "Tabela que vale em" mostra a tabela de qualquer dia.
+
+  Cada célula abre a gaveta PrecoGavetaForm: preço novo com data, histórico e a conta preço → repasse → fica para a clínica.
+  O que a grade mostra mora em TabelaDePrecos (Application, com teste); gravar, nos serviços de sempre. As telas antigas
+  continuam para os apps que as publicam.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina precos-e-prazos @(Carregando && _grade is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Convênios" Titulo="Preços e prazos"
+                     Subtitulo="Quanto o particular e cada convênio pagam por atendimento, desde quando, e em quantos dias o convênio paga.">
+        <label class="precos-vale-em"><span>Tabela que vale em</span>
+            <input type="date" class="campo" aria-label="Tabela que vale em" value="@(_dia.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" @onchange="TrocarDiaAsync" />
+        </label>
+        <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(_grade is null || _exportando)"><Icone Nome="baixar" />Exportar CSV</button>
+        @if (Host.TemTela(ChaveDosConvenios))
+        {
+            <button type="button" class="botao" title="Cadastrar ou desligar um convênio, em Configurações" @onclick="IrParaConveniosAsync"><Icone Nome="mais" />Convênio</button>
+        }
+        <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+    </CabecalhoPagina>
+
+    @if (_falhou)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível ler a tabela de preços" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_grade is null)
+    {
+        <div class="cartao cartao-corpo"><Esqueleto Altura="260" /></div>
+    }
+    else
+    {
+        @if (_faltaNaoLida)
+        {
+            <Aviso Tom="atencao" Texto="Os atendimentos dos últimos 90 dias não puderam ser lidos: a grade não sabe dizer onde falta preço. Os preços estão certos." />
+        }
+        @if (_grade.AtendimentosSemPreco > 0 && PrimeiraFalta is { } falta)
+        {
+            <Aviso Tom="atencao" Texto="@TextoDaFalta">
+                <button type="button" class="link" @onclick="() => Abrir(falta.Coluna, falta.Linha)">Pôr preço</button>
+            </Aviso>
+        }
+        <section class="cartao lista-cartao" aria-label="Tabela de preços">
+            <div class="cartao-titulo"><div>
+                <h2>Tabela</h2>
+                <p>Clique num valor para ver o histórico ou mudar. "Segue" é o valor geral, que vale ali porque a especialidade não tem preço próprio.</p>
+            </div></div>
+            <div class="tabela-rolagem">
+                <table class="lista precos-grade">
+                    <thead>
+                        <tr>
+                            <th>Atendimento</th>
+                            @foreach (var c in _grade.Colunas)
+                            {
+                                <th class="precos-coluna" @key="c.Codigo">
+                                    <span>@($"{c.Nome} ")</span>
+                                    @if (c.EhParticular)
+                                    {
+                                        <small>@c.Prazo</small>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="link" aria-label="@($"Prazo de {c.Nome}: {c.Prazo}")" disabled="@(!PodeEditarConvenio)"
+                                                title="@(PodeEditarConvenio ? c.PrazoGravado is { } p ? $"Dias contados {TabelaDePrecos.TextoDaReferencia(p.Referencia)}" : "Informar o prazo" : "Seu acesso não permite alterar o prazo.")"
+                                                @onclick="() => AbrirPrazo(c)">@c.Prazo</button>
+                                    }
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in _grade.Linhas)
+                        {
+                            <tr @key="l.Chave" class="@(l.Sublinha ? "precos-sublinha" : null)">
+                                <td><span class="@(l.Sublinha ? null : "principal")">@l.Rotulo</span></td>
+                                @for (var i = 0; i < _grade.Colunas.Count; i++)
+                                {
+                                    var coluna = _grade.Colunas[i];
+                                    var celula = l.Celulas[i];
+                                    <td class="direita repasse-celula" @key="coluna.Codigo">
+                                        @if (celula.Existe)
+                                        {
+                                            <button type="button" class="repasse-valor @ClasseDaCelula(celula)"
+                                                    aria-label="@($"{l.NomeCompleto}, {coluna.Nome}: {(celula.Texto == "—" ? "sem preço" : celula.Texto)}")"
+                                                    @onclick="() => Abrir(coluna, l)">
+                                                <span class="repasse-numero">@celula.Texto</span>
+                                                @if (celula.Reajuste is { } reajuste) { <span class="repasse-nota">@reajuste</span> }
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="suave" title="@(coluna.EhParticular ? "No particular, este atendimento é cobrado junto com outro: veja as combinações" : "O convênio não separa esta especialidade")">—</span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_grade.Colunas.Count == 1)
+            {
+                <EstadoVazio Icone="etiqueta" Titulo="Nenhum convênio ativo" Descricao="Cadastre o convênio em Configurações para pôr o preço e o prazo dele." />
+            }
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Combinações do particular">
+            <div class="cartao-titulo">
+                <div><h2>Combinações do particular</h2><p>Sessão com mais de um procedimento, ou preço de um profissional só.</p></div>
+                <button type="button" class="botao" disabled="@(!PodeEditarParticular)" title="@(PodeEditarParticular ? null : PrecosParticularNaTela.SemAcesso)" @onclick="() => AbrirCombinacao(0)"><Icone Nome="mais" />Combinação</button>
+            </div>
+            @if (_grade.Combinacoes.Count == 0)
+            {
+                <EstadoVazio Icone="etiqueta" Titulo="Nenhuma combinação cadastrada" Descricao="Acupuntura com eletro ou BSV com acupuntura, cobradas do particular num valor só, entram aqui." />
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Atendimento</th><th>Profissional</th><th>Vigência</th><th class="direita">Valor</th><th>Situação</th><th aria-label="Ações"></th></tr></thead>
+                        <tbody>
+                            @foreach (var c in _grade.Combinacoes)
+                            {
+                                <tr @key="c.PrecoId">
+                                    <td><span class="principal">@c.Descricao</span></td>
+                                    <td>@c.Profissional</td>
+                                    <td class="nao-quebra">@c.Vigencia</td>
+                                    <td class="direita numero">@ValoresDoRepasseNaTela.Numero(c.Valor)</td>
+                                    <td><Selo Tom="neutro">@c.Situacao</Selo></td>
+                                    <td class="direita"><button type="button" class="botao mini" disabled="@(!PodeEditarParticular)" aria-label="@($"Editar {c.Descricao}")"
+                                                                title="@(PodeEditarParticular ? null : PrecosParticularNaTela.SemAcesso)" @onclick="() => AbrirCombinacao(c.PrecoId)"><Icone Nome="editar" />Editar</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@if (_preco is { } alvo)
+{
+    <PrecoGavetaForm Pagador="@alvo.Coluna.Codigo" NomeDoPagador="@alvo.Coluna.Nome" Tipo="alvo.Linha.Tipo" Especialidade="@alvo.Linha.Especialidade"
+                     Dia="_dia" ValeDesde="@TabelaDePrecos.DesdeQuandoFalta(_faltam, alvo.Coluna.Codigo, alvo.Linha.Tipo, alvo.Linha.Especialidade)"
+                     AoFechar="() => _preco = null" AoConcluir="GravouPrecoAsync" />
+}
+@if (_prazo is { } daColuna)
+{
+    <PrazoDoConvenioForm Codigo="@daColuna.Codigo" Nome="@daColuna.Nome" Atual="@daColuna.PrazoGravado" AoFechar="() => _prazo = null" AoConcluir="GravouPrazoAsync" />
+}
+@if (_combinacao is { } id)
+{
+    <PrecoParticularForm PrecoId="id" AoFechar="() => _combinacao = null" AoConcluir="GravouCombinacaoAsync" />
+}
+
+@code {
+    /// <summary>Onde se cadastra e desliga o convênio: Configurações da clínica.</summary>
+    private const string ChaveDosConvenios = "configuracoes";
+
+    private DateOnly _dia = Hoje;
+    private GradeDePrecos? _grade;
+    private IReadOnlyList<PrecoQueFalta> _faltam = [];
+    private bool Carregando, _falhou, _faltaNaoLida, _exportando;
+    private string? _erro;
+    private int _geracao;
+    private (ColunaDePrecos Coluna, LinhaDePrecos Linha)? _preco;
+    private ColunaDePrecos? _prazo;
+    private int? _combinacao;
+
+    private static DateOnly Hoje => DateOnly.FromDateTime(HoraDaClinica.Agora());
+    private static bool PodeEditarConvenio => Pode(Permissao.EditarFinanceiro);
+    private static bool PodeEditarParticular => Pode(PrecosParticularNaTela.QuemEdita);
+
+    private (ColunaDePrecos Coluna, LinhaDePrecos Linha)? PrimeiraFalta
+    {
+        get
+        {
+            if (_grade is null) return null;
+            foreach (var l in _grade.Linhas)
+                for (var i = 0; i < _grade.Colunas.Count; i++)
+                    if (l.Celulas[i].AtendimentosSemPreco > 0) return (_grade.Colunas[i], l);
+            return null;
+        }
+    }
+
+    private string TextoDaFalta => TabelaDePrecos.TextoDaFalta(_faltam, _grade!);
+
+    private static string? ClasseDaCelula(CelulaDePreco c)
+        => c.AtendimentosSemPreco > 0 && c.Valor is null ? "falta vazio" : c.Valor is not null ? null : c.Segue is not null ? "antiga" : "vazio";
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private Task TrocarDiaAsync(ChangeEventArgs e)
+    {
+        // A data apagada volta para hoje: "sem data" não é uma tabela.
+        _dia = DateOnly.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var d) ? d : Hoje;
+        return CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        if (!Exigir(Permissao.VerFinanceiro, "ver a tabela de preços")) return;
+        var geracao = ++_geracao;
+        var dia = _dia;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var sp = escopo.ServiceProvider;
+            // Sequencial no mesmo escopo: é o mesmo DbContext.
+            var catalogo = await sp.GetRequiredService<ConvenioCatalogoService>().ListarAsync();
+            var prazos = await sp.GetRequiredService<ParametrosService>().PrazosDePagamentoAsync();
+            var dosConvenios = await sp.GetRequiredService<PrecoConvenioService>().CatalogoAsync();
+            var doParticular = await sp.GetRequiredService<PrecoParticularService>().CatalogoAsync();
+            // O que falta só marca a grade: se a leitura dos atendimentos falhar, os preços aparecem assim mesmo.
+            IReadOnlyList<PrecoQueFalta>? faltam = null;
+            try
+            {
+                using var outro = Escopo();
+                faltam = await outro.ServiceProvider.GetRequiredService<ProducaoPorAtendimentoService>().PrecosQueFaltamAsync(Hoje.AddDays(-89), Hoje);
+            }
+            catch (Exception ex)
+            {
+                Clinica.Application.Diagnostico.Registrar("Blazor — atendimentos sem preço não puderam ser lidos; a grade não marca o que falta", ex);
+            }
+            if (geracao != _geracao || Descartada) return;
+            _faltaNaoLida = faltam is null;
+            _faltam = faltam ?? [];
+            _grade = TabelaDePrecos.Montar(dia, TabelaDePrecos.Colunas(catalogo, prazos), dosConvenios, doParticular, _faltam);
+            _falhou = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — tabela de preços e prazos não pôde ser lida", ex);
+            _falhou = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    /// <summary>Abrir é só ver: quem não edita lê o histórico e a conta, com os botões de gravar desligados.</summary>
+    private void Abrir(ColunaDePrecos coluna, LinhaDePrecos linha) => _preco = (coluna, linha);
+
+    private void AbrirPrazo(ColunaDePrecos coluna)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "alterar o prazo de pagamento")) return;
+        _prazo = coluna;
+    }
+
+    private void AbrirCombinacao(int id)
+    {
+        if (!Exigir(PrecosParticularNaTela.QuemEdita, "mudar o preço do particular")) return;
+        _combinacao = id;
+    }
+
+    private Task GravouPrecoAsync() { _preco = null; Notificacoes.Sucesso("Tabela de preços atualizada."); return CarregarAsync(); }
+    private Task GravouPrazoAsync() { _prazo = null; Notificacoes.Sucesso("Prazo gravado."); return CarregarAsync(); }
+    private Task GravouCombinacaoAsync(int _) { _combinacao = null; Notificacoes.Sucesso("Preço gravado."); return CarregarAsync(); }
+
+    private async Task IrParaConveniosAsync()
+    {
+        if (!await Host.NavegarAsync(ChaveDosConvenios)) Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
+
+    private async Task ExportarAsync()
+    {
+        if (_grade is null || _exportando) return;
+        _exportando = true;
+        try
+        {
+            var (cabecalho, linhas) = TabelaDePrecos.Planilha(_grade);
+            if (await Host.ExportarCsvAsync(cabecalho, linhas, $"precos-{_dia:yyyy-MM-dd}.csv") is { } erro) Notificacoes.Erro(erro);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — tabela de preços não pôde ser exportada", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+        finally { _exportando = false; }
+    }
+}

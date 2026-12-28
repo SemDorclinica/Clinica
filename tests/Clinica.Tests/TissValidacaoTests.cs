@@ -52,4 +52,18 @@ public class TissValidacaoTests
         pendencias.Should().ContainSingle(p => p.Contains("Consulta"));
         pendencias.Should().NotContain(p => p.Contains("Bsv") || p.Contains("BSV"));
     }
+
+    [Fact]
+    public void D213_TussFaltante_DizONomeDaTela_EmCadaTipo()
+    {
+        foreach (var tipo in Enum.GetValues<TipoCodigo>())
+        {
+            var frase = new TissExportService().ValidarPrestador(new DadosPrestador(), new[] { tipo })
+                .Single(p => p.StartsWith("Código TUSS"));
+            frase.Should().Be($"Código TUSS de {RotulosEnum.De(tipo)} não configurado (há guias desse tipo no lote).");
+        }
+
+        new TissExportService().ValidarPrestador(new DadosPrestador(), new[] { TipoCodigo.ConsultaEspecialidade })
+            .Should().NotContain(p => p.Contains("ConsultaEspecialidade"));
+    }
 }

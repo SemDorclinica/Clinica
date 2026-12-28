@@ -103,7 +103,11 @@ public sealed class AutorizacaoTissService(IClinicaRepositorio repo, ParametrosS
             return PedidoDeAutorizacaoTiss.Recusado($"Complete o registro para guias de {prof.Nome} (conselho, número, UF e CBO): a autorização exige o CBO.");
         var tipo = TipoDaModalidade(ag.ModalidadePrevista);
         var tuss = (await parametros.ObterPrestadorAsync(ct)).CodigoTuss(tipo);
-        if (string.IsNullOrWhiteSpace(tuss)) return PedidoDeAutorizacaoTiss.Recusado($"O código TUSS de {tipo} não está em Configurações do faturamento.");
+        // D36: o texto diz a tela pelo nome que ela tem (não há "Configurações" no menu).
+        if (string.IsNullOrWhiteSpace(tuss))
+            return PedidoDeAutorizacaoTiss.Recusado(tipo == TipoCodigo.Eletroacupuntura
+                ? $"O código TUSS da eletroacupuntura não está informado. {ParametrosService.OndeSeInformaOTussDaEletro}"
+                : $"O código TUSS de {tipo} não está informado em {ParametrosService.OndeFicamPrestadorECodigosTuss}.");
 
         var autorizacao = new AutorizacaoTiss
         {

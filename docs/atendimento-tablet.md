@@ -58,7 +58,8 @@ fazem parte do posto.
   Documento avulso só pode ser assinado pelo próprio prescritor.
 - Usuário, vínculo ativo, bloqueio, versão de senha e modo equipe são relidos a
   cada requisição. Quinze minutos de inatividade exigem login; limite absoluto de
-  duas horas. O navegador renova a atividade somente durante uso visível.
+  duas horas (na homologação, 30 dias renovados pelo uso, mas os quinze minutos
+  continuam: `gestao-web.md`, "Quanto dura o login"). O navegador renova a atividade somente durante uso visível.
 - Nas gravações dentro da agenda, paciente e autor vêm do horário autorizado.
   Fora dela, o paciente escolhido é conferido no banco e a autoria sempre vem da
   sessão. Mapas/anexos são conferidos contra o paciente solicitado; PDFs exigem

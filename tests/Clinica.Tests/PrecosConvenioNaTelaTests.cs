@@ -19,6 +19,53 @@ public class PrecosConvenioNaTelaTests
         => new(id, convenio, "Acupuntura", "R$ 145,00", "sem prazo", valendo, valendo ? "valendo agora" : "inativo");
 
     [Fact]
+    public void Aviso_do_complemento_da_eletro_usa_o_preco_da_acupuntura_do_convenio_e_o_106_33_so_sem_preco()
+    {
+        var comPreco = PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedPadrao", 120.00m);
+        comPreco.Should().Contain("230,00").And.Contain("120,00").And.NotContain("106,33").And.NotContain("243,67");
+
+        foreach (var semPreco in new decimal?[] { null, 0m })
+            PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedPadrao", semPreco).Should().NotContainAny("243,67", "106,33", "R$");
+    }
+
+    [Fact]
+    public void D125_o_complemento_usa_a_sessao_com_eletro_deste_convenio_e_sem_ela_da_so_a_regra()
+    {
+        // A Unimed continua dando 243,67.
+        PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedPadrao", 106.33m).Should().Contain("243,67").And.Contain("350,00");
+
+        // Outro convênio: o sistema não tem a sessão com eletro dele — nada do número da Unimed.
+        PrecosConvenioNaTela.AvisoDoComplementoDaEletro("Petrobras", 120.00m).Should().NotContainAny("R$", "350,00", "230,00");
+
+        PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedIntercambio", 120.00m).Should().NotContain("R$");
+
+        // Acupuntura acima da sessão: nunca um complemento negativo.
+        PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedPadrao", 380.00m).Should().NotContainAny("R$", "-");
+    }
+
+    [Fact]
+    public void D212_cada_aviso_do_complemento_diz_o_que_falta_de_verdade()
+    {
+        const string cadastre = "Cadastre primeiro o preço da acupuntura";
+        const string nunca = "Nunca cadastre aqui o valor da sessão inteira.";
+
+        // Sem a acupuntura na tabela, é ela que falta, em qualquer convênio.
+        foreach (var convenio in new[] { "Petrobras", "UnimedPadrao" })
+            foreach (var semPreco in new decimal?[] { null, 0m })
+                PrecosConvenioNaTela.AvisoDoComplementoDaEletro(convenio, semPreco).Should().Contain(cadastre).And.EndWith(nunca);
+
+        // Com ela cadastrada, o que falta é o valor da sessão com eletro deste convênio.
+        foreach (var convenio in new[] { "Petrobras", "UnimedIntercambio" })
+            PrecosConvenioNaTela.AvisoDoComplementoDaEletro(convenio, 120.00m).Should()
+                .NotContain(cadastre).And.Contain("não tem o valor da sessão com eletro deste convênio").And.EndWith(nunca);
+
+        // A acupuntura que já alcança a sessão pede conferência, não cadastro.
+        foreach (var acupuntura in new[] { 350.00m, 380.00m })
+            PrecosConvenioNaTela.AvisoDoComplementoDaEletro("UnimedPadrao", acupuntura).Should()
+                .NotContain(cadastre).And.Contain("confira o preço da acupuntura").And.EndWith(nunca);
+    }
+
+    [Fact]
     public void Linha_escreve_o_rotulo_do_enum_e_o_valor_em_pt_BR()
     {
         var p = new PrecoConvenio
@@ -81,8 +128,8 @@ public class PrecosConvenioNaTelaTests
     public void Resumo_diz_que_esta_filtrado_e_conta_o_valendo_hoje_do_total()
     {
         var todas = new[] { Linha("Amil", true, 1), Linha("Amil", false, 2), Linha("Unimed", true, 3) };
-        PrecosConvenioNaTela.Resumo(todas, 3, false).Should().Be("3 preço(s) cadastrado(s) · 2 valendo hoje.");
-        PrecosConvenioNaTela.Resumo(todas, 1, true).Should().Be("1 de 3 preço(s) no filtro · 2 valendo hoje no total.");
+        PrecosConvenioNaTela.Resumo(todas, 3, false).Should().Be("3 preços cadastrados · 2 valendo hoje.");
+        PrecosConvenioNaTela.Resumo(todas, 1, true).Should().Be("1 de 3 preços no filtro · 2 valendo hoje no total.");
         PrecosConvenioNaTela.Resumo([], 0, false).Should().StartWith("Nenhum preço cadastrado");
     }
 
@@ -138,4 +185,49 @@ public class PrecosConvenioNaTelaTests
         PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, null).Select(c => c.Codigo).Should().Equal("Amil");
         PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, "velha").Select(c => c.Codigo).Should().Equal("Amil", "Velha");
     }
+
+    [Fact]
+    public void D127_o_preco_novo_lista_so_convenio_que_gera_guia_e_a_regra_de_repasse_segue_com_o_particular()
+    {
+        var catalogo = new[]
+        {
+            new ConvenioCadastro { Codigo = "Amil", Nome = "Amil", Ativo = true },
+            ConvenioCadastro.Particular(),
+            ConvenioCadastro.ADefinir(),
+        };
+
+        PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, null, soQuemGeraGuia: true).Select(c => c.Codigo).Should().Equal("Amil");
+        // O Editar de um preço antigo do convênio sem guia abre com o convênio dele, para encerrar a vigência.
+        PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, "ADefinir", soQuemGeraGuia: true).Select(c => c.Codigo)
+            .Should().Equal("Amil", "ADefinir");
+        // A Regra de repasse continua oferecendo o Particular.
+        PrecosConvenioNaTela.ConveniosDoFormulario(catalogo, null).Should().Contain(c => c.Codigo == ConvenioCadastro.CodigoParticular);
+    }
+
+    // ---------------- Prazos (homologação 21/12/2026) ----------------
+
+    /// <summary>
+    /// A Mesa dizia 4 convênios sem prazo e esta aba "5 de 5 sem prazo", com o "Personalizado", que não teve atendimento
+    /// no mês. A aba lista TODA operadora ativa que gera guia; a frase diz quais delas a Mesa cita.
+    /// </summary>
+    [Fact]
+    public void O_resumo_dos_prazos_diz_quais_das_sem_prazo_a_Mesa_cita()
+    {
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 0, []).Should().Be("Todas com prazo informado.");
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 5, ["Amil", "Bradesco", "SulAmérica", "Unimed"])
+            .Should().Be("5 de 5 sem prazo. 4 tiveram atendimento neste mês e aparecem na Visão geral: Amil, Bradesco, "
+                         + "SulAmérica, Unimed. A outra só entra na Mesa quando tiver atendimento.");
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 2, ["Amil", "Unimed"])
+            .Should().Be("2 de 5 sem prazo. Todas tiveram atendimento neste mês e aparecem na Visão geral: Amil, Unimed.");
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 1, ["Amil"])
+            .Should().Be("1 de 5 sem prazo. Ela teve atendimento neste mês e aparece na Visão geral: Amil.");
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 3, [])
+            .Should().Be("3 de 5 sem prazo. Nenhuma delas teve atendimento neste mês, e a Visão geral não as cita.");
+        PrecosConvenioNaTela.ResumoDosPrazos(5, 3, ["Amil"])
+            .Should().EndWith("1 teve atendimento neste mês e aparece na Visão geral: Amil. As outras só entram lá quando tiverem atendimento.");
+    }
+
+    [Fact]
+    public void O_subtitulo_dos_prazos_diz_a_mesma_regra_da_Mesa()
+        => PrecosConvenioNaTela.SubtituloDosPrazos.Should().Contain("como a receber no próprio mês").And.NotContain("em aberto");
 }

@@ -59,7 +59,7 @@ public sealed record MatrizSemanaOcupacao(IReadOnlyList<DiaDaMatriz> Dias, IRead
 
 /// <summary>Um bloco na linha do tempo: uma faixa do horário (fundo) ou um atendimento (por cima).</summary>
 public sealed record BlocoLinhaDoTempo(double Esquerda, double Largura, string Texto, string Dica, HorarioOcupacao? Horario,
-    ReservaDeHorario? Reserva = null)
+    ReservaDeHorario? Reserva = null, bool DaVespera = false)
 {
     public bool Inativo => Horario is { Ocupa: false };
 }
@@ -154,7 +154,7 @@ public static class VisaoGeralDaAgendaDesenho
         var partes = new List<string>();
         if (d.Resumo.ForaDaJornada > 0)
             partes.Add($"{d.Resumo.ForaDaJornada} {(d.Resumo.ForaDaJornada == 1 ? "atendimento" : "atendimentos")} fora do horário ou em agenda fechada");
-        var semProf = d.Horarios.Count(h => h.Ocupa && h.ProfissionalId is null);
+        var semProf = VisaoGeralDaAgendaNaTela.DoPeriodo(d).Count(h => h.Ocupa && h.ProfissionalId is null);
         if (semProf > 0) partes.Add($"{semProf} {(semProf == 1 ? "atendimento" : "atendimentos")} sem profissional");
         return partes.Count == 0 ? null : string.Join(" · ", partes);
     }
@@ -214,11 +214,18 @@ public static class VisaoGeralDaAgendaDesenho
     /// como blocos (em fração da régua, 0 a 1). A régua vai da abertura padrão da grade ao
     /// fechamento, esticada pelo que existe no dia — como a grade da agenda.
     /// </summary>
+    /// <summary>A marca do bloco que começou no dia anterior e atravessou a meia-noite (D143).</summary>
+    public const string TextoDaVespera = "Começou na véspera";
+
     public static LinhaDoTempoDoDia LinhaDoTempo(OcupacaoAgenda d, DateOnly dia, DateTime agora, IReadOnlyList<ReservaDeHorario>? reservas = null)
     {
         var inicioDia = dia.ToDateTime(TimeOnly.MinValue);
         var fimDia = inicioDia.AddDays(1);
-        var horarios = d.Horarios.Where(h => h.Inicio < fimDia && h.Fim > inicioDia).ToList();
+        // D143: os horários que começam no dia, e o que começou na VÉSPERA e ainda ocupa o começo
+        // deste dia (o das 23:35 às 00:05) — este só se ocupa a agenda (um cancelado de outro dia
+        // não entra), marcado como da véspera e fora da conta do dia.
+        var horarios = d.Horarios.Where(h => (h.Inicio >= inicioDia && h.Inicio < fimDia)
+            || (h.Inicio < inicioDia && h.Fim > inicioDia && h.Ocupa)).ToList();
         // A RESERVA SEM FICHA (nov/2026): só as que ocupam a agenda, no trilho de quem atende — bloco próprio, que não
         // conta como atendimento (não é paciente ainda) e estica a régua como um horário.
         var doDia = (reservas ?? []).Where(r => r.OcupaAgenda && r.DataHora < fimDia && r.Fim > inicioDia).ToList();
@@ -250,6 +257,10 @@ public static class VisaoGeralDaAgendaDesenho
         BlocoLinhaDoTempo Bloco(HorarioOcupacao h)
         {
             var e = PosDt(h.Inicio);
+            if (h.Inicio < inicioDia)
+                return new(e, Math.Max(0.004, PosDt(h.Fim) - e), $"{TextoDaVespera} {h.Paciente}",
+                    $"{TextoDaVespera} ({h.Inicio.ToString("dd/MM", PtBr)}) · {h.Inicio:HH:mm}–{h.Fim:HH:mm} · {h.Paciente} · {h.Modalidade} · {h.Situacao} · conta no dia em que começou",
+                    h, DaVespera: true);
             return new(e, Math.Max(0.004, PosDt(h.Fim) - e), $"{h.Inicio:HH:mm} {h.Paciente}",
                 $"{h.Inicio:HH:mm}–{h.Fim:HH:mm} · {h.Paciente} · {h.Modalidade} · {h.Situacao}", h);
         }
@@ -269,7 +280,7 @@ public static class VisaoGeralDaAgendaDesenho
                 Pos(f.Fim.ToTimeSpan()) - Pos(f.Inicio.ToTimeSpan()), f.ToString(), $"Horário de atendimento {f}", null)).ToList();
             var estado = x?.Fechado ?? (x?.Faixas is { Count: 0 } ? "não atende neste dia" : p.SemHorario ? "horário não cadastrado" : null);
             var deles = horarios.Where(h => h.ProfissionalId == p.Id).Select(Bloco).ToList();
-            var atendidos = deles.Count(b => !b.Inativo);
+            var atendidos = deles.Count(b => !b.Inativo && !b.DaVespera);
             deles.AddRange(doDia.Where(r => r.ProfissionalId == p.Id).Select(BlocoDaReserva));
             deles.Sort((a, b) => a.Esquerda.CompareTo(b.Esquerda));
             linhas.Add(new LinhaDoTempoProfissional(p.Id, p.Nome, p.SemHorario ? "horário não cadastrado"
@@ -279,7 +290,7 @@ public static class VisaoGeralDaAgendaDesenho
         var semProf = horarios.Where(h => h.ProfissionalId is null).Select(Bloco).ToList();
         if (semProf.Count > 0)
             linhas.Add(new LinhaDoTempoProfissional(null, "Sem profissional", "atendimentos sem dono", null, [], semProf,
-                semProf.Count(b => !b.Inativo)));
+                semProf.Count(b => !b.Inativo && !b.DaVespera)));
         double? posAgora = DateOnly.FromDateTime(agora) == dia && agora.TimeOfDay >= abre && agora.TimeOfDay <= fecha
             ? Pos(agora.TimeOfDay) : null;
         return new LinhaDoTempoDoDia(marcas, linhas, posAgora);

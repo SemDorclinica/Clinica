@@ -19,7 +19,7 @@ public sealed record ConversasDaFicha(IReadOnlyList<AppConversationSummary> Conv
 
 /// <summary>
 /// A CONVERSA AO LADO (out/2026, fase 2 do WhatsApp nativo — docs/whatsapp-nativo-implementacao.md,
-/// "Fase 2 — a conversa ao lado"). A Agenda do dia, a Ficha, as Confirmações e o Acompanhamento abrem a
+/// "Fase 2 — a conversa ao lado"). A Agenda do dia, a Ficha e as Confirmações abrem a
 /// conversa do paciente num painel à direita, sem trocar de tela. O painel é a MESMA tela de conversa
 /// (<c>ConversasDoWhatsApp</c> no modo painel); o que ele AFIRMA a mais mora aqui, puro e com teste:
 /// <list type="bullet">

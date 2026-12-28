@@ -1,0 +1,163 @@
+@*
+  MAQUININHAS E TAXAS (22/12/2026): um bloco das Configurações da Gestão. A tela "Taxas e impostos" saiu do menu
+  (Substituidas, em NavegacaoGerenteV2) e, sem ela, ninguém conseguia cadastrar a maquininha que o recebimento no cartão
+  exige. Só a taxa mora aqui: nada de saldo nem de conta de banco. As frases são as de TaxasEImpostosNaTela.
+  Ver pede VerFinanceiro (quem monta confere) e mexer pede EditarFinanceiro, como na tela de antes.
+*@
+@inherits TelaBase
+@using Microsoft.JSInterop
+
+<section class="cfg-bloco" hidden="@(!Visivel)" aria-label="Taxas da maquininha">
+    <header class="cfg-bloco-info">
+        <h3>Taxas da maquininha</h3>
+        <p>Cadastre cada maquininha com a taxa e o prazo do contrato. É daqui que sai a lista que a Recepção escolhe ao receber no cartão, e sem cadastro o cartão não é aceito.</p>
+        @if (_carregou) { <Selo Tom="@(_valendo == 0 ? "aviso" : "sucesso")">@(_valendo == 0 ? "Nenhuma taxa valendo" : _valendo == 1 ? "1 taxa valendo" : $"{_valendo} taxas valendo")</Selo> }
+    </header>
+    <div class="cfg-bloco-campos">
+        @if (_erroLeitura is not null)
+        {
+            <FalhaDeLeitura Titulo="Não foi possível ler as maquininhas" Detalhe="@_erroLeitura" AoTentarDeNovo="CarregarAsync" />
+        }
+        else if (!_carregou)
+        {
+            <Esqueleto Altura="96" />
+        }
+        else if (_taxas.Count == 0)
+        {
+            <EstadoVazio Icone="cartao" Titulo="Nenhuma maquininha cadastrada"
+                         Descricao="Cadastre a primeira para a Recepção poder receber no cartão." />
+        }
+        else
+        {
+            <div class="tabela-rolagem">
+                <table class="lista">
+                    <thead><tr><th>Maquininha</th><th style="width:150px">Situação</th><th class="direita" style="width:96px">Ações</th></tr></thead>
+                    <tbody>
+                        @foreach (var t in _taxas)
+                        {
+                            var (rotulo, tom) = TaxasEImpostosNaTela.SituacaoTaxa(t, _hoje);
+                            <tr class="@(t.Ativa ? null : "apagada")" @key="t.Id">
+                                <td>
+                                    <span class="principal">@TaxasEImpostosNaTela.DescreverTaxa(t)</span>
+                                    <span class="secundario">recebe @TaxasEImpostosNaTela.Prazo(t) · vigência @TaxasEImpostosNaTela.Vigencia(t.VigenteDe, t.VigenteAte)</span>
+                                </td>
+                                <td><Selo Tom="@tom">@rotulo</Selo></td>
+                                <td class="direita">
+                                    <div class="botoes-linha">
+                                        <button type="button" class="botao mini icone" title="Editar taxa" aria-label="Editar taxa" disabled="@(!PodeEditar)" @onclick="() => Abrir(t.Id)"><Icone Nome="editar" /></button>
+                                        <button type="button" class="botao mini icone contorno-perigo" title="Excluir taxa" aria-label="Excluir taxa" disabled="@(!PodeEditar)" @onclick="() => ExcluirAsync(t)"><Icone Nome="lixo" /></button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+    <footer class="cfg-bloco-rodape">
+        <div class="cfg-acoes">
+            <button type="button" class="botao primario" disabled="@(!PodeEditar)" @onclick="() => Abrir(0)"
+                    title="@(PodeEditar ? null : "Seu acesso não permite cadastrar maquininha.")"><Icone Nome="mais" />Cadastrar maquininha</button>
+        </div>
+    </footer>
+</section>
+
+@if (_editando is { } id)
+{
+    <TaxaForm TaxaId="id" AoFechar="() => _editando = null" AoConcluir="() => GravadaAsync(id)" />
+}
+
+@code {
+    /// <summary>O endereço da tela que saiu: abre as Configurações já nesta seção (a moldura repassa a chave antiga).</summary>
+    public const string ChaveAntiga = "taxas";
+
+    /// <summary>A ação do Ctrl K (<c>NavegacaoGerenteV2.Acoes</c>).</summary>
+    public const string AcaoNova = "nova-maquininha";
+
+    /// <summary>A busca das Configurações esconde o bloco sem perder o que foi digitado.</summary>
+    [Parameter] public bool Visivel { get; set; } = true;
+
+    /// <summary>Alguém pediu esta seção pelo endereço ou pelo Ctrl K: a página limpa a busca antes de rolar.</summary>
+    [Parameter] public EventCallback AoSerPedida { get; set; }
+
+    /// <summary>O id da seção na página, para rolar até ela.</summary>
+    [Parameter] public string? IdDaSecao { get; set; }
+
+    [Inject] private IJSRuntime Js { get; set; } = default!;
+
+    private List<TaxaCartao> _taxas = [];
+    private DateOnly _hoje = DateOnly.FromDateTime(DateTime.Today);
+    private int _valendo, _geracao;
+    private int? _editando;
+    private bool _carregou;
+    private string? _erroLeitura;
+
+    private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
+
+    protected override string[] AcoesDaTela => [ChaveAntiga, AcaoNova];
+
+    protected override async Task AoPedirAcaoAsync(string acao)
+    {
+        await AoSerPedida.InvokeAsync();
+        if (IdDaSecao is not null)
+            try { await Js.InvokeVoidAsync("clinicaJanela.irPara", IdDaSecao); } catch { } // rolar é conforto do navegador
+        if (acao == AcaoNova) Abrir(0);
+    }
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    protected override Task AoVoltarAsync() => _editando is null ? CarregarAsync() : Task.CompletedTask;
+
+    /// <summary>O Atualizar da página relê também esta seção.</summary>
+    public Task RelerPelaPaginaAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        var geracao = ++_geracao;
+        try
+        {
+            using var escopo = Escopo();
+            var lidas = await escopo.ServiceProvider.GetRequiredService<TaxaService>().CatalogoAsync();
+            if (geracao != _geracao || Descartada) return;
+            _hoje = DateOnly.FromDateTime(DateTime.Today);
+            _taxas = lidas.ToList();
+            _valendo = _taxas.Count(t => t.VigenteEm(_hoje));
+            _erroLeitura = null;
+            _carregou = true;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao || Descartada) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — maquininhas não puderam ser lidas", ex);
+            _erroLeitura = FalhaNaTela.Frase(ex);
+        }
+        if (_carregou || _erroLeitura is not null) StateHasChanged();
+    }
+
+    private void Abrir(int id)
+    {
+        if (Exigir(Permissao.EditarFinanceiro, "cadastrar taxa de cartão")) _editando = id;
+    }
+
+    private async Task GravadaAsync(int id)
+    {
+        _editando = null;
+        Notificacoes.Sucesso(id == 0 ? "Maquininha cadastrada." : "Taxa atualizada.");
+        await CarregarAsync();
+    }
+
+    private async Task ExcluirAsync(TaxaCartao t)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "excluir taxa de cartão")) return;
+        if (!await Dialogos.ConfirmarAsync("Excluir taxa",
+                $"Apagar a taxa {TaxasEImpostosNaTela.DescreverTaxa(t)}?\n\nExclua só o que foi cadastrado errado. Se ela já descontou algum recebimento, prefira editar e desativar: assim fica a explicação do desconto.",
+                perigoso: true, confirmar: "Excluir taxa")) return;
+        if (await ExecutarAsync(async () =>
+            {
+                using var escopo = Escopo();
+                await escopo.ServiceProvider.GetRequiredService<TaxaService>().ExcluirAsync(t.Id);
+            }, "Blazor — taxa não pôde ser excluída", "Taxa excluída."))
+            await CarregarAsync();
+    }
+}

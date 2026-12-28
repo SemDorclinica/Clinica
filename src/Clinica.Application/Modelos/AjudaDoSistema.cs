@@ -22,6 +22,7 @@ public sealed record PerguntaDaAjuda(string Pergunta, string Resposta, bool Aber
 public static class AjudaDoSistema
 {
     public const string PerguntaFecharAgenda = "Como fechar a agenda para férias ou feriado?";
+    public const string PerguntaPagamentoDoConvenio = "Como registro o pagamento de um convênio?";
 
     public static IReadOnlyList<PerguntaDaAjuda> Perguntas(Permissao efetivas)
     {
@@ -33,7 +34,7 @@ public static class AjudaDoSistema
                 "O traço quer dizer “não medido”: o número não pôde ser calculado naquele período — um dia sem horário concluído não tem taxa de falta, por exemplo. Zero e “não medido” são coisas diferentes, e o sistema nunca troca um pelo outro. Se o traço vier com “não foi possível conferir”, foi a leitura que falhou: use Atualizar.",
                 Aberta: true),
             new("Não encontro um item de menu que deveria existir",
-                "O menu só mostra o que o seu acesso alcança: a tela que exige uma permissão que o seu usuário não tem não aparece, e o endereço dela também não abre (aparece o aviso “Esta tela não é do seu perfil”). Quem libera é a direção da clínica, na tela de Acessos — uma permissão pode ser dada a uma pessoa só, sem mudar a dos colegas. Para achar uma tela, use também a busca do topo (Ctrl+F)."),
+                "O menu só mostra o que o seu acesso alcança: a tela que exige uma permissão que o seu usuário não tem não aparece, e o endereço dela também não abre (aparece o aviso “Esta tela não é do seu perfil”). Quem libera é a direção da clínica, na tela de Acessos — uma permissão pode ser dada a uma pessoa só, sem mudar a dos colegas. Para achar uma tela, use também a busca do topo (Ctrl K; no aplicativo, Ctrl+F também abre)."),
         };
         if (Tem(Permissao.EditarAgenda))
             lista.Add(new(PerguntaFecharAgenda,
@@ -41,12 +42,15 @@ public static class AjudaDoSistema
         if (Tem(Permissao.VerAgenda | Permissao.EditarAgenda | Permissao.VerFichaPaciente))
             lista.Add(new("Onde vejo os pedidos da enfermagem?",
                 "O pedido que a enfermagem envia aparece no Início, no quadro “O que resolver no balcão” (clique nele para abrir), e na tela Relacionamento › Pedidos da enfermagem, onde ele é tratado. No aplicativo instalado, ele também chega ao sino do topo."));
-        if (Tem(Permissao.VerFaturamento))
+        // Homologação 21/12/2026 (2ª rodada): as duas perguntas falavam de "dar baixa na guia" e de "Controle de
+        // glosas" — o caminho de quando havia faturista. A clínica não baixa guia (decisão de 18/12/2026): o pagamento do
+        // convênio se registra pelo MÊS em Demonstrativos, e o que veio a menos aparece ali. Só para quem vê aquela tela.
+        if (Tem(Permissao.VerFinanceiro))
         {
-            lista.Add(new("Como dar baixa em uma guia de convênio?",
-                "Dar baixa — registrar que a guia foi efetivada no sistema do convênio — é feito no Faturamento, na fila de Pendências. O número da guia é conferido contra o formato daquele convênio enquanto você digita (a Unimed só numera com dígitos, por exemplo), para o “O” no lugar do zero não passar e só aparecer no retorno da operadora, semanas depois."));
-            lista.Add(new("O convênio glosou uma guia — e agora?",
-                "Registre a glosa no Faturamento (Controle de glosas), que monta o recurso e mostra o que mais glosa nesta clínica. Cada glosa ganha uma data-limite de recurso vigiada no painel — passado o prazo, não é mais pendência, é prejuízo."));
+            lista.Add(new(PerguntaPagamentoDoConvenio,
+                "Em Gestão › Convênios › Demonstrativos, escolha o mês e clique em “Registrar pagamento” (ou em “Registrar”, na linha do convênio). Informe o convênio, o valor que entrou, a data do crédito e, se quiser, a referência — o número do demonstrativo ou do depósito. Não há guia para dar entrada: o pagamento vale para o mês, e a tela o compara com o que os atendimentos de convênio daquele mês valiam pela tabela de preço."));
+            lista.Add(new("O convênio pagou menos (glosa). Onde eu vejo?",
+                "Na mesma tela, Demonstrativos: cada convênio tem o Previsto (os atendimentos do mês pela tabela), o Recebido e a Diferença. Quando o pagamento fica abaixo do previsto, a situação do convênio passa a “Abaixo do previsto” e o quadro do alto soma a diferença do mês. A setinha no fim da linha abre os pagamentos registrados e os atendimentos, um a um, com o valor pela tabela — é ali que se acha o que veio a menos (a glosa). “Sem preço para comparar” quer dizer que falta o preço do procedimento em Convênios › Preços e prazos."));
         }
         if (TemAlgum(Permissao.VerFinanceiro | Permissao.VerFaturamento | Permissao.VerIndicadores))
             lista.Add(new("Como exportar dados para o Excel?",

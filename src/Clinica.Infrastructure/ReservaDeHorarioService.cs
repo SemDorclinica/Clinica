@@ -5,6 +5,7 @@ using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 using Microsoft.EntityFrameworkCore;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Infrastructure;
 
@@ -190,7 +191,7 @@ public sealed class ReservaDeHorarioService : IReservaDeHorarioService
             db.Auditoria.Add(new EventoAuditoria
             {
                 DataHora = agora(), Operador = Operador(operador), Acao = "ReservaSemFichaConsultada",
-                Detalhe = $"Consultou {lista.Count} reserva(s) sem ficha: nº {string.Join(", ", lista.Select(r => r.Id))}."
+                Detalhe = $"Consultou {Plural.Contar(lista.Count, "reserva", "reservas")} sem ficha: nº {string.Join(", ", lista.Select(r => r.Id))}."
             });
             await db.SaveChangesAsync(ct);
         }

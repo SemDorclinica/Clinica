@@ -1,6 +1,7 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -16,10 +17,9 @@ namespace Clinica.Application.Servicos;
 /// resolver.
 ///
 /// A parcela 27 alargou o contrato de propósito, e o critério é um só: **entra aqui o que
-/// se resolve com o paciente presente e fica caro depois**. Por isso chegaram dois avisos
-/// que vêm dos OUTROS módulos — a conta vencida (Financeiro) e a guia glosada
-/// (Faturamento). Os dois estavam gravados havia parcelas e nenhum chegava ao balcão, que
-/// é o único lugar onde a pessoa que pode resolvê-los está de corpo presente.
+/// se resolve com o paciente presente e fica caro depois**. Por isso chegou um aviso que
+/// vem de OUTRO módulo: a conta vencida (Financeiro). O da guia glosada (Faturamento) saiu
+/// em dez/2026, pedido do dono: o balcão não se baseia mais em guia.
 ///
 /// Ele NUNCA impede o atendimento: quem decide é a clínica. Ele informa.
 /// </summary>
@@ -136,7 +136,8 @@ public sealed class ElegibilidadeService
             // outros não mudar.
             case 3: await ConferirDebitoAsync(pacienteId, referencia, alertas, ct); break;
             case 4: await ConferirSessaoSemReceitaAsync(pacienteId, referencia, alertas, ct); break;
-            case 5: await ConferirGlosaAsync(pacienteId, referencia, alertas, ct); break;
+            // case 5: o aviso de guia glosada saiu em dez/2026 (pedido do dono: nada no balcão
+            // se baseia em guia; a glosa é do Faturamento). O bloco fica vazio pela mesma razão.
             case 6: await ConferirPacoteAsync(pacienteId, referencia, alertas, ct); break;
         }
         return (alertas, null);
@@ -225,7 +226,7 @@ public sealed class ElegibilidadeService
             ImpedimentoElegibilidade.ConvenioADefinir,
             NivelUrgencia.Vermelho,
             "Convênio a definir: a ficha veio do sistema anterior sem convênio, e sem convênio "
-            + "o atendimento NÃO pode ser lançado (não geraria guia). Escolha o convênio do "
+            + "o atendimento NÃO pode ser lançado. Escolha o convênio do "
             + "paciente — quem paga do bolso entra no convênio particular."));
     }
 
@@ -239,7 +240,7 @@ public sealed class ElegibilidadeService
             alertas.Add(new AlertaElegibilidade(
                 ImpedimentoElegibilidade.CarteirinhaVencida,
                 NivelUrgencia.Vermelho,
-                $"Carteirinha vencida em {validade:dd/MM/yyyy} — o convênio recusa a guia."));
+                $"Carteirinha vencida em {validade:dd/MM/yyyy} — o convênio recusa o atendimento."));
             return;
         }
 
@@ -248,7 +249,7 @@ public sealed class ElegibilidadeService
             alertas.Add(new AlertaElegibilidade(
                 ImpedimentoElegibilidade.CarteirinhaAVencer,
                 NivelUrgencia.Amarelo,
-                $"Carteirinha vence em {dias} dia(s) ({validade:dd/MM/yyyy})."));
+                $"Carteirinha vence em {Plural.Contar(dias, "dia", "dias")} ({validade:dd/MM/yyyy})."));
     }
 
     /// <summary>
@@ -347,8 +348,8 @@ public sealed class ElegibilidadeService
             // Amarelo, nunca vermelho: vermelho neste serviço significa "a guia vai ser
             // recusada", que é problema do convênio. Dívida é assunto de conversa.
             NivelUrgencia.Amarelo,
-            $"{devedor.Contas} conta(s) em aberto — {devedor.Total:C}, a mais antiga "
-            + $"vencida há {devedor.DiasMaiorAtraso} dia(s). Com o paciente na frente (ou ao telefone), "
+            $"{Plural.Contar(devedor.Contas, "conta", "contas")} em aberto — {devedor.Total:C}, a mais antiga "
+            + $"vencida há {Plural.Contar(devedor.DiasMaiorAtraso, "dia", "dias")}. Com o paciente na frente (ou ao telefone), "
             + "é a hora barata de combinar o acerto."));
     }
 
@@ -379,59 +380,7 @@ public sealed class ElegibilidadeService
             NivelUrgencia.Amarelo,
             $"Particular: {quais} sem pagamento registrado — nem recebido, nem a receber. "
             + "Registre como foi paga (ou combine o vencimento) no próximo contato com o paciente; "
-            + "a lista completa está na Conciliação do Financeiro, aba Particulares."));
-    }
-
-    /// <summary>
-    /// Guia deste paciente glosada pelo convênio (parcela 27) — o Faturamento respondendo
-    /// ao balcão.
-    ///
-    /// Boa parte das glosas é documental: falta assinatura do paciente, falta a via da
-    /// guia, falta o número da carteirinha atualizado. Todas essas se resolvem em trinta
-    /// segundos com a pessoa presente, e nenhuma se resolve depois sem telefonar,
-    /// remarcar ou perder o prazo de recurso — que é o que vinha acontecendo, porque a
-    /// glosa só era vista na tela do faturamento, por quem não atende ninguém.
-    /// </summary>
-    private async Task ConferirGlosaAsync(
-        int pacienteId, DateOnly referencia,
-        List<AlertaElegibilidade> alertas, CancellationToken ct)
-    {
-        var glosadas = await _repo.CodigosGlosadosDoPacienteAsync(pacienteId, ct);
-        if (glosadas.Count == 0) return;
-
-        // A mais urgente manda no alerta: a que tem menos prazo de recurso restante. As
-        // outras entram na contagem — uma linha por guia encheria o balcão de texto no
-        // momento em que ele tem menos tempo para ler.
-        var maisUrgente = glosadas
-            .OrderBy(c => c.DataLimiteRecurso ?? DateOnly.MaxValue)
-            .First();
-
-        var dias = maisUrgente.DiasParaFimRecurso(referencia);
-        var prazo = dias switch
-        {
-            // Glosa gravada com data de antes de 2000 (antes da trava do B10): sem contagem absurda.
-            null when maisUrgente.DataGlosaInvalida => "data da glosa inválida — corrija em Faturados",
-            null => "sem prazo de recurso registrado",
-            < 0 => $"prazo de recurso VENCIDO há {-dias.Value} dia(s)",
-            0 => "o prazo de recurso vence HOJE",
-            _ => $"restam {dias} dia(s) para recorrer"
-        };
-
-        var motivo = string.IsNullOrWhiteSpace(maisUrgente.MotivoGlosa)
-            ? maisUrgente.MotivoGlosaCodigo
-            : maisUrgente.MotivoGlosa;
-
-        var quantas = glosadas.Count == 1
-            ? "Guia glosada pelo convênio"
-            : $"{glosadas.Count} guias glosadas pelo convênio (a mais urgente)";
-
-        alertas.Add(new AlertaElegibilidade(
-            ImpedimentoElegibilidade.GuiaGlosada,
-            // Vermelho só quando ainda dá para agir e o tempo está acabando; passado o
-            // prazo o aviso perde a função de pedir pressa e vira informação.
-            dias is >= 0 and <= 7 ? NivelUrgencia.Vermelho : NivelUrgencia.Amarelo,
-            $"{quantas}: {(string.IsNullOrWhiteSpace(motivo) ? "sem motivo registrado" : motivo)} — {prazo}. "
-            + "Se faltou assinatura ou documento, peça ao paciente no próximo contato."));
+            + "na Agenda do dia, na data da sessão, o botão é “Receber”."));
     }
 
     /// <summary>A frase de quando o pacote só foi comprado depois do dia da sessão (R31-D1).</summary>
@@ -541,7 +490,7 @@ public sealed class ElegibilidadeService
                 alertas.Add(new AlertaElegibilidade(
                     ImpedimentoElegibilidade.PacoteNoFim,
                     NivelUrgencia.Amarelo,
-                    $"Pacote \"{ativo.Nome}\" vence em {dias} dia(s) ({ate:dd/MM/yyyy}) "
+                    $"Pacote \"{ativo.Nome}\" vence em {Plural.Contar(dias, "dia", "dias")} ({ate:dd/MM/yyyy}) "
                     + $"com {ativo.SaldoRotulo} por usar — dá para remarcar o que falta."));
         }
     }

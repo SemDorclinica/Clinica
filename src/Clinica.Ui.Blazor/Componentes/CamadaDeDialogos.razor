@@ -25,7 +25,7 @@
                 }
                 @if (d.Tipo == TipoDialogo.Texto)
                 {
-                    <textarea class="campo" rows="3" @bind="d.Texto" @bind:event="oninput" @ref="_caixa"
+                    <textarea class="campo" rows="3" @bind="d.Texto" @bind:event="oninput" @bind:after="d.Escreveu" @ref="_caixa"
                               placeholder="@(d.Obrigatorio ? "Escreva aqui" : "Opcional")" maxlength="500"></textarea>
                     @if (d.Erro is not null)
                     {

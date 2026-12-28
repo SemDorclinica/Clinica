@@ -15,7 +15,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="Fechar a agenda" Largura="medio" AoFechar="AoFechar"
-       Subtitulo="A agenda passa a AVISAR quem marcar no período — e, para o profissional com a trava ligada, RECUSA. Ninguém já marcado é desmarcado.">
+       Subtitulo="Quem tentar marcar nesse período vê um aviso. Quem já está marcado continua marcado.">
     <ChildContent>
         @if (_carregando)
         {
@@ -24,14 +24,14 @@
         else
         {
             <Campo Rotulo="Motivo" Obrigatorio="true"
-                   Dica="Em dezembro ninguém lembra por que aquela terça está fechada, e o horário se perde por medo de mexer.">
+                   Dica="Aparece na agenda para quem for marcar.">
                 <input class="campo" @bind="_motivo" @bind:event="oninput" maxlength="200" placeholder="Ex.: Férias, Feriado — Finados, Congresso" />
             </Campo>
 
             <label class="alternar"><input type="checkbox" checked="@_diaInteiro" @onchange="TrocarDiaInteiro" /> Dia inteiro</label>
 
             <div class="campos">
-                <Campo Rotulo="De"><input type="date" class="campo" @bind="_inicioDia" /></Campo>
+                <Campo Rotulo="De"><input type="date" class="campo" @bind="_inicioDia" @bind:after="AcompanharOInicio" /></Campo>
                 @if (!_diaInteiro) { <Campo Rotulo="Hora"><input type="time" class="campo" @bind="_inicioHora" /></Campo> }
                 <Campo Rotulo="Até"><input type="date" class="campo" @bind="_fimDia" /></Campo>
                 @if (!_diaInteiro) { <Campo Rotulo="Hora"><input type="time" class="campo" @bind="_fimHora" /></Campo> }
@@ -125,6 +125,12 @@
     /// <summary>Dia inteiro é o caso comum (férias, feriado): a hora vira 00:00–23:59.</summary>
     private void TrocarDiaInteiro(ChangeEventArgs e) => _diaInteiro = e.Value is true;
 
+    /// <summary>Folga de um dia só é o caso comum: quem muda o "De" não precisa mudar o "Até" também.</summary>
+    private void AcompanharOInicio()
+    {
+        if (_fimDia < _inicioDia) _fimDia = _inicioDia;
+    }
+
     private async Task SalvarAsync()
     {
         if (_salvando || _carregando) return;
@@ -136,7 +142,7 @@
         }
         if (string.IsNullOrWhiteSpace(_motivo))
         {
-            _mensagem = "Diga por que a agenda está fechada — bloqueio sem motivo vira mistério na agenda do mês que vem.";
+            _mensagem = "Escreva o motivo.";
             return;
         }
         var inicio = _inicioDia.ToDateTime(_diaInteiro ? TimeOnly.MinValue : _inicioHora);

@@ -198,7 +198,7 @@ public sealed class EnvioTissNaTelaTests
 
         var comGlosa = EnvioTissNaTela.DoEnvio(Envio(EstadoTransacaoTiss.Concluida, true, "555", SituacaoGuiaTiss.Recebida, SituacaoGuiaTiss.Glosada, SituacaoGuiaTiss.Pendente));
         comGlosa.Rotulo.Should().Be("Recebido com glosa");
-        comGlosa.Frase.Should().Contain("555").And.Contain("1 guia(s) com glosa");
+        comGlosa.Frase.Should().Contain("555").And.Contain("1 guia com glosa");
 
         var semResposta = EnvioTissNaTela.DoEnvio(Envio(EstadoTransacaoTiss.Concluida, true, "555", SituacaoGuiaTiss.Recebida, SituacaoGuiaTiss.Pendente));
         semResposta.Rotulo.Should().Be("Protocolado");
@@ -233,7 +233,7 @@ public sealed class EnvioTissNaTelaTests
     public void A_pergunta_do_envio_diz_quantas_para_quem_e_que_e_cobranca_e_o_lote_leva_ate_cem()
     {
         EnvioTissNaTela.PerguntaDoEnvio(3, "Petrobras").Should()
-            .Contain("3 guia(s)").And.Contain("Petrobras").And.Contain("COBRANÇA").And.Contain("não há como desfazer");
+            .Contain("3 guias").And.Contain("Petrobras").And.Contain("COBRANÇA").And.Contain("não há como desfazer");
         // Acima de 100, a pergunta diz em quantos lotes o envio vai (a divisão é sozinha).
         EnvioTissNaTela.PerguntaDoEnvio(100, "Amil").Should().NotContain("lotes");
         EnvioTissNaTela.PerguntaDoEnvio(250, "Amil").Should().Contain("em 3 lotes de até 100");

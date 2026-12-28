@@ -25,8 +25,8 @@
 @namespace Clinica.Ui.Blazor.Telas
 @inherits TelaBase
 
-<div class="pagina gua">
-    <CabecalhoPagina Sobretitulo="Direção · Conformidade" Titulo="Guarda do prontuário"
+<div class="pagina @(Embutida ? "embutida" : null) gua">
+    <CabecalhoPagina Embutido="Embutida" Sobretitulo="Direção · Conformidade" Titulo="Guarda do prontuário"
                      Subtitulo="O que está guardado, e até quando. A Lei 13.787/2018 (art. 6º) exige guardar o prontuário por, no mínimo, 20 anos a partir do ÚLTIMO registro — e é esta tela que responde a quem auditar a clínica.">
     </CabecalhoPagina>
 
@@ -162,6 +162,9 @@
 </div>
 
 @code {
+    /// <summary>Aberta dentro de outra tela: sem margem de página e com o título de seção.</summary>
+    [Parameter] public bool Embutida { get; set; }
+
     // ---- Clínica ----
     private RetratoDaGuarda? _retrato;
     private bool _calculando, _clinicaNaoVerificada;

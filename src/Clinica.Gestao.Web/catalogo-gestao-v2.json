@@ -1,0 +1,1894 @@
+[
+ {
+  "app": "gestao",
+  "nome": "Gestão",
+  "perfil": "Gerente",
+  "barra": [
+   {
+    "rotulo": "Gestão",
+    "direto": null,
+    "itens": [
+     "v2-visao-geral",
+     "v2-agenda",
+     "v2-contas",
+     "v2-convenios",
+     "v2-equipe-repasse",
+     "v2-estoque",
+     "v2-resultados",
+     "v2-administracao"
+    ],
+    "doApp": [
+     {
+      "chave": "ajuda",
+      "abas": []
+     }
+    ]
+   },
+   {
+    "rotulo": "Recepção",
+    "direto": null,
+    "itens": [
+     "painel-recepcao",
+     "pagamentos-recepcao",
+     "agenda",
+     "pacientes",
+     "atendimento",
+     "relacionamento",
+     "whatsapp-crm",
+     "prontuario-geral",
+     "documentos",
+     "particular",
+     "ajuda"
+    ]
+   },
+   {
+    "rotulo": "Clínico",
+    "direto": null,
+    "itens": [
+     "consultorio-sessoes-enfermagem",
+     "consultorio-meu-dia",
+     "consultorio-registros-pendentes",
+     "consultorio-semana",
+     "receituario",
+     "consultorio-enfermagem",
+     "consultorio-meus-numeros"
+    ],
+    "doApp": [
+     {
+      "chave": "pacientes",
+      "abas": [
+       "consultorio-pacientes"
+      ]
+     },
+     {
+      "chave": "prontuario-geral",
+      "abas": [
+       "consultorio-prontuarios",
+       "consultorio-exames"
+      ]
+     },
+     {
+      "chave": "ajuda",
+      "abas": []
+     }
+    ]
+   }
+  ],
+  "itens": [
+   {
+    "chave": "agenda",
+    "rotulo": "Agenda",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Dia",
+      "chave": "fila"
+     },
+     {
+      "rotulo": "Visão geral",
+      "chave": "ocupacao-agenda"
+     },
+     {
+      "rotulo": "Grade",
+      "chave": "agenda-recepcao"
+     },
+     {
+      "rotulo": "Semana da equipe",
+      "chave": "agenda-semana-equipe"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "agenda-confirmacoes",
+    "rotulo": "Confirmações de agenda",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ConfirmacoesDeAgenda"
+   },
+   {
+    "chave": "agenda-pendencias",
+    "rotulo": "Faltas e pendências",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "VerAgenda",
+     "VerProntuario"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "FaltasEPendencias"
+   },
+   {
+    "chave": "agenda-recepcao",
+    "rotulo": "Agenda",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "GradeDaAgenda"
+   },
+   {
+    "chave": "agenda-semana-equipe",
+    "rotulo": "Semana da equipe",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "SemanaDaEquipe"
+   },
+   {
+    "chave": "ajuda",
+    "rotulo": "Ajuda e suporte",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "AjudaESuporte"
+   },
+   {
+    "chave": "atendimento",
+    "rotulo": "Marcar atendimento",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "EditarAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Marcar",
+      "chave": "marcar-horario"
+     },
+     {
+      "rotulo": "Lançamentos",
+      "chave": "lancamentos"
+     },
+     {
+      "rotulo": "Consultas de convênio",
+      "chave": "consultas"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "auditoria-atendimento",
+    "rotulo": "Auditoria do atendimento",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerAuditoria"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "AuditoriaDoAtendimento"
+   },
+   {
+    "chave": "caixa",
+    "rotulo": "Caixa",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Caixa"
+   },
+   {
+    "chave": "campanhas",
+    "rotulo": "Campanhas",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "GerenciarCampanhas"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "CampanhasDaClinica"
+   },
+   {
+    "chave": "comissao-recuperacao",
+    "rotulo": "Comissão de recuperação",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ComissaoRecuperacao"
+   },
+   {
+    "chave": "configuracoes",
+    "rotulo": "Configurações da clínica",
+    "descricao": null,
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "ConfigurarFaturamento",
+     "GerenciarUsuarios",
+     "VerFinanceiro"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ConfiguracoesDaClinica"
+   },
+   {
+    "chave": "consultas",
+    "rotulo": "Consultas (convênio)",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "LancarAtendimento"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ConsultasDeConvenio"
+   },
+   {
+    "chave": "consultorio-agenda",
+    "rotulo": "Minha agenda",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Hoje",
+      "chave": "consultorio-meu-dia"
+     },
+     {
+      "rotulo": "Semana",
+      "chave": "consultorio-semana"
+     },
+     {
+      "rotulo": "Sem evolução",
+      "chave": "consultorio-registros-pendentes"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "consultorio-atendimento",
+    "rotulo": "Atendimento",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "TelaDoPaciente"
+   },
+   {
+    "chave": "consultorio-atendimento-enfermagem",
+    "rotulo": "Atendimento de enfermagem",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "TelaDoPaciente"
+   },
+   {
+    "chave": "consultorio-avaliacoes",
+    "rotulo": "Avaliações",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "TelaDoPaciente"
+   },
+   {
+    "chave": "consultorio-enfermagem",
+    "rotulo": "Infusões e enfermagem",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Sala de infusão",
+      "chave": "consultorio-sala-infusao"
+     },
+     {
+      "rotulo": "Passagens",
+      "chave": "enfermagem"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "consultorio-evolucao-dor",
+    "rotulo": "Evolução da dor",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "TelaDoPaciente"
+   },
+   {
+    "chave": "consultorio-exames",
+    "rotulo": "Exames",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PedidosDeExame"
+   },
+   {
+    "chave": "consultorio-exames-anexos",
+    "rotulo": "Exames e anexos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "TelaDoPaciente"
+   },
+   {
+    "chave": "consultorio-medicamentos",
+    "rotulo": "Medicamentos",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "Prescrever"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Medicamentos"
+   },
+   {
+    "chave": "consultorio-medidas",
+    "rotulo": "Medidas",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "TelaDoPaciente"
+   },
+   {
+    "chave": "consultorio-meu-dia",
+    "rotulo": "Meu dia",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "MeuDia"
+   },
+   {
+    "chave": "consultorio-meus-numeros",
+    "rotulo": "Meus números",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "MeusNumeros"
+   },
+   {
+    "chave": "consultorio-paciente",
+    "rotulo": "Paciente",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "TelaDoPaciente"
+   },
+   {
+    "chave": "consultorio-pacientes",
+    "rotulo": "Pacientes",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PacientesDaClinica"
+   },
+   {
+    "chave": "consultorio-prescricao-infusao",
+    "rotulo": "Prescrição de infusão",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "Prescrever"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrescricaoDeInfusao"
+   },
+   {
+    "chave": "consultorio-prescricoes",
+    "rotulo": "Prescrições",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrescricoesEDocumentos"
+   },
+   {
+    "chave": "consultorio-prontuario",
+    "rotulo": "Prontuário",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "TelaDoPaciente"
+   },
+   {
+    "chave": "consultorio-prontuarios",
+    "rotulo": "Prontuários",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ProntuariosDoPosto"
+   },
+   {
+    "chave": "consultorio-registros-pendentes",
+    "rotulo": "Sessões sem evolução",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "SessoesSemEvolucao"
+   },
+   {
+    "chave": "consultorio-sala-infusao",
+    "rotulo": "Sala de infusão",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "ChecarPrescricao"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "SalaDeInfusao"
+   },
+   {
+    "chave": "consultorio-semana",
+    "rotulo": "Minha semana",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "MinhaSemana"
+   },
+   {
+    "chave": "consultorio-sessoes-enfermagem",
+    "rotulo": "Sessões de enfermagem",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "RegistrarEvolucaoEnfermagem"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": "Enfermagem",
+    "abas": [],
+    "componente": "SessoesDeEnfermagem"
+   },
+   {
+    "chave": "contas",
+    "rotulo": "Contas a pagar/receber",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Contas"
+   },
+   {
+    "chave": "contas-conferir",
+    "rotulo": "Conferir cartão e fechar o mês",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasConferir"
+   },
+   {
+    "chave": "contas-hoje",
+    "rotulo": "Dinheiro de hoje",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasHoje"
+   },
+   {
+    "chave": "contas-pagar",
+    "rotulo": "Contas a pagar",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasAPagar"
+   },
+   {
+    "chave": "contas-receber",
+    "rotulo": "Contas a receber",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ContasAReceber"
+   },
+   {
+    "chave": "convenios-a-receber",
+    "rotulo": "A receber dos convênios",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ConveniosAReceber"
+   },
+   {
+    "chave": "direcao-administracao",
+    "rotulo": "Administração",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Configurações",
+      "chave": "configuracoes"
+     },
+     {
+      "rotulo": "Importar pacientes",
+      "chave": "importar-pacientes"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "direcao-dinheiro",
+    "rotulo": "Dinheiro",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Resultado do mês",
+      "chave": "resultado"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "direcao-pacientes",
+    "rotulo": "Pacientes e campanhas",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "De onde vêm",
+      "chave": "origens-pacientes"
+     },
+     {
+      "rotulo": "Campanhas",
+      "chave": "campanhas"
+     },
+     {
+      "rotulo": "Comissão de recuperação",
+      "chave": "comissao-recuperacao"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "direcao-producao",
+    "rotulo": "Desempenho",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Indicadores",
+      "chave": "indicadores"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "documentos",
+    "rotulo": "Documentos",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerDocumentos"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "DocumentosDaRecepcao"
+   },
+   {
+    "chave": "enfermagem",
+    "rotulo": "Enfermagem",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "RegistrarEvolucaoEnfermagem"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Enfermagem"
+   },
+   {
+    "chave": "equipe",
+    "rotulo": "Profissionais e salas",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "GerenciarEquipe"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ProfissionaisESalas"
+   },
+   {
+    "chave": "estoque",
+    "rotulo": "Estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Estoque"
+   },
+   {
+    "chave": "estoque-compras",
+    "rotulo": "Compras do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueCompras"
+   },
+   {
+    "chave": "estoque-custo",
+    "rotulo": "Custo por sessão",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueCustoPorSessao"
+   },
+   {
+    "chave": "estoque-inventario",
+    "rotulo": "Inventário do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueInventario"
+   },
+   {
+    "chave": "estoque-materiais",
+    "rotulo": "Materiais dos atendimentos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueMateriais"
+   },
+   {
+    "chave": "estoque-minimo",
+    "rotulo": "Abaixo do mínimo",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueAbaixoDoMinimo"
+   },
+   {
+    "chave": "estoque-movimentos",
+    "rotulo": "Movimentos do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueMovimentos"
+   },
+   {
+    "chave": "estoque-saldos",
+    "rotulo": "Saldos do estoque",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueSaldos"
+   },
+   {
+    "chave": "estoque-validades",
+    "rotulo": "Validades",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "EstoqueValidades"
+   },
+   {
+    "chave": "ficha-balcao",
+    "rotulo": "Ficha do paciente",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFichaPaciente"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "FichaDoBalcao"
+   },
+   {
+    "chave": "fila",
+    "rotulo": "Agenda do dia",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "AgendaDoDia"
+   },
+   {
+    "chave": "financeiro-caixa",
+    "rotulo": "Caixa",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Caixa",
+      "chave": "caixa"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "financeiro-contas",
+    "rotulo": "Contas",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "A pagar/receber",
+      "chave": "contas"
+     },
+     {
+      "rotulo": "Plano de contas",
+      "chave": "plano-contas"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "fornecedores",
+    "rotulo": "Fornecedores",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "Fornecedores"
+   },
+   {
+    "chave": "importar-pacientes",
+    "rotulo": "Importar pacientes",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "EditarPaciente"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ImportacaoDePacientes"
+   },
+   {
+    "chave": "indicadores",
+    "rotulo": "Relatórios / BI",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerIndicadores"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "IndicadoresDaClinica"
+   },
+   {
+    "chave": "indicadores-metas",
+    "rotulo": "Indicadores e metas",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerIndicadores"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "IndicadoresEMetas"
+   },
+   {
+    "chave": "lancamentos",
+    "rotulo": "Lançamentos",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "LancarAtendimento"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "LancamentosDoBalcao"
+   },
+   {
+    "chave": "marcar-horario",
+    "rotulo": "Marcar horário",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "EditarAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "MarcarAtendimento"
+   },
+   {
+    "chave": "ocupacao-agenda",
+    "rotulo": "Ocupação da agenda",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "VisaoGeralDaAgenda"
+   },
+   {
+    "chave": "origens-pacientes",
+    "rotulo": "De onde vêm os pacientes",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "GerenciarCampanhas"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "OrigensDosPacientes"
+   },
+   {
+    "chave": "pacientes",
+    "rotulo": "Pacientes",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerFichaPaciente"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Cadastro",
+      "chave": "pacientes-recepcao"
+     },
+     {
+      "rotulo": "Em tratamento",
+      "chave": "consultorio-pacientes"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "pacientes-recepcao",
+    "rotulo": "Pacientes / CRM",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerFichaPaciente"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PacientesDoBalcao"
+   },
+   {
+    "chave": "pacotes",
+    "rotulo": "Pacotes",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VenderPacote"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PacotesDaClinica"
+   },
+   {
+    "chave": "pagamentos-recepcao",
+    "rotulo": "Pagamentos",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VenderPacote"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PagamentosDoBalcao"
+   },
+   {
+    "chave": "painel-direcao",
+    "rotulo": "Visão geral",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerIndicadores"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "MesaDaDirecao"
+   },
+   {
+    "chave": "painel-recepcao",
+    "rotulo": "Início",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "InicioRecepcao"
+   },
+   {
+    "chave": "particular",
+    "rotulo": "Particular e pacotes",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VenderPacote"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Pacotes",
+      "chave": "pacotes"
+     },
+     {
+      "rotulo": "Preço da sessão",
+      "chave": "precos-particular"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "pedidos-enfermagem",
+    "rotulo": "Pedidos da enfermagem",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "EditarAgenda",
+     "VerAgenda",
+     "VerFichaPaciente"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PedidosDaEnfermagem"
+   },
+   {
+    "chave": "pessoas-acessos",
+    "rotulo": "Pessoas e acessos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "GerenciarEquipe",
+     "GerenciarUsuarios"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PessoasEAcessos"
+   },
+   {
+    "chave": "plano-contas",
+    "rotulo": "Plano de contas",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PlanoDeContas"
+   },
+   {
+    "chave": "precos",
+    "rotulo": "Tabela de preços",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Particular",
+      "chave": "precos-particular"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "precos-e-prazos",
+    "rotulo": "Preços e prazos",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrecosEPrazos"
+   },
+   {
+    "chave": "precos-particular",
+    "rotulo": "Preços do particular",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VenderPacote"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrecosDoParticular"
+   },
+   {
+    "chave": "previsao-recebimento",
+    "rotulo": "Previsão de recebimento",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "PrevisaoPorMesEOrigem"
+   },
+   {
+    "chave": "profissionais",
+    "rotulo": "Profissionais",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "EditarAgenda",
+     "GerenciarEquipe"
+    ],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ProfissionaisDaClinica"
+   },
+   {
+    "chave": "prontuario",
+    "rotulo": "Prontuário",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ProntuarioPorPaciente"
+   },
+   {
+    "chave": "prontuario-geral",
+    "rotulo": "Prontuário",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Por paciente",
+      "chave": "prontuario"
+     },
+     {
+      "rotulo": "Registros e pendências",
+      "chave": "consultorio-prontuarios"
+     },
+     {
+      "rotulo": "Exames",
+      "chave": "consultorio-exames"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "receituario",
+    "rotulo": "Prescrições",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerProntuario"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Receitas e documentos",
+      "chave": "consultorio-prescricoes"
+     },
+     {
+      "rotulo": "Infusão",
+      "chave": "consultorio-prescricao-infusao"
+     },
+     {
+      "rotulo": "Medicamentos",
+      "chave": "consultorio-medicamentos"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "registros",
+    "rotulo": "Registros",
+    "descricao": null,
+    "oculto": true,
+    "requer": [],
+    "requerAlgum": [
+     "VerAuditoria",
+     "VerDocumentos"
+    ],
+    "perfilExclusivo": "Gerente",
+    "abas": [],
+    "componente": "Registros"
+   },
+   {
+    "chave": "relacionamento",
+    "rotulo": "Relacionamento",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Confirmações",
+      "chave": "agenda-confirmacoes"
+     },
+     {
+      "rotulo": "Pedidos da enfermagem",
+      "chave": "pedidos-enfermagem"
+     },
+     {
+      "rotulo": "Campanhas",
+      "chave": "campanhas"
+     },
+     {
+      "rotulo": "De onde vêm",
+      "chave": "origens-pacientes"
+     },
+     {
+      "rotulo": "Comissão de recuperação",
+      "chave": "comissao-recuperacao"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "repasse-do-mes",
+    "rotulo": "Repasse",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "RepasseDoMes"
+   },
+   {
+    "chave": "resultado",
+    "rotulo": "Resultado do mês",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ResultadoDoMes"
+   },
+   {
+    "chave": "v2-administracao",
+    "rotulo": "Administração",
+    "descricao": "Pessoas e acessos, configurações e registros",
+    "coluna": "Operação",
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "ConfigurarFaturamento",
+     "GerenciarEquipe",
+     "GerenciarUsuarios",
+     "VerAuditoria",
+     "VerDocumentos",
+     "VerFinanceiro"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Pessoas e acessos",
+      "chave": "pessoas-acessos"
+     },
+     {
+      "rotulo": "Configurações",
+      "chave": "configuracoes"
+     },
+     {
+      "rotulo": "Registros",
+      "chave": "registros"
+     }
+    ],
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Importar pacientes",
+      "chave": "importar-pacientes"
+     }
+    ]
+   },
+   {
+    "chave": "v2-agenda",
+    "rotulo": "Agenda",
+    "descricao": "Ocupação, a equipe na semana, faltas e pendências",
+    "coluna": "Operação",
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "VerAgenda",
+     "VerProntuario"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Ocupação",
+      "chave": "ocupacao-agenda"
+     },
+     {
+      "rotulo": "Equipe na semana",
+      "chave": "agenda-semana-equipe"
+     },
+     {
+      "rotulo": "Faltas e pendências",
+      "chave": "agenda-pendencias"
+     }
+    ],
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Auditoria do atendimento",
+      "chave": "auditoria-atendimento"
+     }
+    ]
+   },
+   {
+    "chave": "v2-contas",
+    "rotulo": "Contas a pagar/receber",
+    "descricao": "O que pagar, o que receber e o que conferir",
+    "coluna": "Dinheiro",
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "VerFinanceiro"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Hoje",
+      "chave": "contas-hoje"
+     },
+     {
+      "rotulo": "Contas",
+      "chave": "contas"
+     },
+     {
+      "rotulo": "Conferir",
+      "chave": "contas-conferir"
+     }
+    ],
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Plano de contas",
+      "chave": "plano-contas"
+     },
+     {
+      "rotulo": "Fornecedores",
+      "chave": "fornecedores"
+     },
+     {
+      "rotulo": "Contas a receber",
+      "chave": "contas-receber"
+     },
+     {
+      "rotulo": "Contas a pagar",
+      "chave": "contas-pagar"
+     }
+    ]
+   },
+   {
+    "chave": "v2-convenios",
+    "rotulo": "Convênios",
+    "descricao": "O que cada convênio deve, preços e prazos",
+    "coluna": "Convênios e repasse",
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "VerFinanceiro"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "A receber",
+      "chave": "convenios-a-receber"
+     },
+     {
+      "rotulo": "Preços e prazos",
+      "chave": "precos-e-prazos"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "v2-equipe-repasse",
+    "rotulo": "Equipe e repasse",
+    "descricao": "Fechar o repasse do mês, valores e profissionais",
+    "coluna": "Convênios e repasse",
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "EditarAgenda",
+     "GerenciarEquipe",
+     "VerFinanceiro"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Repasse do mês",
+      "chave": "repasse-do-mes"
+     },
+     {
+      "rotulo": "Valores do repasse",
+      "chave": "valores-do-repasse"
+     },
+     {
+      "rotulo": "Profissionais",
+      "chave": "profissionais"
+     }
+    ],
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Profissionais e salas",
+      "chave": "equipe"
+     }
+    ]
+   },
+   {
+    "chave": "v2-estoque",
+    "rotulo": "Estoque e compras",
+    "descricao": "O que falta, o que vence e o que comprar",
+    "coluna": "Operação",
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "VerFinanceiro"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Estoque",
+      "chave": "estoque-saldos"
+     },
+     {
+      "rotulo": "Movimentos",
+      "chave": "estoque-movimentos"
+     },
+     {
+      "rotulo": "Compras",
+      "chave": "estoque-compras"
+     }
+    ],
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Materiais dos atendimentos",
+      "chave": "estoque-materiais"
+     },
+     {
+      "rotulo": "Custo por sessão",
+      "chave": "estoque-custo"
+     },
+     {
+      "rotulo": "Abaixo do mínimo",
+      "chave": "estoque-minimo"
+     },
+     {
+      "rotulo": "Validades",
+      "chave": "estoque-validades"
+     },
+     {
+      "rotulo": "Inventário do estoque",
+      "chave": "estoque-inventario"
+     }
+    ]
+   },
+   {
+    "chave": "v2-resultados",
+    "rotulo": "Resultados",
+    "descricao": "Resultado do mês, previsão, indicadores e metas",
+    "coluna": "Direção",
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "VerFinanceiro",
+     "VerIndicadores"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Resultado do mês",
+      "chave": "resultado"
+     },
+     {
+      "rotulo": "Previsão de recebimento",
+      "chave": "previsao-recebimento"
+     },
+     {
+      "rotulo": "Indicadores e metas",
+      "chave": "indicadores-metas"
+     }
+    ],
+    "componente": null,
+    "atalhos": [
+     {
+      "rotulo": "Relatórios / BI",
+      "chave": "indicadores"
+     }
+    ]
+   },
+   {
+    "chave": "v2-visao-geral",
+    "rotulo": "Visão geral",
+    "descricao": "Quanto entra e o que precisa de você hoje",
+    "coluna": "Direção",
+    "oculto": false,
+    "requer": [],
+    "requerAlgum": [
+     "VerIndicadores"
+    ],
+    "perfilExclusivo": null,
+    "abas": [
+     {
+      "rotulo": "Visão geral",
+      "chave": "painel-direcao"
+     }
+    ],
+    "componente": null
+   },
+   {
+    "chave": "valores-do-repasse",
+    "rotulo": "Valores do repasse",
+    "descricao": null,
+    "oculto": true,
+    "requer": [
+     "VerFinanceiro"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ValoresDoRepasse"
+   },
+   {
+    "chave": "whatsapp-crm",
+    "rotulo": "WhatsApp",
+    "descricao": null,
+    "oculto": false,
+    "requer": [
+     "EditarAgenda"
+    ],
+    "requerAlgum": [],
+    "perfilExclusivo": null,
+    "abas": [],
+    "componente": "ConversasDoWhatsApp"
+   }
+  ],
+  "substituidas": {
+   "acessos": "pessoas-acessos",
+   "agenda-sem-evolucao": "agenda-pendencias",
+   "auditoria": "registros",
+   "caixa-do-dia": "contas",
+   "conformidade": "registros",
+   "custo-transacao": "contas",
+   "demonstrativos-convenio": "convenios-a-receber",
+   "direcao-rentabilidade": "resultado",
+   "documentos-emitidos": "registros",
+   "extrato-banco": "contas-conferir",
+   "faturamento-parametros": "configuracoes",
+   "fechamento-caixa": "contas",
+   "financeiro-recebimentos": "contas-conferir",
+   "fluxo-caixa": "previsao-recebimento",
+   "folgas-ferias": "agenda-semana-equipe",
+   "gestao-apuracao": "convenios-a-receber",
+   "gestao-circuito": "convenios-a-receber",
+   "gestao-previsao-convenio": "convenios-a-receber",
+   "guarda-prontuario": "registros",
+   "inadimplencia": "contas",
+   "margem-por-sessao": "indicadores-metas",
+   "metas": "indicadores-metas",
+   "ocupacao-especialidade": "ocupacao-agenda",
+   "prazos-convenio": "precos-e-prazos",
+   "precos-convenio": "precos-e-prazos",
+   "producao-atendimento": "resultado",
+   "projecao-caixa": "previsao-recebimento",
+   "recebiveis": "contas-conferir",
+   "rentabilidade-convenio": "resultado",
+   "repasse-medico": "valores-do-repasse",
+   "retorno-pacientes": "agenda-confirmacoes",
+   "saude-pacientes": "indicadores-metas",
+   "taxas": "configuracoes",
+   "tendencias": "indicadores-metas"
+  },
+  "retiradas": [
+   "retorno-pacientes"
+  ],
+  "acoes": [
+   {
+    "id": "nova-conta",
+    "rotulo": "Nova conta a pagar ou receber",
+    "tela": "contas",
+    "requerAlgum": [
+     "EditarFinanceiro"
+    ],
+    "palavras": [
+     "lançar",
+     "despesa",
+     "receita",
+     "boleto",
+     "pagamento",
+     "conta"
+    ]
+   },
+   {
+    "id": "receber-compra",
+    "rotulo": "Receber compra",
+    "tela": "estoque-compras",
+    "requerAlgum": [
+     "EditarFinanceiro"
+    ],
+    "palavras": [
+     "compra",
+     "nota",
+     "fornecedor",
+     "entrada",
+     "insumo",
+     "estoque"
+    ]
+   },
+   {
+    "id": "lancar-movimento",
+    "rotulo": "Lançar movimento do estoque",
+    "tela": "estoque-movimentos",
+    "requerAlgum": [
+     "EditarFinanceiro"
+    ],
+    "palavras": [
+     "saída",
+     "perda",
+     "entrada",
+     "baixa",
+     "insumo"
+    ]
+   },
+   {
+    "id": "contar-estoque",
+    "rotulo": "Contar estoque",
+    "tela": "estoque-movimentos",
+    "requerAlgum": [
+     "EditarFinanceiro"
+    ],
+    "palavras": [
+     "inventário",
+     "contagem",
+     "acerto"
+    ]
+   },
+   {
+    "id": "nova-pessoa",
+    "rotulo": "Nova pessoa",
+    "tela": "pessoas-acessos",
+    "requerAlgum": [
+     "GerenciarEquipe",
+     "GerenciarUsuarios"
+    ],
+    "palavras": [
+     "usuário",
+     "login",
+     "funcionário",
+     "profissional",
+     "cadastrar",
+     "acesso",
+     "senha"
+    ]
+   },
+   {
+    "id": "lancar-folga",
+    "rotulo": "Lançar folga ou férias",
+    "tela": "agenda-semana-equipe",
+    "requerAlgum": [
+     "EditarAgenda",
+     "GerenciarEquipe"
+    ],
+    "palavras": [
+     "ausência",
+     "afastamento",
+     "férias",
+     "folga",
+     "atestado"
+    ]
+   },
+   {
+    "id": "nova-maquininha",
+    "rotulo": "Cadastrar maquininha",
+    "tela": "configuracoes",
+    "requerAlgum": [
+     "EditarFinanceiro"
+    ],
+    "palavras": [
+     "maquininha",
+     "taxa do cartão",
+     "crédito",
+     "débito",
+     "bandeira",
+     "adquirente"
+    ]
+   },
+   {
+    "id": "importar-pacientes",
+    "rotulo": "Importar pacientes",
+    "tela": "importar-pacientes",
+    "requerAlgum": [
+     "EditarPaciente"
+    ],
+    "palavras": [
+     "planilha",
+     "csv",
+     "importação"
+    ]
+   }
+  ]
+ }
+]

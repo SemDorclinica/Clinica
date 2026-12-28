@@ -379,7 +379,7 @@ public class ParticularPorHorarioTests : IDisposable
         var troca = async () => await _agenda.DefinirParticularAsync(ag.Id, true, "recepcao");
 
         (await troca.Should().ThrowAsync<InvalidOperationException>())
-            .Which.Message.Should().Contain("baixada");
+            .Which.Message.Should().Contain("Faturamento já tratou");
         _db.ChangeTracker.Clear();
         (await _db.Agendamentos.AsNoTracking().SingleAsync(a => a.Id == ag.Id)).Particular.Should().BeFalse(
             "a recusa não pode deixar a marca gravada pela metade");

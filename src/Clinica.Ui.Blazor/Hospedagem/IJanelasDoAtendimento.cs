@@ -4,8 +4,8 @@ namespace Clinica.Ui.Blazor.Hospedagem;
 
 /// <summary>
 /// O pedido que outra tela deixou para o Lançar/Marcar (a ponte <c>PreenchimentoNovoAtendimento</c>
-/// da Recepção, que esta biblioteca não enxerga): o vão clicado na grade, o "Marcar horário" dos
-/// Retornos a marcar, o Acompanhamento. Hora 00:00 = "só o dia".
+/// da Recepção, que esta biblioteca não enxerga): o vão clicado na grade, o "Marcar horário" das
+/// outras telas. Hora 00:00 = "só o dia".
 /// </summary>
 public sealed record PedidoDoAtendimento(
     DateTime? DataHora, int? ProfissionalId, int? SalaId,

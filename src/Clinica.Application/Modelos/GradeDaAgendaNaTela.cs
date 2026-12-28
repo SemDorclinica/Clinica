@@ -3,6 +3,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -254,6 +255,12 @@ public sealed record BlocoDaGrade(double Topo, double Altura, string Rotulo,
     public bool TemVao => Celula is not null;
     public bool Bloqueado => Celula is { Bloqueada: true } or { Expediente: true };
     public bool PodeSobrepor => Encaixe?.PodeSobrepor == true;
+
+    /// <summary>
+    /// O nome que o leitor de tela lê num vão (D42, homologação 19/12/2026): toda vaga dizia
+    /// "Disponível · 30 min", sem a hora — a hora só se via pela posição na régua.
+    /// </summary>
+    public string NomeAcessivel => Celula is { } c ? $"{c.Quando:HH:mm}, {Rotulo.Replace(" · ", ", ")}" : Rotulo;
 }
 
 public sealed record ColunaVisualDaGrade(string Nome, string Resumo, string Fechamentos, DateOnly Data, IReadOnlyList<BlocoDaGrade> Blocos);
@@ -280,8 +287,7 @@ public sealed record LeituraDaGrade(
         = new Dictionary<int, StatusConsultaPaciente>();
 
     /// <summary>
-    /// Os avisos de VENCIDO do período (dez/2026 — guia além do prazo, consulta vencida ou para
-    /// vencer), pela chave do AGENDAMENTO. Regra em <see cref="AvisosDeVencido"/>.
+    /// Os avisos de VENCIDO do período (dez/2026 — consulta vencida ou para vencer), pela chave do AGENDAMENTO. Regra em <see cref="AvisosDeVencido"/>.
     /// </summary>
     public VencidosDosHorarios Vencidos { get; init; } = VencidosDosHorarios.Nenhum;
 }
@@ -346,9 +352,9 @@ public static class GradeDaAgendaNaTela
 
     // ===================== VENCIDO (dez/2026) =====================
 
-    /// <summary>Os selos de vencido de um cartão (guia vencida, consulta vencida, vence em breve).</summary>
+    /// <summary>Os selos de vencido de um cartão (consulta vencida ou que vence em breve).</summary>
     public static IReadOnlyList<SeloDeVencido> SelosDeVencido(LeituraDaGrade? l, int agendamentoId)
-        => l is null ? [] : AvisosDeVencido.Selos(l.Vencidos.Do(agendamentoId), l.Vencidos.PrazoGuiaDias);
+        => l is null ? [] : AvisosDeVencido.Selos(l.Vencidos.Do(agendamentoId));
 
     /// <summary>
     /// A classe do CARTÃO: <c>tom-vencido</c> pinta o cartão INTEIRO de neon (é o que se vê no cartão
@@ -362,11 +368,23 @@ public static class GradeDaAgendaNaTela
     };
 
     /// <summary>
-    /// O nome do cartão para o leitor de tela: "Abrir o horário de Ana — Guia vencida · 23 dias". A
+    /// O nome do cartão para o leitor de tela: "Abrir o horário de Ana — Consulta vencida · venceu 02/12". A
     /// marca do canto é só desenho (<c>::before</c>); o texto do aviso precisa estar AQUI.
     /// </summary>
-    public static string RotuloDoCartao(string paciente, IReadOnlyList<SeloDeVencido> selos)
-        => selos.Count == 0 ? $"Abrir o horário de {paciente}" : $"Abrir o horário de {paciente} — {string.Join(" · ", selos.Select(s => s.Texto))}";
+    /// <remarks>
+    /// D59 (homologação 19/12/2026): o cartão cancelado só mudava de COR; quem não distingue o rosa do laranja não
+    /// sabia qual dos dois das 10:00 estava de pé. Cancelado e falta entram no nome ("…, cancelado").
+    /// </remarks>
+    public static string RotuloDoCartao(string paciente, IReadOnlyList<SeloDeVencido> selos, StatusAgendamento? situacao = null)
+    {
+        var nome = $"Abrir o horário de {paciente}" + situacao switch
+        {
+            StatusAgendamento.Cancelado => ", cancelado",
+            StatusAgendamento.Faltou => ", faltou",
+            _ => "",
+        };
+        return selos.Count == 0 ? nome : $"{nome} — {string.Join(" · ", selos.Select(s => s.Texto))}";
+    }
 
     /// <summary>A dica do cartão: as frases dos vencidos primeiro, depois o contexto de sempre.</summary>
     public static string DicaDoCartao(IReadOnlyList<SeloDeVencido> selos, string contexto)
@@ -483,7 +501,7 @@ public static class GradeDaAgendaNaTela
             var semSala = doDia.Where(a => a.SalaId is null).ToList();
             if (semSala.Count > 0) colunas.Add(Coluna(null, "Sem sala", f.Dia, semSala, l.Confirmacoes, l.Consultas));
 
-            resumo = $"{doDia.Count(a => a.OcupaAgenda)} horário(s) no dia · {colunas.Count} coluna(s)";
+            resumo = $"{Horarios(doDia.Count(a => a.OcupaAgenda))} no dia · {Colunas(colunas.Count)}";
         }
         else
         {
@@ -514,7 +532,7 @@ public static class GradeDaAgendaNaTela
             var ocupando = meu is null
                 ? horarios.Count(a => a.OcupaAgenda)
                 : horarios.Count(a => a.OcupaAgenda && a.ProfissionalId == meu);
-            resumo = $"{ocupando} horário(s) no dia · {colunas.Count} coluna(s)";
+            resumo = $"{Horarios(ocupando)} no dia · {Colunas(colunas.Count)}";
         }
 
         var faixas = Faixas(colunas, l.Bloqueios, profissionalDoFiltro, f, agora);
@@ -551,7 +569,7 @@ public static class GradeDaAgendaNaTela
                 fechamentos: FechamentosDaAgenda.Descrever(l.Bloqueios, quando.ToDateTime(TimeOnly.MinValue), dono?.Id)));
         }
 
-        return (colunas, $"{ocupando} horário(s) na semana de {segunda:dd'/'MM} a {segunda.AddDays(6):dd'/'MM}");
+        return (colunas, $"{Horarios(ocupando)} na semana de {segunda:dd'/'MM} a {segunda.AddDays(6):dd'/'MM}");
     }
 
     private static ColunaDaGrade Coluna(
@@ -569,7 +587,7 @@ public static class GradeDaAgendaNaTela
             Fechamentos = fechamentos,
             Nome = nome,
             Data = data,
-            Resumo = $"{lista.Count(a => a.OcupaAgenda)} horário(s)",
+            Resumo = Horarios(lista.Count(a => a.OcupaAgenda)),
             Horarios = lista.Select(a => Cartao(a, confirmacoes, profissionalId, consultas, lista)).ToList()
         };
     }
@@ -640,6 +658,16 @@ public static class GradeDaAgendaNaTela
         }
 
         return faixas;
+    }
+
+    /// <summary>O rótulo da hora fora da janela padrão da clínica, para quem não tem jornada declarada (D64).</summary>
+    public const string ForaDoHorarioDaClinica = "Fora do horário da clínica";
+
+    /// <summary>A hora começa antes da abertura ou a partir do fechamento padrão (<see cref="HorarioEfetivo"/>).</summary>
+    public static bool ForaDaJanelaDaClinica(DateTime inicio)
+    {
+        var hora = TimeOnly.FromDateTime(inicio);
+        return hora < HorarioEfetivo.Abertura || hora >= HorarioEfetivo.Fechamento;
     }
 
     /// <summary>O fechamento que alcança este vão — pelo recurso da COLUNA (o da sala 2 não fecha o vão da Ana).</summary>
@@ -740,6 +768,9 @@ public static class GradeDaAgendaNaTela
                     : profissional is { } donoDoDia && !BuscaDeVagas.AtendeNoDia(donoDoDia, coluna.Data.DayOfWeek)
                         ? "Sem jornada para este dia"
                     : salaId is not null && sala is null ? "Sala indisponível"
+                    // D64 (homologação 19/12/2026): sem jornada declarada vale a janela da clínica; antes das 07:00
+                    // e a partir das 20:00 a hora dizia "Não cabe 30 min" sem nada marcado.
+                    : !livre && profissional is { JornadaDeclarada: false } && ForaDaJanelaDaClinica(celula.Quando) ? ForaDoHorarioDaClinica
                     : livre ? $"Disponível · {duracao} min"
                     : salaOcupada ? "Sala ocupada"
                     : profissional is null ? "Consultar horário"
@@ -888,13 +919,19 @@ public static class GradeDaAgendaNaTela
     {
         var datas = emAberto.Take(10).Select(d => d.ToString("dd'/'MM'/'yyyy HH\\:mm", CultureInfo.InvariantCulture));
         var lista = string.Join("\n", datas) + (emAberto.Count > 10 ? $"\n… e mais {emAberto.Count - 10}." : string.Empty);
-        return $"Cancelar as {emAberto.Count} sessão(ões) ainda marcadas de {paciente}?\n\n{lista}"
+        var quais = emAberto.Count == 1 ? "a sessão ainda marcada" : $"as {emAberto.Count} sessões ainda marcadas";
+        return $"Cancelar {quais} de {paciente}?\n\n{lista}"
                + "\n\nAs que já foram atendidas continuam no histórico.";
     }
 
     /// <summary>A linha dos pedidos da enfermagem no alto da grade (a caixa inteira, e o dia aberto).</summary>
     public static string ResumoDosPedidos(int novos, int noDia, int abertos)
-        => $"{novos} novos · {noDia} neste dia · {abertos} em aberto";
+        => $"{novos} {(novos == 1 ? "novo" : "novos")} · {noDia} neste dia · {abertos} em aberto";
+
+    /// <summary>Homologação da 108: "1 horário", "3 horários" — sem o "(s)".</summary>
+    public static string Horarios(int n) => n == 1 ? "1 horário" : $"{n} horários";
+
+    private static string Colunas(int n) => n == 1 ? "1 coluna" : $"{n} colunas";
 
     /// <summary>"Dra. Helena · 30 minutos" — o que a grade e o painel de vagas estão consultando.</summary>
     public static string ResumoDoPlanejamento(string? profissional, string duracao)
@@ -906,8 +943,8 @@ public static class GradeDaAgendaNaTela
 
     /// <summary>O aviso de quem já estava marcado quando a agenda foi fechada.</summary>
     public static string AvisoDoFechamento(IReadOnlyList<string> marcadosDentro)
-        => $"{marcadosDentro.Count} sessão(ões) estão marcadas dentro do período fechado. "
-           + "Elas continuam na agenda: remarque com o paciente.\n\n"
+        => $"{Plural.Contar(marcadosDentro.Count, "sessão está marcada", "sessões estão marcadas")} dentro do período fechado. "
+           + $"{Plural.Palavra(marcadosDentro.Count, "Ela continua", "Elas continuam")} na agenda: remarque com o paciente.\n\n"
            + string.Join("\n", marcadosDentro)
            + "\n\nPara empurrar todas de uma vez, use Profissionais e salas → Empurrar.";
 }

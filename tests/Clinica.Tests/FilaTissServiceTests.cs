@@ -75,6 +75,22 @@ public sealed class FilaTissServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task D65_guia_de_eletro_gravada_com_o_codigo_da_consulta_nao_entra_no_envio()
+    {
+        // A guia conferida antes da regra: eletro com 10101012 (o da consulta) no procedimento.
+        var (_, guia) = await _b.GuiaAsync(tipo: Clinica.Domain.TipoCodigo.Eletroacupuntura);
+        TissExportService.RecusaDoCodigoDaEletro(guia).Should().Contain("código de procedimento inválido");
+
+        var enviar = () => _b.Fila().EnfileirarEnvioGuiaAsync(TissBancoDeTeste.Petrobras, guia.Id, TissBancoDeTeste.Operador);
+
+        (await enviar.Should().ThrowAsync<InvalidOperationException>()).WithMessage("*gravada com código de procedimento inválido*");
+        (await _b.Db.TransacoesTiss.CountAsync()).Should().Be(0);
+
+        guia.GuiaAns!.CodigoProcedimento = "31601022";
+        TissExportService.RecusaDoCodigoDaEletro(guia).Should().BeNull();
+    }
+
+    [Fact]
     public async Task Guia_ja_enviada_com_protocolo_nao_e_pedida_de_novo()
     {
         var (paciente, guia) = await _b.GuiaAsync();

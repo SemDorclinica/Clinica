@@ -72,7 +72,7 @@ public static class GuiasFaturadasNaTela
 
     /// <summary>"12 de 90 guia(s) no filtro" × "90 guia(s) no período" — perguntas diferentes.</summary>
     public static string Resumo(FiltroFaturados filtro, int noFiltro, int noPeriodo)
-        => filtro.Ativo ? $"{noFiltro} de {noPeriodo} guia(s) no filtro" : $"{noPeriodo} guia(s) no período";
+        => filtro.Ativo ? $"{noFiltro} de {Plural.Contar(noPeriodo, "guia", "guias")} no filtro" : $"{Plural.Contar(noPeriodo, "guia", "guias")} no período";
 
     /// <summary>A guia descrita na pergunta da glosa: quem, o quê e o número.</summary>
     public static string DescricaoParaGlosa(CodigoFaturamento c)

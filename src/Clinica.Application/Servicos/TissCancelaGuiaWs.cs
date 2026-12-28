@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -94,7 +95,7 @@ public sealed record RespostaCancelaGuiaTiss
     {
         true => StatusDoLote is not null
             ? $"Lote {NumeroLote} cancelado."
-            : $"{Guias.Count} guia(s) cancelada(s).",
+            : $"{Plural.Contar(Guias.Count, "guia cancelada", "guias canceladas")}.",
         false => Motivos.Count > 0
             ? "A operadora recusou o cancelamento: " + TissMensagemWs.DescreverMotivos(Motivos)
             : StatusDoLote is not null

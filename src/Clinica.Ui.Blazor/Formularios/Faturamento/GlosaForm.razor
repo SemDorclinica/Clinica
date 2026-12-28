@@ -7,6 +7,9 @@
   GuiaGlosasWindow), aberto DENTRO do formulário, com busca: escolher um ali preenche o
   motivo.
 
+  D75: na guia que já tem glosa em aberto, o formulário diz qual é e só troca com a caixa "Trocar a
+  glosa em aberto por esta" marcada; sem ela, o serviço recusa e nada muda.
+
   As duas barreiras: o botão nasce apagado sem RegistrarGlosa, e o Exigir no clique é o que
   impede — anotar glosa afirma que a operadora recusou, e isso chega ao caixa.
 *@
@@ -14,6 +17,11 @@
 
 <Modal Titulo="Registrar glosa da guia" Subtitulo="@Descricao" Largura="@(_guiaAberto ? "largo" : "medio")" AoFechar="AoFechar">
     <ChildContent>
+        @if (_glosaEmAberto is { } emAberto)
+        {
+            <Aviso Tom="atencao" Texto="@($"{emAberto} Registrar aqui troca essa glosa pela nova, com data e prazo de recurso novos. Para acompanhar a que já existe, use Glosas e recursos.")" />
+            <label class="marcar"><input type="checkbox" @bind="_trocar" /> Trocar a glosa em aberto por esta</label>
+        }
         <div class="campos">
             <Campo Rotulo="Data da glosa" Obrigatorio="true">
                 <input type="date" class="campo" @bind="_data" />
@@ -82,9 +90,9 @@
     </ChildContent>
     <Rodape>
         <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
-        <button type="button" class="botao perigo" @onclick="RegistrarAsync" disabled="@(_ocupado || !PodeGlosar)"
-                title="@(PodeGlosar ? null : "Seu acesso não permite registrar glosa.")">
-            <Icone Nome="alerta" />@(_ocupado ? "Gravando…" : "Registrar glosa")
+        <button type="button" class="botao perigo" @onclick="RegistrarAsync" disabled="@(_ocupado || !PodeGlosar || (_glosaEmAberto is not null && !_trocar))"
+                title="@(!PodeGlosar ? "Seu acesso não permite registrar glosa." : _glosaEmAberto is not null && !_trocar ? "Marque \"Trocar a glosa em aberto por esta\" para trocar." : null)">
+            <Icone Nome="alerta" />@(_ocupado ? "Gravando…" : _glosaEmAberto is null ? "Registrar glosa" : "Trocar a glosa")
         </button>
     </Rodape>
 </Modal>
@@ -95,12 +103,15 @@
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
-    private DateOnly _data = DateOnly.FromDateTime(DateTime.Today);
+    // D76: anulável, para o campo apagado ficar vazio (e não 01/01/0001); o serviço pede a data ao gravar.
+    private DateOnly? _data = DateOnly.FromDateTime(DateTime.Today);
     private string _motivoCodigo = string.Empty;
     private string? _complemento;
     private string _buscaGuia = string.Empty;
     private bool _guiaAberto;
     private int? _prazo;
+    private string? _glosaEmAberto;
+    private bool _trocar;
     private string? _mensagem;
     private bool _ocupado;
 
@@ -126,6 +137,8 @@
         try
         {
             using var escopo = Escopos.CreateScope();
+            // D75: a glosa que já está em aberto aparece antes de qualquer troca.
+            _glosaEmAberto = await escopo.ServiceProvider.GetRequiredService<GlosaService>().GlosaEmAbertoAsync(CodigoId);
             _prazo = await escopo.ServiceProvider.GetRequiredService<ParametrosService>().ObterPrazoRecursoGlosaAsync();
         }
         catch (Exception ex)
@@ -147,15 +160,16 @@
             SessaoUsuario.Atual.Exigir(Permissao.RegistrarGlosa, "registrar glosa");
             using var escopo = Escopos.CreateScope();
             await escopo.ServiceProvider.GetRequiredService<GlosaService>().RegistrarAsync(
-                CodigoId, _data,
+                CodigoId, _data ?? default,
                 string.IsNullOrWhiteSpace(_complemento) ? null : _complemento.Trim(),
                 string.IsNullOrEmpty(_motivoCodigo) ? null : _motivoCodigo,
-                SessaoUsuario.Atual.Operador);
+                SessaoUsuario.Atual.Operador, trocarAGlosaEmAberto: _trocar);
             await AoConcluir.InvokeAsync();
         }
         catch (Exception ex)
         {
-            Clinica.Application.Diagnostico.Registrar("Blazor — glosa não pôde ser registrada", ex);
+            if (ex is not InvalidOperationException)
+                Clinica.Application.Diagnostico.Registrar("Blazor — glosa não pôde ser registrada", ex);
             _mensagem = FalhaNaTela.Frase(ex);
         }
         finally { _ocupado = false; }

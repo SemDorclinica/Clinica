@@ -45,7 +45,7 @@ public sealed record TickDaMensagem(EstadoDaEntrega Estado, string Texto, string
 /// Um selo de linha: o texto e o tom da classe <c>selo tom-…</c> do design system
 /// ("perigo", "aviso", "sucesso", "info" ou "neutro").
 /// </summary>
-public sealed record SeloDoWhatsApp(string Texto, string Tom);
+public sealed record SeloDoWhatsApp(string Texto, string Tom, string? Icone = null, string? Dica = null);
 
 /// <summary>A ficha da conversa, do ponto de vista da recepção (regra 5: o telefone não é identidade).</summary>
 public enum EstadoFicha

@@ -55,10 +55,10 @@ public sealed class AvisosVencidosNaTelaTests : IClassFixture<BancoDasTelas>, ID
         Assert.All(linhas, l => Assert.NotNull(l.QuerySelector(".rd-vencidos")));
         Assert.Equal(esperado, linhas.Count);
         Assert.StartsWith($"{linhas.Count} de ", tela.Find(".resumo-filtro").TextContent.Trim());
-        // Os casos da semente: a guia de 12 dias vencida; a de 4 dias no prazo NÃO entra.
-        Assert.Contains(linhas, l => l.TextContent.Contains("Laura Bittencourt Reis") && l.TextContent.Contains("Guia vencida · 12 dias"));
+        // Os casos da semente: a consulta da Laura venceu há 12 dias, a do Wagner vence em 3. Guia não acende nada.
+        Assert.Contains(linhas, l => l.TextContent.Contains("Laura Bittencourt Reis") && l.TextContent.Contains(ConsultaDaLaura));
         Assert.Contains(linhas, l => l.TextContent.Contains("Wagner Nogueira Lopes") && l.TextContent.Contains("Consulta vence em 3 dias"));
-        Assert.DoesNotContain(linhas, l => l.TextContent.Contains("Iara Lacerda Fontes"));
+        Assert.DoesNotContain(linhas, l => l.QuerySelector(".rd-vencidos")!.TextContent.Contains("Guia", StringComparison.OrdinalIgnoreCase));
 
         // O mesmo com o filtro de profissional (a bateria achou "5 de 15" e 6 linhas no Dr. Marcos, que tem uma reserva).
         var marcos = tela.FindAll("select[aria-label='Profissional'] option").First(o => o.TextContent.Contains("Marcos")).GetAttribute("value")!;
@@ -108,12 +108,12 @@ public sealed class AvisosVencidosNaTelaTests : IClassFixture<BancoDasTelas>, ID
                           && visao.FindAll("tr.rec-oc-linha.vencida").Count > 0);
 
             var linhas = visao.FindAll("tr.rec-oc-linha");
-            // A guia de 12 dias da semente: a linha em neon, com o selo "!" — a mesma marca da Agenda do dia.
+            // A consulta vencida da semente: a linha em neon, com o selo "!" — a mesma marca da Agenda do dia.
             var laura = linhas.First(l => l.TextContent.Contains("Laura Bittencourt Reis") && l.ClassList.Contains("vencida"));
-            Assert.Contains("Guia vencida · 12 dias", laura.QuerySelector(".rec-oc-linha-vencidos")!.TextContent);
+            Assert.Contains(ConsultaDaLaura, laura.QuerySelector(".rec-oc-linha-vencidos")!.TextContent);
             Assert.NotNull(laura.QuerySelector(".selo.tom-vencido .vencido-marca"));
-            // A de 4 dias está no prazo: nenhuma marca.
-            Assert.All(linhas.Where(l => l.TextContent.Contains("Iara Lacerda Fontes")), l => Assert.Null(l.QuerySelector(".rec-oc-linha-vencidos")));
+            // A guia não acende marca nenhuma (21/12/2026).
+            Assert.All(linhas, l => Assert.DoesNotContain("Guia", l.QuerySelector(".rec-oc-linha-vencidos")?.TextContent ?? "", StringComparison.OrdinalIgnoreCase));
             // O casal: as DUAS linhas dizem com quem.
             Assert.Contains(linhas, l => l.TextContent.Contains("Talita dos Santos Prado") && l.QuerySelector(".rec-oc-selos")?.TextContent.Contains("Casal com Marcos") == true);
             Assert.Contains(linhas, l => l.TextContent.Contains("Marcos Prado Lima") && l.QuerySelector(".rec-oc-selos")?.TextContent.Contains("Casal com Talita") == true);
@@ -134,11 +134,14 @@ public sealed class AvisosVencidosNaTelaTests : IClassFixture<BancoDasTelas>, ID
 
         Agir(grade, t => t.Find(cartao), e => e.ClickAsync(new MouseEventArgs()));
         Esperar(() => grade.FindAll("[data-vencidos-do-horario]").Count == 1);
-        Assert.Contains("Guia vencida · 12 dias", grade.Find("[data-vencidos-do-horario]").TextContent);
-        Assert.Contains("Guia pendente de baixa há 12 dias (o prazo é de 10)", grade.Markup);
+        Assert.Contains(ConsultaDaLaura, grade.Find("[data-vencidos-do-horario]").TextContent);
+        Assert.Contains("renove antes de faturar", grade.Markup);
     }
 
     // ==================== peças ====================
+
+    /// <summary>O selo da consulta da Laura na semente (AvisosVencidos): venceu há 12 dias.</summary>
+    private static string ConsultaDaLaura => $"Consulta vencida · venceu {DateTime.Today.AddDays(-12):dd'/'MM}";
 
     /// <summary>A ponte do app (AgendaDaVisaoGeral da Recepção), sem o WPF: deixa o dia no pedido e "navega".</summary>
     private sealed class AgendaQueNavega : IAgendaDaVisaoGeral

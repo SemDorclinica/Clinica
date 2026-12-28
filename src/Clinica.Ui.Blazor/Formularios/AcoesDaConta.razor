@@ -1,0 +1,152 @@
+@*
+  O que se faz com uma conta, num lugar só (Contas a pagar/receber, dez/2026): as abas Hoje, Contas e Conferir abrem os
+  MESMOS formulários por aqui, e o verbo da linha faz a mesma coisa nas três. A tela guarda a referência, chama Abrir e
+  relê quando algo muda (AoMudar).
+*@
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+@if (_lancamento is { } id)
+{
+    <RecebimentoForm @key="id" LancamentoId="id" AoFechar="Fechar" AoBaixar="v => _saldoDaBaixa = v" AoPedirRecibo="l => _recibo = l" AoConcluir="BaixadaAsync" />
+}
+@if (_deposito is { } d)
+{
+    <DepositoForm Deposito="d" AoFechar="Fechar" AoConcluir="@(() => ConcluirAsync("Depósito confirmado."))" />
+}
+@if (_pagamento is { Convenio: { } c } p)
+{
+    <PagamentoDoConvenioForm Mes="c.Mes" Convenios="@(new[] { (c.Codigo, p.Quem) })" ConvenioInicial="@c.Codigo" AoFechar="Fechar"
+                             AoConcluir="@(() => ConcluirAsync($"Pagamento de {p.Quem} registrado."))" />
+}
+@if (_glosa is { } g)
+{
+    <GlosaDoConvenioForm Conta="g" AoFechar="Fechar" AoRegistrarPagamento="() => RegistrarPagamento(g)"
+                         AoConcluir="@(() => ConcluirAsync($"Glosa de {g.Quem} registrada."))" />
+}
+
+@code {
+    /// <summary>Alguma coisa mudou no dinheiro: a tela relê.</summary>
+    [Parameter] public EventCallback AoMudar { get; set; }
+
+    private int? _lancamento;
+    private DepositoEsperado? _deposito;
+    private ContaDaClinica? _pagamento;
+    private ContaDaClinica? _glosa;
+    private TipoLancamento _tipoDaBaixa;
+    private decimal _saldoDaBaixa;
+    private LancamentoFinanceiro? _recibo;
+    private bool _emitindo;
+
+    /// <summary>O verbo da linha: Receber, Pagar, Caiu ou Resolver.</summary>
+    public void Abrir(ContaDaClinica conta)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "registrar pagamento ou recebimento")) return;
+        Limpar();
+        if (conta.Deposito is { } deposito) _deposito = deposito;
+        else if (conta.PagouAMenos) _glosa = conta;
+        else if (conta.Convenio is not null) _pagamento = conta;
+        else if (conta.Lancamento is { } l) { _lancamento = l.Id; _tipoDaBaixa = l.Tipo; }
+        StateHasChanged();
+    }
+
+    public void AbrirDeposito(DepositoEsperado deposito)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "confirmar depósito do cartão")) return;
+        Limpar();
+        _deposito = deposito;
+        StateHasChanged();
+    }
+
+    public void RegistrarPagamento(ContaDaClinica conta)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "registrar pagamento do convênio")) return;
+        Limpar();
+        _pagamento = conta;
+        StateHasChanged();
+    }
+
+    public void MarcarGlosa(ContaDaClinica conta)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "marcar glosa do convênio")) return;
+        Limpar();
+        _glosa = conta;
+        StateHasChanged();
+    }
+
+    /// <summary>Desfaz a glosa: o valor volta para o que falta receber.</summary>
+    public async Task DesfazerGlosaAsync(GlosaDoConvenioNoMes glosa)
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "desfazer glosa do convênio")) return;
+        if (!await Dialogos.ConfirmarAsync("Desfazer glosa", $"{Formato.Dinheiro(glosa.Valor)} volta para o que o convênio ainda deve. Desfazer?", confirmar: "Desfazer")) return;
+        if (await ExecutarAsync(async () =>
+            {
+                using var escopo = Escopo();
+                await escopo.ServiceProvider.GetRequiredService<FechamentoDoMesService>().DesfazerGlosaAsync(glosa.Id, Operador);
+            }, "Blazor — glosa não pôde ser desfeita", "Glosa desfeita."))
+            await AoMudar.InvokeAsync();
+    }
+
+    /// <summary>
+    /// O recibo de um recebimento, no PDF. O pagamento que já tem recibo ganha a segunda via do mesmo; sem paciente e sem
+    /// nome na conta, pergunta para quem é.
+    /// </summary>
+    public async Task EmitirReciboAsync(LancamentoFinanceiro l)
+    {
+        if (_emitindo || !Exigir(Permissao.EditarFinanceiro, "emitir recibo")) return;
+        _emitindo = true;
+        try
+        {
+            using var escopo = Escopo();
+            var documentos = escopo.ServiceProvider.GetRequiredService<DocumentoFinanceiroService>();
+            string? destinatario = null;
+            if (l.PacienteId is null && await documentos.ReciboVigenteDoLancamentoAsync(l.Id) is null)
+            {
+                destinatario = string.IsNullOrWhiteSpace(l.Contraparte)
+                    ? await Dialogos.PerguntarTextoAsync("Recibo", "Para quem é o recibo?")
+                    : l.Contraparte;
+                if (string.IsNullOrWhiteSpace(destinatario)) return;
+            }
+            var documento = await documentos.EmitirReciboDoLancamentoAsync(l.Id, destinatario, Operador);
+            var pdf = await escopo.ServiceProvider.GetRequiredService<DocumentosFinanceirosPdfService>()
+                .GerarAsync(documento.Id, await escopo.ServiceProvider.GetRequiredService<ParametrosService>().ObterPrestadorAsync());
+            // Daqui para a frente o recibo já existe: a falha é só de abrir o arquivo.
+            var erro = await Host.SalvarEAbrirAsync(pdf, $"Recibo-{documento.Numero.Replace('/', '-')}.pdf", "PDF (*.pdf)|*.pdf", ".pdf");
+            if (erro is not null) Notificacoes.Erro($"{erro} O recibo {documento.Numero} está emitido.");
+            else Notificacoes.Sucesso($"Recibo {documento.Numero} emitido.");
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — recibo não pôde ser emitido", ex);
+            Notificacoes.Erro($"Não foi possível emitir o recibo: {FalhaNaTela.Frase(ex)}");
+        }
+        finally { _emitindo = false; }
+    }
+
+    private void Fechar() => Limpar();
+
+    private void Limpar()
+    {
+        _lancamento = null;
+        _deposito = null;
+        _pagamento = null;
+        _glosa = null;
+        _recibo = null;
+        _saldoDaBaixa = 0m;
+    }
+
+    private async Task BaixadaAsync()
+    {
+        var recibo = _recibo;
+        var aviso = ContasDaTela.MensagemDaBaixa(_tipoDaBaixa, _saldoDaBaixa);
+        await ConcluirAsync(aviso);
+        if (recibo is not null) await EmitirReciboAsync(recibo);
+    }
+
+    private async Task ConcluirAsync(string aviso)
+    {
+        Limpar();
+        Notificacoes.Sucesso(aviso);
+        await AoMudar.InvokeAsync();
+    }
+}

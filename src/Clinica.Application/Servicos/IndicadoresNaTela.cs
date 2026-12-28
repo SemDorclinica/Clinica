@@ -1,5 +1,6 @@
 using System.Globalization;
 using Clinica.Application.Modelos;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -43,7 +44,8 @@ public static class IndicadoresNaTela
             Produtividade: painel.Produtividade.Select(LinhaDe).ToList(),
             PorConvenio: a.PorPagador.Select(p => new LinhaPorConvenio(
                 p.Pagador, p.Particular, p.Atendidos.ToString(PtBr), p.Pacientes.ToString(PtBr),
-                a.Atendidos == 0 ? Travessao : Pct(Math.Round(p.Atendidos * 100.0 / a.Atendidos, 1)))).ToList(),
+                a.Atendidos == 0 ? Travessao : Pct(Math.Round(p.Atendidos * 100.0 / a.Atendidos, 1)),
+                p.Faltas.ToString(PtBr), TaxaDeFaltaDoPagador(p.Atendidos, p.Faltas))).ToList(),
             Barras: Barras(painel.Produtividade),
             SerieAtendidos: serie.Select(m => new PontoDaSerie(m.Rotulo, m.Atendidos)).ToList(),
             SerieNoShow: nosShow,
@@ -57,7 +59,9 @@ public static class IndicadoresNaTela
             NotaOcupacao: LeituraDaOcupacao.NotaCurta(a.OcupacaoPercentual) is { } nota
                 ? $"{Um(a.MinutosOcupados / 60.0)} h ocupadas · {nota}"
                 : $"{Um(a.MinutosOcupados / 60.0)} h ocupadas",
-            DicaOcupacao: LeituraDaOcupacao.Explicacao(a.OcupacaoPercentual));
+            DicaOcupacao: LeituraDaOcupacao.Explicacao(a.OcupacaoPercentual),
+            SessoesRealizadas: a.SessoesRealizadas,
+            NotaSemHorario: a.NotaSemHorario);
     }
 
     /// <summary>
@@ -66,10 +70,10 @@ public static class IndicadoresNaTela
     /// </summary>
     public static string DetalheDoNps(ResumoNps nps)
         => nps.Medido
-            ? $"{nps.Respondidos} resposta(s): {nps.Promotores} promotor(es), "
-              + $"{nps.Neutros} neutro(s), {nps.Detratores} detrator(es)"
+            ? $"{Plural.Contar(nps.Respondidos, "resposta", "respostas")}: {Plural.Contar(nps.Promotores, "promotor", "promotores")}, "
+              + $"{Plural.Contar(nps.Neutros, "neutro", "neutros")}, {Plural.Contar(nps.Detratores, "detrator", "detratores")}"
             : nps.Enviados > 0
-                ? $"{nps.Enviados} enviada(s), nenhuma resposta ainda"
+                ? $"{Plural.Contar(nps.Enviados, "enviada", "enviadas")}, nenhuma resposta ainda"
                 : "nenhuma pesquisa no período";
 
     /// <summary>
@@ -101,7 +105,7 @@ public static class IndicadoresNaTela
         if (anterior.Fechados <= 0 || atual.Fechados <= 0) return null;
 
         var pontos = atual.TaxaNoShow - anterior.TaxaNoShow;
-        return new VariacaoDeIndicador($"{Seta(pontos)} {Um(Math.Abs(pontos))} ponto(s) vs {anterior.Rotulo}", pontos <= 0);
+        return new VariacaoDeIndicador($"{Seta(pontos)} {Um(Math.Abs(pontos))} {Plural.Palavra(pontos, "ponto", "pontos")} vs {anterior.Rotulo}", pontos <= 0);
     }
 
     /// <summary>
@@ -121,7 +125,7 @@ public static class IndicadoresNaTela
         return comOcupacao.Select(p =>
         {
             var valor = p.OcupacaoPercentual!.Value;
-            return new BarraDeOcupacao(p.Nome, $"{Pct(valor)} · {p.Atendidos} atendido(s)", maior <= 0 ? 0 : valor / maior);
+            return new BarraDeOcupacao(p.Nome, $"{Pct(valor)} · {Plural.Contar(p.Atendidos, "atendido", "atendidos")}", maior <= 0 ? 0 : valor / maior);
         }).ToList();
     }
 
@@ -165,6 +169,13 @@ public static class IndicadoresNaTela
     private static string Seta(double delta) => delta > 0 ? "▲" : delta < 0 ? "▼" : "→";
     private static string Um(double v) => v.ToString("0.#", PtBr);
     private static string Pct(double v) => $"{Um(v)}%";
+
+    /// <summary>
+    /// A taxa de falta de um pagador: faltas sobre os horários que chegaram ao fim (atendidos + faltas).
+    /// Cancelamento avisado não entra. Sem horário fechado não há taxa: traço, nunca 0%.
+    /// </summary>
+    public static string TaxaDeFaltaDoPagador(int atendidos, int faltas) =>
+        atendidos + faltas == 0 ? Travessao : Pct(Math.Round(faltas * 100.0 / (atendidos + faltas), 1));
 }
 
 /// <summary>Ponto de uma série de gráfico de linha; <c>Valor</c> nulo é BURACO ("não medido"), não zero.</summary>
@@ -181,7 +192,8 @@ public sealed record LinhaDeProdutividade(
     string Prontuario, string QuedaDaDor);
 
 /// <summary>Uma linha de "Atendidos por convênio": o pagador da SESSÃO (a consulta particular de quem tem plano é "Particular").</summary>
-public sealed record LinhaPorConvenio(string Convenio, bool Particular, string Atendidos, string Pacientes, string Parte);
+public sealed record LinhaPorConvenio(string Convenio, bool Particular, string Atendidos, string Pacientes, string Parte,
+    string Faltas, string TaxaDeFalta);
 
 public sealed record MesDosIndicadores(string Rotulo, int Atendidos, string NoShow, string Ocupacao);
 
@@ -200,4 +212,6 @@ public sealed record PainelDeIndicadores(
     IReadOnlyList<MesDosIndicadores> Meses,
     string? MensagemVazio,
     string NotaOcupacao = "",
-    string? DicaOcupacao = null);
+    string? DicaOcupacao = null,
+    int? SessoesRealizadas = null,
+    string? NotaSemHorario = null);

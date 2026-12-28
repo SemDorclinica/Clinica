@@ -15,7 +15,7 @@ public class PedidosDeExameNaTelaTests
 
     [Fact]
     public void O_resumo_conta_so_quem_aguarda_resultado()
-        => Assert.Equal($"3 pedido(s) nos últimos {PedidosDeExameNaTela.JanelaDias} dias · 1 aguardando resultado",
+        => Assert.Equal($"3 pedidos nos últimos {PedidosDeExameNaTela.JanelaDias} dias · 1 aguardando resultado",
             PedidosDeExameNaTela.Resumo([Pedido(), Pedido(resultados: 1), Pedido(cancelado: true)]));
 
     [Fact]

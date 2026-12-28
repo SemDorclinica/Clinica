@@ -1,5 +1,6 @@
 using System.Globalization;
 using Clinica.Application.Servicos;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -72,8 +73,8 @@ public static class LeituraDoResultado
         return apurados.Count == 0
             ? "Nenhum teto definido para este mês. Sem teto, o gasto só é julgado contra o mês anterior — e gastar 10% menos que um mês ruim aparece como economia."
             : estourados == 0
-                ? $"{apurados.Count} categoria(s) com teto — nenhuma estourou."
-                : $"{estourados} de {apurados.Count} categoria(s) passaram do teto.";
+                ? $"{Plural.Contar(apurados.Count, "categoria", "categorias")} com teto — nenhuma estourou."
+                : $"{estourados} de {Plural.Contar(apurados.Count, "categoria", "categorias")} {Plural.Palavra(estourados, "passou", "passaram")} do teto.";
     }
 
     private static string Dinheiro(decimal v) => v.ToString("C", PtBr);

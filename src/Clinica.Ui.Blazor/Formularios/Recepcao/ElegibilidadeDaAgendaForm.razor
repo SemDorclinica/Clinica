@@ -96,8 +96,7 @@
                     </select>
                 </Campo>
                 <Campo Rotulo="@(_porCpf ? "CPF" : "Número da carteirinha")">
-                    <input id="ea-Numero" class="campo" maxlength="@(_porCpf ? 14 : 20)" autocomplete="off" value="@_numero"
-                           @oninput="e => { _numero = e.Value?.ToString(); _busca = null; }" />
+                    <input id="ea-Numero" class="campo" maxlength="@(_porCpf ? 14 : 20)" autocomplete="off" @bind:get="_numero" @bind:set="TrocarNumero" @bind:event="oninput" />
                 </Campo>
             </div>
             @if (_porCpf)
@@ -182,6 +181,9 @@
     private PacienteDaAgendaParaElegibilidade? _escolhido;
     private bool _falhou, _buscando, _porCpf;
     private string? _erroLeitura, _erro, _convenio, _numero;
+
+    // D15: o número ligado por @bind:get/@bind:set; digitar de novo descarta a busca anterior.
+    private void TrocarNumero(string? numero) { _numero = numero; _busca = null; }
     private BuscaDeElegibilidadePorCpf? _busca;
     private int _geracao;
 

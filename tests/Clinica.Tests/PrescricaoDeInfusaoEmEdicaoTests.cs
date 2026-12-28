@@ -163,6 +163,38 @@ public sealed class PrescricaoDeInfusaoEmEdicaoTests : IDisposable
         (await db.PrescricoesInternas.SingleAsync()).Situacao.Should().Be(SituacaoPrescricao.Rascunho);
     }
 
+    /// <summary>D101 (homologação 19/12/2026): na gestão web o seletor do A1 devolve nulo sempre, e o botão saía calado.</summary>
+    [Fact]
+    public async Task Onde_a_infusao_nao_se_assina_o_desistiu_diz_o_motivo_e_onde_assinar()
+    {
+        var c = await CenarioAsync();
+        var editor = new PrescricaoDeInfusaoEmEdicao(_escopos, c.PacienteId, "Paciente fictício", c.ProfissionalId);
+        await editor.InicializarAsync();
+        editor.Infusoes[0].Itens[0].Descricao = "Lidocaína 2%";
+
+        await editor.AssinarAsync(Sim, _ => Task.FromResult<CertificadoAssinatura?>(null), InfusaoSemAssinaturaNesteAcesso.Prescricao);
+
+        editor.Mensagem.Should().Be(InfusaoSemAssinaturaNesteAcesso.Prescricao);
+        editor.Mensagem.Should().Contain("no posto").And.Contain("A1");
+        editor.MensagemEhErro.Should().BeTrue();
+        editor.Liberou.Should().BeFalse();
+        await using var db = new ClinicaDbContext(_opcoes);
+        (await db.PrescricoesInternas.SingleAsync()).Situacao.Should().Be(SituacaoPrescricao.Rascunho);
+
+        // As duas telas leem a porta, e a gestão web diz que não assina a infusão.
+        string Ler(params string[] partes)
+        {
+            var d = new DirectoryInfo(AppContext.BaseDirectory);
+            while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
+            return File.ReadAllText(Path.Combine([d!.FullName, .. partes]));
+        }
+        Ler("src", "Clinica.Ui.Blazor", "Formularios", "Infusao", "PrescricaoDeInfusaoForm.razor")
+            .Should().Contain("Assinatura.AssinaInfusao ? null : InfusaoSemAssinaturaNesteAcesso.Prescricao");
+        Ler("src", "Clinica.Ui.Blazor", "Formularios", "Infusao", "FolhaDeExecucaoForm.razor")
+            .Should().Contain("if (!Assinatura.AssinaInfusao) Falar(InfusaoSemAssinaturaNesteAcesso.Execucao, true);");
+        Ler("src", "Clinica.Gestao.Web", "Hospedagem", "AssinaturaNaGestao.cs").Should().Contain("public bool AssinaInfusao => false;");
+    }
+
     /// <summary>R2-A1 (homologação 11/12/2026): a gerente sem profissional vinculado via
     /// "Assinar e enviar à sala" aceso e criava prescrição "prescrita por —".</summary>
     [Fact]
@@ -204,8 +236,18 @@ public sealed class PrescricaoDeInfusaoEmEdicaoTests : IDisposable
         await editor.SalvarRascunhoAsync();
 
         editor.MensagemEhErro.Should().BeFalse(editor.Mensagem);
-        editor.Mensagem.Should().Be($"Rascunho salvo. Use {editor.RotuloLiberacao} para enviar à sala.");
+        editor.Mensagem.Should().Be($"Rascunho salvo. Para enviar, use {editor.RotuloLiberacao}.");
         editor.Mensagem.Should().Contain("Assinar e enviar à sala");
+    }
+
+    /// <summary>D106 (homologação 19/12/2026): "Use Assinar e enviar à sala para enviar à sala." repetia o destino.</summary>
+    [Fact]
+    public void A_frase_do_rascunho_nao_repete_enviar_a_sala_com_a_chave_ligada_ou_desligada()
+    {
+        PrescricaoDeInfusaoEmEdicao.FraseDoRascunho("Assinar e enviar à sala")
+            .Should().Be("Rascunho salvo. Para enviar, use Assinar e enviar à sala.");
+        PrescricaoDeInfusaoEmEdicao.FraseDoRascunho("Liberar para enfermagem")
+            .Should().Be("Rascunho salvo. Para enviar, use Liberar para enfermagem.");
     }
 
     // ==================== Apoio ====================

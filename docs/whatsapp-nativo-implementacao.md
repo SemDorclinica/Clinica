@@ -1,5 +1,7 @@
 # WhatsApp nativo na Recepção — roteiro de implementação (out/2026)
 
+> **22/12/2026:** a tela Acompanhamento (Fila 360) saiu do sistema (`docs/fila-360.md`). O caso, o convite e o "Como foi?" da conversa continuam; o "Ver caso" e a gaveta naquela tela, citados abaixo, não existem mais.
+
 > **Para quem vai implementar.** Este documento é o contrato de trabalho: o que construir, onde
 > cada peça mora, em que ordem, como se testa e quando está pronto. A decisão e a comparação
 > estão em `docs/whatsapp-nativo-na-recepcao.md`; o desenho aprovado pela direção é o mockup

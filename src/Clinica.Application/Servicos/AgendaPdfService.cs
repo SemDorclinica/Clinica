@@ -4,6 +4,7 @@ using Clinica.Domain.Entities;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -118,7 +119,7 @@ public sealed class AgendaPdfService
 
                 var ativos = linhas.Count(a => a.OcupaAgenda);
                 col.Item().PaddingTop(12).Text(
-                        $"{ativos} horário(s) ativo(s) de {linhas.Count} na folha.")
+                        $"{Plural.Contar(ativos, "horário ativo", "horários ativos")} de {linhas.Count} na folha.")
                     .FontSize(9).FontColor(TextoSecundario);
             });
     }

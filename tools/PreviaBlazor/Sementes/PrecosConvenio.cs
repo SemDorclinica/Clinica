@@ -50,6 +50,26 @@ public sealed class SementePrecosConvenio : ISemente
             ConvenioCodigo = "UnimedPadrao", Tipo = TipoCodigo.Acupuntura, Valor = 152m,
             VigenteDe = corte.AddMonths(2), CriadoPor = "Prévia"
         });
+        // A Unimed (Padrão e Intercâmbio) tem regra de repasse por sessão: a tabela vale desde o
+        // ano passado, senão toda sessão de convênio aparece "sem preço" e a produção fica zerada.
+        foreach (var unimed in new[] { "UnimedPadrao", "UnimedIntercambio" })
+        {
+            db.Add(new PrecoConvenio
+            {
+                ConvenioCodigo = unimed, Tipo = TipoCodigo.Acupuntura, Valor = 145m,
+                VigenteDe = inicioDoAno.AddYears(-1), CriadoPor = "Prévia", Observacoes = "Acupuntura — valor de exemplo"
+            });
+            db.Add(new PrecoConvenio
+            {
+                ConvenioCodigo = unimed, Tipo = TipoCodigo.Eletroacupuntura, Valor = 62.5m,
+                VigenteDe = inicioDoAno.AddYears(-1), CriadoPor = "Prévia", Observacoes = "Eletroacupuntura — valor de exemplo"
+            });
+            db.Add(new PrecoConvenio
+            {
+                ConvenioCodigo = unimed, Tipo = TipoCodigo.Consulta, Valor = 120m,
+                VigenteDe = inicioDoAno.AddYears(-1), CriadoPor = "Prévia", Observacoes = "Consulta — valor de exemplo"
+            });
+        }
         // A especialidade vence o genérico da consulta.
         db.Add(new PrecoConvenio
         {

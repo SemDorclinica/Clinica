@@ -6,7 +6,7 @@
   revisando (regra 3 do CRM).
 *@
 
-<Modal Titulo="@($"Cancelar {Horario.QuandoTexto.ToLowerInvariant()}")" Subtitulo="@($"{Horario.Detalhe}. O horário é liberado e as guias do dia ficam suspensas (regra da agenda).")" Largura="pequeno" AoFechar="AoFechar">
+<Modal Titulo="@($"Cancelar {Horario.QuandoTexto.ToLowerInvariant()}")" Subtitulo="@($"{Horario.Detalhe}. O horário é liberado e o registro do atendimento fica suspenso (regra da agenda).")" Largura="pequeno" AoFechar="AoFechar">
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Motivo" Obrigatorio="true" Classe="largo">

@@ -138,4 +138,16 @@ public static class RascunhoAutomatico
     /// <summary>O aviso de quando a folha reabre com o que não foi salvo.</summary>
     public static string Recuperado(DateTime guardadoEm)
         => $"Recuperamos o que estava escrito às {guardadoEm:dd/MM HH':'mm} e ainda não foi salvo.";
+
+    /// <summary>
+    /// O aviso de quando a CÓPIA LOCAL da aba volta para a folha (D155): o texto que o servidor ainda
+    /// não tinha — o Voltar do navegador ou a queda do circuito o levavam.
+    /// </summary>
+    public static string RecuperadoDoNavegador(DateTime escritoEm)
+        => $"Rascunho recuperado: o texto escrito às {escritoEm:HH':'mm} neste navegador voltou para a folha e ainda não foi salvo.";
+
+    /// <summary>A recusa do Salvar com a evolução em branco quando a sessão tinha rascunho com texto (D155).</summary>
+    public const string EvolucaoVaziaComRascunho =
+        "A evolução está em branco, mas esta sessão tinha um rascunho com texto. Nada foi gravado. "
+        + "Recarregue a página para o texto voltar, ou escreva a evolução, e salve de novo.";
 }

@@ -20,6 +20,15 @@ public static class FichaAdministrativaNaTela
     /// <summary>Quantos próximos horários a ficha mostra.</summary>
     public const int TetoDeProximosHorarios = 5;
 
+    // D32: a conferência do "Pode ser atendido hoje?" olha a carteirinha e a cota do convênio. O aviso de
+    // consentimento LGPD saiu dela em out/2026, por decisão da direção (ElegibilidadeService), e os textos
+    // ainda diziam que o consentimento estava em ordem. Agora dizem só o que foi conferido.
+    public const string ExplicacaoDaConferencia =
+        "Carteirinha e cota de sessões do convênio. Conferir aqui evita a glosa que só apareceria depois da sessão.";
+    public const string SemPendencias = "Sem pendências: carteirinha e cota em ordem.";
+    public const string ConferenciaFalhouNoBalcao =
+        "Não foi possível conferir carteirinha e cota agora — isto NÃO quer dizer que está tudo certo.";
+
     // ==================== Agenda e pendências ====================
 
     /// <summary>Um alerta de elegibilidade; a DÍVIDA é a única linha que se resolve com dinheiro.</summary>

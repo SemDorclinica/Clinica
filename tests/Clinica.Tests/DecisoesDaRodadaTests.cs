@@ -91,7 +91,7 @@ public sealed class DecisoesDaRodadaTests : IDisposable
 
         falhas.Should().ContainSingle().Which.Should().Contain("guia que não existe");
         (await _repo.ObterCodigoAsync(codigos[1].Id))!.Status.Should().Be(StatusCodigo.Baixado);
-        DecisoesDaRodada.ResumoDasFalhas(falhas).Should().StartWith("1 guia(s) não puderam ser aplicadas");
+        DecisoesDaRodada.ResumoDasFalhas(falhas).Should().StartWith("1 guia não pôde ser aplicada");
         DecisoesDaRodada.ResumoDasFalhas([]).Should().BeNull();
     }
 
@@ -119,8 +119,8 @@ public sealed class DecisoesDaRodadaTests : IDisposable
     {
         var status = new RodadaPendenciasStatus(10, 3, 8, true, 2, true, 1);
         DecisoesDaRodada.Resumo(3, status, bloqueante: true)
-            .Should().Contain("mais de 10 dias").And.Contain("2 consulta(s) a renovar").And.Contain("1 carteirinha(s)");
-        DecisoesDaRodada.Resumo(3, status, bloqueante: false).Should().StartWith("3 guia(s) pendente(s).");
+            .Should().Contain("mais de 10 dias").And.Contain("2 consultas a renovar").And.Contain("1 carteirinha");
+        DecisoesDaRodada.Resumo(3, status, bloqueante: false).Should().StartWith("3 guias pendentes.");
     }
 
     public void Dispose()

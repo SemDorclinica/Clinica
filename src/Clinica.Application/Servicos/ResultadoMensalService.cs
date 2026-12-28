@@ -46,10 +46,12 @@ public sealed record ResultadoMensal(
 /// recebido ou não, pago ou não. É o par do <see cref="ResultadoMensal"/> (caixa) e se lê ao
 /// lado dele — os dois juntos dizem quanto do mês ainda está para entrar e para sair.
 ///
-/// Só entra o que tem LANÇAMENTO. A produção que ainda não ganhou valor no financeiro (guia
-/// baixada sem receita, sessão particular sem pagamento registrado) não é somada a preço de
-/// tabela: ela é CONTADA em <see cref="GuiasSemReceita"/> e
+/// Só entra o que tem LANÇAMENTO. A produção que ainda não ganhou valor no financeiro — o
+/// ATENDIMENTO de convênio realizado sem dinheiro ligado a ele e cujo convênio não registrou o
+/// pagamento do mês, e a sessão particular sem pagamento registrado — não é somada a preço de
+/// tabela: ela é CONTADA em <see cref="AtendimentosDeConvenioSemValor"/> e
 /// <see cref="SessoesParticularesSemReceita"/>, e a tela diz que o número fica abaixo do real.
+/// Nada daqui olha a guia nem a baixa (decisão da direção, dez/2026).
 /// Nulo nessas duas contagens é "não pôde ser conferido", nunca "nenhuma".
 /// </summary>
 public sealed record ResultadoPorCompetencia(
@@ -60,7 +62,7 @@ public sealed record ResultadoPorCompetencia(
     decimal Deducoes,
     decimal DespesasPagas,
     decimal DespesasAPagar,
-    int? GuiasSemReceita,
+    int? AtendimentosDeConvenioSemValor,
     int? SessoesParticularesSemReceita)
 {
     /// <summary>Tudo o que o mês faturou, recebido ou não.</summary>
@@ -83,7 +85,7 @@ public sealed record ResultadoPorCompetencia(
     public bool Vazio => Receita == 0m && Despesas == 0m;
 
     /// <summary>Quanto da produção do mês ainda não tem valor no financeiro. Nulo = não conferido.</summary>
-    public int? ProducaoSemValor => GuiasSemReceita is { } g && SessoesParticularesSemReceita is { } s ? g + s : null;
+    public int? ProducaoSemValor => AtendimentosDeConvenioSemValor is { } g && SessoesParticularesSemReceita is { } s ? g + s : null;
 }
 
 /// <summary>
@@ -152,7 +154,7 @@ public sealed class ResultadoMensalService
     /// copiadas nas entradas do mês do fato, pela mesma razão: a taxa pertence à venda.
     ///
     /// As duas contagens da produção sem valor falham SOZINHAS: não conseguir contar as
-    /// guias não apaga o resultado, só tira da tela a frase "fica abaixo do real".
+    /// atendimentos não apaga o resultado, só tira da tela a frase "fica abaixo do real".
     /// </summary>
     public async Task<ResultadoPorCompetencia> CompetenciaDoMesAsync(
         int ano, int mes, CancellationToken ct = default)
@@ -162,14 +164,14 @@ public sealed class ResultadoMensalService
 
         var lancamentos = await _repo.LancamentosDatadosNoPeriodoAsync(inicio, fim, ct);
 
-        int? guias = null;
+        int? convenio = null;
         try
         {
-            guias = (await new FinanceiroService(_repo).GuiasSemLancamentoAsync(inicio, fim, ct)).Count;
+            convenio = await AtendimentosDeConvenioSemValorAsync(inicio, fim, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Diagnostico.Registrar("Resultado por competência — guias sem receita não puderam ser contadas", ex);
+            Diagnostico.Registrar("Resultado por competência — atendimentos de convênio sem valor não puderam ser contados", ex);
         }
 
         int? sessoes = null;
@@ -182,7 +184,41 @@ public sealed class ResultadoMensalService
             Diagnostico.Registrar("Resultado por competência — sessões particulares sem receita não puderam ser contadas", ex);
         }
 
-        return ApurarCompetencia(ano, mes, lancamentos, guias, sessoes);
+        return ApurarCompetencia(ano, mes, lancamentos, convenio, sessoes);
+    }
+
+    /// <summary>
+    /// Quantos atendimentos de convênio REALIZADOS no período ainda não têm valor no financeiro:
+    /// os mesmos da Produção pela tabela (<see cref="ProducaoPorAtendimentoService.ContaComoConvenio"/>),
+    /// menos os do convênio que registrou o pagamento do mês (Demonstrativos) e os que têm uma entrada
+    /// viva ligada a eles ou às sessões deles. A baixa da guia não conta: o que decide é haver dinheiro.
+    /// </summary>
+    public async Task<int> AtendimentosDeConvenioSemValorAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+    {
+        var atendimentos = (await _repo.AtendimentosNoPeriodoAsync(inicio, fim, ct))
+            .Where(ProducaoPorAtendimentoService.ContaComoConvenio)
+            .ToList();
+        if (atendimentos.Count == 0) return 0;
+
+        var pagaram = (await _repo.PagamentosDeConvenioPorCompetenciaAsync(inicio, fim, ct))
+            .Where(PrevisaoDeRecebimentoService.EhPagamentoDoConvenio)
+            .Select(l => l.ConvenioCodigo!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var restantes = atendimentos
+            .Where(a => !pagaram.Contains(ProducaoPorAtendimentoService.ChaveDoConvenio(a.Paciente!)))
+            .ToList();
+        if (restantes.Count == 0) return 0;
+
+        static bool Vivo(LancamentoFinanceiro l) => l.Tipo == TipoLancamento.Entrada && l.Status != StatusLancamento.Cancelado;
+        var comValor = (await _repo.LancamentosDosAtendimentosAsync(restantes.Select(a => a.Id).ToList(), ct))
+            .Where(Vivo).Select(l => l.AtendimentoId!.Value).ToHashSet();
+        var doCodigo = restantes.SelectMany(a => a.Codigos.Select(c => (CodigoId: c.Id, AtendimentoId: a.Id)))
+            .ToDictionary(x => x.CodigoId, x => x.AtendimentoId);
+        if (doCodigo.Count > 0)
+            foreach (var l in (await _repo.LancamentosDeCodigosAsync(doCodigo.Keys.ToList(), ct)).Where(Vivo))
+                if (l.CodigoFaturamentoId is { } id && doCodigo.TryGetValue(id, out var atendimento)) comValor.Add(atendimento);
+
+        return restantes.Count(a => !comValor.Contains(a.Id));
     }
 
     /// <summary>
@@ -192,7 +228,7 @@ public sealed class ResultadoMensalService
     /// </summary>
     public static ResultadoPorCompetencia ApurarCompetencia(
         int ano, int mes, IReadOnlyList<Modelos.LancamentoDatado> lancamentos,
-        int? guiasSemReceita, int? sessoesSemReceita)
+        int? convenioSemValor, int? sessoesSemReceita)
     {
         var doMes = lancamentos
             .Where(l => l.Status != StatusLancamento.Cancelado)
@@ -214,7 +250,7 @@ public sealed class ResultadoMensalService
             deducoes,
             Somar(TipoLancamento.Saida, StatusLancamento.Realizado),
             Somar(TipoLancamento.Saida, StatusLancamento.Previsto),
-            guiasSemReceita,
+            convenioSemValor,
             sessoesSemReceita);
     }
 

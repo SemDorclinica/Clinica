@@ -2,6 +2,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Prontuario;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -172,7 +173,7 @@ public static class LinhaDoTempoClinica
             e.EvaAntes is { } antes && e.EvaDepois is { } depois
                 ? $"EVA {antes} → {depois}"
                 : null,
-            anexos?.GetValueOrDefault(e.Id) is > 0 and var n ? $"{n} anexo(s)" : null
+            anexos?.GetValueOrDefault(e.Id) is > 0 and var n ? $"{Plural.Contar(n, "anexo", "anexos")}" : null
         }.Where(p => !string.IsNullOrWhiteSpace(p)));
 
         return new RegistroClinicoPaciente(
@@ -224,7 +225,7 @@ public static class LinhaDoTempoClinica
                 e.Diagnosticos.Count == 0
                     ? null
                     : string.Join("; ", e.Diagnosticos.OrderBy(d => d.Ordem).Select(d => d.Titulo)),
-                e.Cuidados.Count > 0 ? $"{e.Cuidados.Count} cuidado(s) prescrito(s)" : null,
+                e.Cuidados.Count > 0 ? $"{Plural.Contar(e.Cuidados.Count, "cuidado prescrito", "cuidados prescritos")}" : null,
                 e.Prescricao?.Numero is { } numero ? $"folha {numero}" : null,
                 $"registrado {e.RegistradoEm:dd/MM/yyyy HH\\:mm}"
             }.Where(p => !string.IsNullOrWhiteSpace(p))),
@@ -255,8 +256,8 @@ public static class LinhaDoTempoClinica
             p.Data,
             p.Hora,
             string.IsNullOrWhiteSpace(p.Indicacao) ? $"Folha {p.Numero}" : p.Indicacao,
-            $"{p.Numero} · {p.Itens.Count} item(ns) · {p.Realizados} realizado(s) · "
-            + $"{p.NaoRealizados} não realizado(s) · {p.Pendentes} aguardando",
+            $"{p.Numero} · {Plural.Contar(p.Itens.Count, "item", "itens")} · {Plural.Contar(p.Realizados, "realizado", "realizados")} · "
+            + $"{Plural.Contar(p.NaoRealizados, "não realizado", "não realizados")} · {p.Pendentes} aguardando",
             p.Profissional?.Rotulo,
             !p.Cancelada,
             p.Cancelada ? $"CANCELADA — {p.MotivoCancelamento}" : null);

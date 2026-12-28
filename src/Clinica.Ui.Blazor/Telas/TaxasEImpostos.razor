@@ -15,7 +15,7 @@
 
 <div class="pagina taxas @(Carregando && _carregou ? "carregando" : null)">
     <CabecalhoPagina Sobretitulo="Financeiro · Taxas e impostos" Titulo="Taxas e impostos"
-                     Subtitulo="Taxas da maquininha, tributos do regime e simulação do líquido. O caixa preserva o valor bruto recebido — taxa e imposto são deduções ao lado." />
+                     Subtitulo="Taxas da maquininha, tributos do regime e o líquido de cada recebimento." />
 
     @if (_naoVerificado)
     {
@@ -37,9 +37,9 @@
                  Tom="@(_aliquotaUnicaValendo ? "aviso" : "")"
                  Nota="@(_cargaHoje == "—" ? "Nenhum imposto é retido hoje" : _aliquotaUnicaValendo ? "Pela alíquota única (modo antigo)" : "Soma dos tributos gerais vigentes hoje")" />
             <Kpi Rotulo="Taxas da maquininha valendo" Valor="@_taxasValendo.ToString(Formato.PtBr)" Icone="cartao" Tom="neutro"
-                 Nota="@($"{_taxas.Count} cadastrada(s) no total")" />
+                 Nota="@($"{Plural.Contar(_taxas.Count, "cadastrada", "cadastradas")} no total")" />
             <Kpi Rotulo="Tributos vigentes hoje" Valor="@_tributosValendo.ToString(Formato.PtBr)" Icone="documento" Tom="neutro"
-                 Nota="@($"{_tributos.Count} cadastrado(s), retenções de convênio incluídas")" />
+                 Nota="@($"{Plural.Contar(_tributos.Count, "cadastrado", "cadastrados")}, retenções de convênio incluídas")" />
         </section>
 
         <section class="cartao lista-cartao">

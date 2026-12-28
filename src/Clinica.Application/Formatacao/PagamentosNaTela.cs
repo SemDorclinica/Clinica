@@ -25,7 +25,20 @@ public static class PagamentosNaTela
 
     public static bool Recebido(LancamentoFinanceiro l) => l.Status == StatusLancamento.Realizado;
 
-    public static bool Vencido(LancamentoFinanceiro l, DateOnly hoje) => EmAberto(l) && l.EstaVencido(hoje);
+    /// <summary>
+    /// O vencimento que vale, ou nulo. Homologação 21/12/2026 (2ª rodada): a parcela 2/2 de um pacote aparecia
+    /// "vencida em 01/01/0001" — o saldo de uma baixa parcial gravado com o campo de data apagado, antes da recusa
+    /// do D134 (19/12/2026). A linha já gravada diz "sem vencimento" e não conta como vencida.
+    /// </summary>
+    public static DateOnly? VencimentoValido(LancamentoFinanceiro l)
+        => l.DataVencimento is { } v && v.Year >= Domain.Regras.DatasDigitadas.AnoMinimo ? v : null;
+
+    /// <summary>"21/12/2026" ou "sem vencimento".</summary>
+    public static string Vencimento(LancamentoFinanceiro l)
+        => VencimentoValido(l) is { } v ? v.ToString("dd/MM/yyyy", PtBr) : "sem vencimento";
+
+    public static bool Vencido(LancamentoFinanceiro l, DateOnly hoje)
+        => EmAberto(l) && VencimentoValido(l) is { } v && v < hoje;
 
     public static string Situacao(LancamentoFinanceiro l, DateOnly hoje) => l.Status switch
     {
@@ -35,14 +48,30 @@ public static class PagamentosNaTela
                 ? $"Recebido em {l.DataPagamento?.ToString("dd/MM/yyyy", PtBr) ?? "—"} · {forma}"
                 : $"Recebido em {l.DataPagamento?.ToString("dd/MM/yyyy", PtBr) ?? "—"}",
         StatusLancamento.Cancelado => "Cancelado",
-        _ => l.EstaVencido(hoje) ? "Vencido" : "A receber"
+        _ => Vencido(l, hoje) ? "Vencido" : "A receber"
     };
+
+    /// <summary>
+    /// D140: a linha sob o selo — só quando diz algo a MAIS que ele ("Recebido em 19/12/2026 · PIX").
+    /// "A receber" e "Vencido" já estão no selo; repetidos, o leitor de tela lia a situação duas vezes.
+    /// </summary>
+    public static string? DetalheDaSituacao(LancamentoFinanceiro l, DateOnly hoje)
+        => Recebido(l) ? Situacao(l, hoje) : null;
 
     public static decimal AReceber(IEnumerable<LancamentoFinanceiro> itens) => itens.Where(EmAberto).Sum(l => l.Valor);
 
     public static int EmAbertoContagem(IEnumerable<LancamentoFinanceiro> itens) => itens.Count(EmAberto);
 
-    /// <summary>"R$ 180,00 a receber · 2 cobrança(s) em aberto".</summary>
-    public static string Resumo(IReadOnlyList<LancamentoFinanceiro> itens)
-        => $"{AReceber(itens).ToString("C", PtBr)} a receber · {EmAbertoContagem(itens)} cobrança(s) em aberto";
+    /// <summary>"Nenhuma cobrança em aberto", "1 cobrança em aberto", "2 cobranças em aberto" (D3).</summary>
+    public static string CobrancasEmAberto(IEnumerable<LancamentoFinanceiro> itens) => EmAbertoContagem(itens) switch
+    {
+        0 => "Nenhuma cobrança em aberto",
+        1 => "1 cobrança em aberto",
+        var n => $"{n} cobranças em aberto"
+    };
+
+    /// <summary>"R$ 180,00 a receber · 2 cobranças em aberto"; sem nada em aberto, "Nenhuma cobrança em aberto" (D3).</summary>
+    public static string Resumo(IReadOnlyList<LancamentoFinanceiro> itens) => EmAbertoContagem(itens) == 0
+        ? CobrancasEmAberto(itens)
+        : $"{AReceber(itens).ToString("C", PtBr)} a receber · {CobrancasEmAberto(itens).ToLower(PtBr)}";
 }

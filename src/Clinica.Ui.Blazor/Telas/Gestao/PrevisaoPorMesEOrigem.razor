@@ -1,0 +1,196 @@
+@*
+  PREVISÃO DE RECEBIMENTO (nova Gestão, dez/2026): "quanto vai entrar, quando e de quem?".
+
+  Uma linha por mês (três que passaram, o de hoje e três à frente), com particular, cartão e convênio, e ao lado o que
+  sai. Tocar num mês abre quem paga nele. O número do mês de hoje é o MESMO da Visão geral (LeituraDaPrevisaoService).
+  Substitui a Projeção de 90 dias e o Fluxo de caixa mês a mês. Não mostra saldo (decisão de 21/12/2026): só o que passa.
+  A regra mora em RegraDaPrevisao, pura e com teste.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@using Clinica.Domain.Entities
+@inherits TelaBase
+
+<div class="pagina @(Carregando && _previsao is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Resultados" Titulo="Previsão de recebimento" Subtitulo="O que já entrou e o que deve entrar em cada mês, e de quem.">
+        <button type="button" class="botao" @onclick="CarregarAsync" title="Atualizar (F5)"><Icone Nome="atualizar" />Atualizar</button>
+        <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(_previsao is null)"><Icone Nome="baixar" />Exportar CSV</button>
+    </CabecalhoPagina>
+
+    @if (!Pode(Permissao.VerFinanceiro))
+    {
+        <section class="cartao">
+            <EstadoVazio Icone="cadeado" Titulo="Seu acesso não alcança a previsão"
+                         Descricao="A previsão de recebimento é dinheiro e pede acesso ao financeiro. Fale com a direção da clínica." />
+        </section>
+    }
+    else if (_erro is not null)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível montar a previsão" Detalhe="@($"Os números não estão zerados, eles não puderam ser lidos. {_erro}")" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_previsao is null)
+    {
+        <section class="cartao cartao-corpo"><Esqueleto Altura="180" /></section>
+        <section class="cartao cartao-corpo"><Esqueleto Altura="260" /></section>
+    }
+    else
+    {
+        var p = _previsao;
+        var aberto = p.Meses.FirstOrDefault(m => m.Mes == _mes) ?? p.MesAtual;
+        var ehHoje = aberto == p.MesAtual;
+        <QuantoEntra Mes="aberto" Hoje="p.Hoje" Atrasado="@(ehHoje ? p.AtrasadoAReceber : 0m)" AoInformarPrazo="InformarPrazoAsync" />
+
+        <section class="cartao lista-cartao" aria-label="Mês a mês">
+            <div class="cartao-titulo"><div><h2>Mês a mês</h2><p>Toque num mês para ver quem paga nele. Nos meses à frente só aparece o que já foi atendido ou já tem vencimento.</p></div></div>
+            <div class="tabela-rolagem">
+                <table class="lista">
+                    <thead><tr><th>Mês</th><th class="direita">Particular</th><th class="direita">Cartão</th><th class="direita">Convênio</th><th class="direita">Total que entra</th><th class="direita">O que sai</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in p.Meses)
+                        {
+                            var este = m;
+                            <tr @key="m.Mes" class="@(m == aberto ? "previsao-aberta" : null)">
+                                <td>
+                                    <button type="button" class="link" aria-pressed="@(m == aberto ? "true" : "false")" @onclick="() => _mes = este.Mes">@Formato.Mes(m.Mes)</button>
+                                    <span class="secundario">@(m == p.MesAtual ? "mês de hoje: entrou e a entrar" : m.Mes < p.MesAtual.Mes ? "entrou" : "a entrar")</span>
+                                </td>
+                                <td class="direita numero">@Formato.Dinheiro(m.Particular.Total)</td>
+                                <td class="direita numero">@Formato.Dinheiro(m.Cartao.Total)</td>
+                                <td class="direita numero">@Formato.Dinheiro(m.Convenio.Total)</td>
+                                <td class="direita numero"><b>@Formato.Dinheiro(m.Total)</b></td>
+                                <td class="direita numero">@Formato.Dinheiro(m.Saidas)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="rodape-lista">O que sai: pago nos meses que passaram; pago mais o que vence no mês de hoje; contas lançadas e contas fixas nos meses à frente.
+                @if (p.AtrasadoAPagar > 0m) { <text>Contas a pagar vencidas, fora da tabela: @Formato.Dinheiro(p.AtrasadoAPagar).</text> }
+            </div>
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Quem paga">
+            <div class="cartao-titulo">
+                <div><h2>O que ainda entra em @Formato.Mes(aberto.Mes).ToLower(Formato.PtBr)</h2><p>Quem deve pagar, do maior para o menor.</p></div>
+                <div class="segmentado" role="group" aria-label="Origem">
+                    <button type="button" aria-pressed="@(_origem is null ? "true" : "false")" @onclick="() => _origem = null">Tudo</button>
+                    @foreach (var o in PrevisaoPorOrigemNaTela.Origens)
+                    {
+                        var esta = o;
+                        <button type="button" @key="o" aria-pressed="@(_origem == o ? "true" : "false")" @onclick="() => _origem = esta">@PrevisaoPorOrigemNaTela.Nome(o)</button>
+                    }
+                </div>
+            </div>
+            @if (aberto.Mes < p.MesAtual.Mes)
+            {
+                <EstadoVazio Icone="ok" Titulo="Mês fechado" Descricao="Nada mais entra neste mês. O que ficou sem vir está em Atrasado, logo abaixo." />
+            }
+            else
+            {
+                @Linhas(PrevisaoPorOrigemNaTela.PorQuemPaga(aberto.Itens, _origem), "Nada a entrar aqui", "Não há conta, depósito ou convênio previsto com esse filtro neste mês.")
+            }
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Atrasado">
+            <div class="cartao-titulo">
+                <div><h2>Atrasado: @Formato.Dinheiro(p.AtrasadoAReceber)</h2><p>Já devia ter entrado. Não conta em mês nenhum até entrar ou ganhar uma data nova.</p></div>
+                @if (p.Atrasados.Count > 0) { <button type="button" class="botao" @onclick='() => IrAsync("contas")'><Icone Nome="abrir" />Abrir contas</button> }
+            </div>
+            @Linhas(PrevisaoPorOrigemNaTela.PorQuemPaga(p.Atrasados), "Nada atrasado", "Tudo o que venceu até ontem já entrou.")
+        </section>
+    }
+</div>
+
+@code {
+    [Inject] private Clinica.Application.Abstracoes.ILeituraParalela Paralela { get; set; } = default!;
+
+    private PrevisaoPorOrigem? _previsao;
+    private string? _erro;
+    private DateOnly? _mes;
+    private OrigemDoRecebimento? _origem;
+    private bool Carregando;
+    private int _geracao;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private RenderFragment Linhas(IReadOnlyList<ItemDaPrevisao> itens, string vazio, string descricao) => __builder =>
+    {
+        if (itens.Count == 0)
+        {
+            <EstadoVazio Icone="ok" Titulo="@vazio" Descricao="@descricao" />
+        }
+        else
+        {
+            <div class="tabela-rolagem">
+                <table class="lista">
+                    <thead><tr><th>Quem paga</th><th>Origem</th><th>Quando</th><th class="direita">Valor</th></tr></thead>
+                    <tbody>
+                        @foreach (var i in itens)
+                        {
+                            <tr @key="(i.Origem, i.De, i.Data)">
+                                <td><span class="principal">@i.De</span><span class="secundario">@i.Detalhe</span></td>
+                                <td>@PrevisaoPorOrigemNaTela.Nome(i.Origem)</td>
+                                <td class="numero">@(i.Data is { } d ? Formato.Data(d) : "sem data")</td>
+                                <td class="direita numero">@Formato.Dinheiro(i.Valor)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    };
+
+    private async Task CarregarAsync()
+    {
+        if (!Pode(Permissao.VerFinanceiro)) return;
+        var geracao = ++_geracao;
+        Carregando = true;
+        try
+        {
+            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            // As duas metades juntas, cada uma no seu escopo.
+            var dinheiro = Paralela.LerAsync<LeituraDaPrevisaoService, DinheiroDaPrevisao>(s => s.DinheiroAsync(hoje));
+            var atendimentos = Paralela.LerAsync<LeituraDaPrevisaoService, IReadOnlyList<AtendimentoNaPrevisao>>(s => s.AtendimentosAsync(hoje));
+            await Task.WhenAll(dinheiro, atendimentos);
+            if (geracao != _geracao || Descartada) return;
+            _previsao = RegraDaPrevisao.Montar(hoje, await dinheiro, await atendimentos);
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao || Descartada) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — previsão de recebimento não pôde ser lida", ex);
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    private Task InformarPrazoAsync() => IrAsync(Host.TemTela("precos-e-prazos") ? "precos-e-prazos" : "prazos-convenio");
+
+    private async Task IrAsync(string chave)
+    {
+        if (!await Host.NavegarAsync(chave)) Notificacoes.Info("Essa tela não está disponível para o seu acesso.");
+    }
+
+    private async Task ExportarAsync()
+    {
+        if (!Exigir(Permissao.VerFinanceiro, "exportar a previsão de recebimento") || _previsao is not { } p) return;
+        try
+        {
+            var erro = await Host.ExportarCsvAsync(PrevisaoPorOrigemNaTela.CabecalhoDoCsv, PrevisaoPorOrigemNaTela.Csv(p), $"previsao-de-recebimento-{p.Hoje:yyyy-MM-dd}.csv");
+            if (erro is not null) Notificacoes.Erro(erro);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — previsão de recebimento não pôde ser exportada", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+    }
+}

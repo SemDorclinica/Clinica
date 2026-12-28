@@ -152,7 +152,7 @@
                 pdf = await sp.GetRequiredService<DocumentosFinanceirosPdfService>()
                     .GerarAsync(emitido.Id, await sp.GetRequiredService<ParametrosService>().ObterPrestadorAsync());
             }
-            var erro = await Host.SalvarEAbrirAsync(pdf, $"Orcamento-{emitido.Numero.Replace('/', '-')}.pdf", "PDF (*.pdf)|*.pdf", ".pdf");
+            var erro = await Host.SalvarEAbrirAsync(pdf, CentralDeDocumentosNaTela.NomeDoArquivoDoOrcamento(emitido.Numero), "PDF (*.pdf)|*.pdf", ".pdf");
             if (erro is not null) Notificacoes.Erro($"{erro} O orçamento {emitido.Numero} está emitido.");
         }
         catch (Exception ex)

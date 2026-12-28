@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using PdfSharp.Pdf.Signatures;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Assinatura.SafeID;
 
@@ -175,7 +176,7 @@ public sealed class AssinadorSafeID : IDigitalSigner
             var inicio = Convert.ToHexString(pkcs7.AsSpan(0, Math.Min(8, pkcs7.Length)));
 
             throw new InvalidOperationException(
-                $"O SafeID devolveu {pkcs7.Length} byte(s) que não são um PKCS#7 "
+                $"O SafeID devolveu {Plural.Contar(pkcs7.Length, "byte", "bytes")} que não são um PKCS#7 "
                 + $"(começam em {inicio}). A folha NÃO foi assinada. Detalhe: {ex.Message}",
                 ex);
         }

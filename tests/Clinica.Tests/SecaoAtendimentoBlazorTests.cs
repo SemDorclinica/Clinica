@@ -151,8 +151,8 @@ public sealed class SecaoAtendimentoBlazorTests : IClassFixture<BancoDasTelas>, 
     [Fact]
     public void Finalizar_diz_o_desfecho_com_os_recados()
     {
-        Assert.Equal("Sessão concluída — particular, sem guia a faturar.", FinalizacaoDaSessao.Concluida(0, []));
-        Assert.Equal("Sessão concluída — 2 guia(s) no faturamento. · NC reaberta",
+        Assert.Equal("Sessão concluída, atendimento particular.", FinalizacaoDaSessao.Concluida(0, []));
+        Assert.Equal("Sessão concluída e atendimento registrado. · NC reaberta",
             FinalizacaoDaSessao.Concluida(2, ["NC reaberta"]));
         Assert.Contains("não crie outro lançamento", FinalizacaoDaSessao.Falhou(gravou: true, "x"));
         Assert.Equal("x", FinalizacaoDaSessao.Falhou(gravou: false, "x"));
@@ -325,8 +325,54 @@ public sealed class SecaoAtendimentoBlazorTests : IClassFixture<BancoDasTelas>, 
         var folha = tela.Guardado(FolhaDoAtendimento.Chave, () => (FolhaDoAtendimento)null!);
         Esperar(() => folha.EvolucaoId != 0 && !folha.Carregando && tela.Avisos > 0);
         Assert.True(folha.MensagemEhErro);
-        Assert.Contains("conclusão e as guias ficaram pendentes", folha.Mensagem);
+        Assert.Contains("a conclusão ficou pendente", folha.Mensagem);
         Assert.Equal("Sessão gravada, conclusão recusada.", secao.FindComponent<EditorTextoClinico>().Instance.Texto);
+    }
+
+    /// <summary>
+    /// D180 (F10.23): a folha da PSICOLOGIA não mostra a dor (EVA) nem o mapa corporal, e a frase do Salvar
+    /// não fala em "sessão médica" nem em enfermagem. Para o médico, tudo continua.
+    /// </summary>
+    [Fact]
+    public void D180_a_folha_da_psicologia_nao_mostra_EVA_nem_mapa_corporal()
+    {
+        var (paciente, agendamento) = Semear();
+        UsuarioSistema psicologa;
+        using (var db = Db())
+        {
+            var marca = Guid.NewGuid().ToString("N")[..10];
+            var prof = new Profissional { Nome = $"Psi {marca}", NomeCurto = $"Psi {marca}" };
+            db.Add(prof);
+            db.SaveChanges();
+            psicologa = new UsuarioSistema
+            {
+                Nome = prof.Nome, Login = $"psi{marca}", Perfil = PerfilAcesso.Psicologia,
+                ProfissionalId = prof.Id, Ativo = true, CriadoEm = DateTime.Today
+            };
+            db.Add(psicologa);
+            db.SaveChanges();
+        }
+        var contexto = new ContextoDoPaciente(paciente.Id, paciente.Nome, agendamento.Id, null,
+            DateOnly.FromDateTime(agendamento.DataHora), 1);
+        using var ctx = Contexto();
+
+        // O médico (o gerente vinculado do construtor) vê a dor e o mapa.
+        var doMedico = Renderizar(ctx, contexto, new TelaFalsa());
+        Esperar(() => Botao(doMedico, "Usar modelo") is not null);
+        Assert.NotEmpty(doMedico.FindAll(".at-eva"));
+        Assert.Contains(doMedico.FindAll("button"), b => b.TextContent.Trim().StartsWith("Mapa corporal", StringComparison.Ordinal));
+        doMedico.Dispose();
+
+        new SessaoUsuario().Entrar(psicologa);
+        var daPsicologa = Renderizar(ctx, contexto, new TelaFalsa());
+        Esperar(() => Botao(daPsicologa, "Usar modelo") is not null);
+        Assert.Empty(daPsicologa.FindAll(".at-eva"));
+        Assert.DoesNotContain(daPsicologa.FindAll("button"), b => b.TextContent.Trim().StartsWith("Mapa corporal", StringComparison.Ordinal));
+
+        var politica = PoliticaConclusao.Padrao;
+        Assert.DoesNotContain("médica", politica.OrientacaoAoSalvarPara(PerfilAcesso.Psicologia));
+        Assert.DoesNotContain("enfermagem", politica.OrientacaoAoSalvarPara(PerfilAcesso.Psicologia));
+        Assert.Equal(politica.OrientacaoAoSalvar, politica.OrientacaoAoSalvarPara(PerfilAcesso.Profissional));
     }
 
     /// <summary>

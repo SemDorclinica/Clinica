@@ -28,3 +28,25 @@
   .recebiveis tr.atrasado td:first-child{box-shadow:none}
   .recebiveis .caiu-em{grid-template-columns:auto minmax(0,1fr);justify-content:stretch}
 }
+
+/* O depósito que abre nas vendas (homologação 21/12/2026): o nome da linha é o botão, com a seta que diz se está aberto;
+   as vendas aparecem numa tabela recuada logo abaixo, no fundo da página, e somam a linha de cima. */
+.recebiveis .abrir-deposito{display:inline-flex;align-items:center;gap:var(--space-1);background:none;border:0;padding:0;
+  margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.recebiveis .abrir-deposito svg{width:14px;height:14px;flex:none;color:var(--texto-secundario)}
+.recebiveis .abrir-deposito:hover .principal{text-decoration:underline}
+.recebiveis .abrir-deposito:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:4px}
+.recebiveis .abrir-deposito + .secundario{padding-left:calc(14px + var(--space-1))}
+.recebiveis tr.aberto > td{border-bottom-color:transparent}
+.recebiveis tr.recebiveis-creditos > td{background:var(--fundo);padding:var(--space-2) var(--space-6) var(--space-3) var(--space-8)}
+.recebiveis .recebiveis-tabela-creditos{margin:0;border:1px solid var(--borda);border-radius:var(--radius-control);background:var(--superficie)}
+.recebiveis .recebiveis-tabela-creditos th,.recebiveis .recebiveis-tabela-creditos td{padding:8px 10px}
+.recebiveis .recebiveis-tabela-creditos th:first-child,.recebiveis .recebiveis-tabela-creditos td:first-child{padding-left:var(--space-4)}
+.recebiveis .recebiveis-tabela-creditos th:last-child,.recebiveis .recebiveis-tabela-creditos td:last-child{padding-right:var(--space-4)}
+@media (pointer:coarse){.recebiveis .abrir-deposito{min-height:calc(var(--space-10) + var(--space-1))}}
+@media (max-width:640px){
+  .recebiveis tr.recebiveis-creditos > td{padding:var(--space-2) 0}
+  .recebiveis .abrir-deposito + .secundario{padding-left:0}
+}
+/* As confirmações com a data do depósito errada (B7): acima da lista da janela, à parte. */
+.recebiveis .recebiveis-datas-erradas{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4) var(--space-6)}

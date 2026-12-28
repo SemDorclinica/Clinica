@@ -14,8 +14,11 @@ namespace Clinica.Infrastructure.Tablet;
 /// <see cref="ConferirAsync"/> é a conferência da conexão (com o aparelho); <see cref="ReconferirAsync"/>,
 /// a de cada minuto durante o uso (sem o cookie, pelo id da sessão): sair do portal, trocar a
 /// senha ou perder o perfil derruba a gestão aberta em até um minuto.
+///
+/// As duas, depois de conferir, renovam a sessão onde a <see cref="DuracaoDaSessao"/> manda (só na homologação).
 /// </summary>
-public sealed class SessaoDoPortalNaGestao(ClinicaDbContext db, TimeProvider relogio, OpcoesDaGestaoWeb? opcoes = null)
+public sealed class SessaoDoPortalNaGestao(ClinicaDbContext db, TimeProvider relogio, OpcoesDaGestaoWeb? opcoes = null,
+    DuracaoDaSessao? duracao = null)
 {
     public sealed record Valida(string SessaoId, UsuarioSistema Usuario, long ExpiraEm);
 
@@ -28,6 +31,24 @@ public sealed class SessaoDoPortalNaGestao(ClinicaDbContext db, TimeProvider rel
     }
 
     public Task<Valida?> ReconferirAsync(string sessaoId, CancellationToken ct) => PorIdAsync(sessaoId, null, ct);
+
+    /// <summary>Por quanto tempo recarregar a página ainda conta como "a sessão acabou com a tela aberta".</summary>
+    private static readonly TimeSpan HaPouco = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// D188: o F5 na aba que ficou aberta depois do Sair em outra aba caía em "Entre para abrir a gestão", sem dizer
+    /// que a sessão tinha acabado. O Sair da gestão revoga a sessão e o cookie fica no navegador: se a sessão que ele
+    /// traz foi revogada há pouco (a revogação grava o instante em <c>ExpiraEm</c>), o login diz por que a tela caiu.
+    /// Sessão vencida, de outro aparelho, ou de quem não tem a gestão continua com o convite para entrar.
+    /// </summary>
+    public async Task<bool> EncerradaHaPoucoAsync(string? token, string? dispositivo, CancellationToken ct)
+    {
+        if (token?.Length != 64 || string.IsNullOrEmpty(dispositivo)) return false;
+        var id = ContratoTablet.Hash(token);
+        var desde = Agora - (long)HaPouco.TotalMilliseconds;
+        return await db.SessoesTablet.AsNoTracking()
+            .AnyAsync(x => x.Id == id && x.Dispositivo == dispositivo && x.Modo == "revogada" && x.ExpiraEm > desde, ct);
+    }
 
     private async Task<Valida?> PorIdAsync(string id, string? dispositivo, CancellationToken ct)
     {
@@ -42,7 +63,8 @@ public sealed class SessaoDoPortalNaGestao(ClinicaDbContext db, TimeProvider rel
         // A chave da direção (Gestao:ExigirSegundoFator): com ela ligada, a gestão — o sistema
         // inteiro na internet — só abre para quem já ativou o segundo fator no portal.
         if (opcoes?.ExigirSegundoFator == true && !await db.SegundosFatoresPortal.AnyAsync(x => x.UsuarioId == u.Id, ct)) return null;
-        return new Valida(s.Id, u, s.ExpiraEm);
+        return await (duracao ?? DuracaoDaSessao.Padrao).RenovarAsync(db, s.Id, s.ExpiraEm, Agora, ct) is { } expiraEm
+            ? new Valida(s.Id, u, expiraEm) : null;
     }
 
     /// <summary>Sair da gestão encerra a sessão do portal inteira (é a mesma).</summary>

@@ -48,7 +48,7 @@
             <Campo Rotulo="@secao.Rotulo" Dica="@secao.Dica" Classe="largo">
                 @if (_editando)
                 {
-                    <textarea class="campo" rows="8" value="@_campos[_secao]" @oninput="e => _campos[_secao] = e.Value?.ToString() ?? string.Empty" maxlength="4000"></textarea>
+                    <textarea class="campo" rows="8" @bind="_campos[_secao]" @bind:event="oninput" maxlength="4000"></textarea>
                 }
                 else
                 {

@@ -2,6 +2,7 @@ using System.Globalization;
 using Clinica.Application.Servicos;
 using Clinica.Domain.Avaliacoes;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -38,7 +39,7 @@ public static class AvaliacoesNaTela
     public static string Resumo(int aplicacoes)
         => aplicacoes == 0
             ? "Nenhuma escala aplicada a este paciente ainda."
-            : $"{aplicacoes} aplicação(ões) registradas no prontuário.";
+            : $"{Plural.Contar(aplicacoes, "aplicação registrada", "aplicações registradas")} no prontuário.";
 
     public static Leitura Ler(EvolucaoDoEscore evolucao, string instrumentoNome)
     {
@@ -63,7 +64,7 @@ public static class AvaliacoesNaTela
     public static string Parcial(int total, IReadOnlyCollection<int> valoresRespondidos)
     {
         var respondidas = valoresRespondidos.Count;
-        if (respondidas == 0) return $"{total} item(ns) a responder.";
+        if (respondidas == 0) return $"{Plural.Contar(total, "item", "itens")} a responder.";
         var soma = valoresRespondidos.Sum();
         var faltam = total - respondidas;
         return faltam > 0

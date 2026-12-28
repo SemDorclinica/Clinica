@@ -13,7 +13,8 @@ public sealed record ResumoFaturamento(
     double TaxaGlosa = 0,           // % das baixadas que foram glosadas
     double? TempoMedioBaixaDias = null, // média atendimento → baixa (nulo sem baixas)
     int NaoConformidades = 0,       // guias justificadas como não conformidade numa rodada
-    int BaixasForaDaMedia = 0)      // baixas com data impossível (antes do atendimento ou antes de 2000), fora da média
+    int BaixasForaDaMedia = 0,      // baixas com data impossível (antes do atendimento ou antes de 2000), fora da média
+    int AindaNoPrazo = 0)           // pendentes cujo prazo de faturamento ainda não chegou (PendenciasDoMes.AindaNoPrazo, D44)
 {
     /// <summary>
     /// "2 baixas com data impossível ficaram fora da média" — ou null quando nenhuma ficou de fora.

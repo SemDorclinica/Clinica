@@ -45,10 +45,13 @@ public static class CronometroDaSessao
         if (horario is null) return null;
 
         // Só corre o atendimento EM CURSO: entrou na sala, não foi encerrado e o horário
-        // continua em aberto (cancelado, falta e substituído saem por aqui).
+        // continua em aberto (cancelado, falta e substituído saem por aqui). E só no DIA do
+        // horário (D189, homologação do PR 112): a sessão de ontem que ninguém encerrou não está
+        // em curso, e o visor contava 46 h de "atendimento".
         if (horario.InicioAtendimentoEm is null
             || horario.FimAtendimentoEm is not null
-            || horario.Status != StatusAgendamento.Agendado) return null;
+            || horario.Status != StatusAgendamento.Agendado
+            || horario.DataHora.Date != agora.Date) return null;
 
         return Formatar(horario.TempoDeAtendimento(agora));
     }

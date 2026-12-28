@@ -20,17 +20,14 @@ public sealed record DadosDoDetalheDoAtendimento(
 
 public sealed record CampoDaFicha(string Rotulo, string Valor);
 
-/// <summary>Uma guia do atendimento: o que é, em que pé está e o que a acompanha.</summary>
-public sealed record GuiaDaFicha(string Titulo, string Numero, string Situacao, string Tom, IReadOnlyList<string> Detalhes);
-
-/// <summary>Uma linha de dinheiro ligada ao atendimento (ou à guia dele).</summary>
+/// <summary>Uma linha de dinheiro ligada ao atendimento.</summary>
 public sealed record CobrancaDaFicha(string Descricao, string Valor, string Situacao, string Tom, string Detalhe);
 
 /// <summary>
-/// A FICHA DO ATENDIMENTO — o que foi feito, as guias, o que foi cobrado (nov/2026; a
-/// recepção: "encontramos o paciente e o nº do atendimento, mas precisaríamos saber o que foi
-/// feito naquele atendimento, o que foi cobrado, guia e outras coisas"). Tudo isso já estava
+/// A FICHA DO ATENDIMENTO: o que foi feito e o que foi cobrado (nov/2026). Tudo isso já estava
 /// no banco e só aparecia na janela de ESTORNO, que é para desfazer, não para consultar.
+/// Desde dez/2026 a ficha não mostra guia: a clínica não se baseia mais nela (o registro
+/// interno do procedimento continua no banco, para o Faturamento).
 /// </summary>
 public sealed record DetalheDoAtendimento(
     int AtendimentoId,
@@ -41,7 +38,6 @@ public sealed record DetalheDoAtendimento(
     string Resumo,
     string? Estorno,
     IReadOnlyList<CampoDaFicha> OQueFoiFeito,
-    IReadOnlyList<GuiaDaFicha> Guias,
     string ResumoDaCobranca,
     string TomDaCobranca,
     IReadOnlyList<CobrancaDaFicha> Cobrancas,
@@ -114,7 +110,6 @@ public static class DetalheDoAtendimentoNaTela
             : d.TemEvolucao ? "registrada no prontuário" : "sem registro no prontuário"));
         if (!string.IsNullOrWhiteSpace(a.Observacoes)) feito.Add(new("Observações", a.Observacoes!.Trim()));
 
-        var guias = a.Codigos.OrderBy(c => c.Ordem).ThenBy(c => c.Id).Select(c => Guia(c, hoje)).ToList();
         var (resumo, tom, linhas) = Cobranca(d, particular, podeVerValores, hoje);
 
         return new DetalheDoAtendimento(
@@ -128,66 +123,9 @@ public static class DetalheDoAtendimentoNaTela
                   + (string.IsNullOrWhiteSpace(a.EstornadoPor) ? "" : $" por {a.EstornadoPor}")
                   + (string.IsNullOrWhiteSpace(a.MotivoEstorno) ? "." : $" — {a.MotivoEstorno!.Trim()}")
                 : null,
-            feito, guias, resumo, tom, linhas,
+            feito, resumo, tom, linhas,
             ValoresOcultos: !podeVerValores && linhas.Count > 0,
             d.Insumos.Select(m => $"{m.Item?.Nome ?? $"Item {m.ItemEstoqueId}"} — {m.Quantidade.ToString("0.###", PtBr)}").ToList());
-    }
-
-    public static GuiaDaFicha Guia(CodigoFaturamento c, DateOnly hoje)
-    {
-        var titulo = $"{(c.Ordem == OrdemCodigo.Segundo ? "2ª guia" : "1ª guia")} · {RotulosEnum.De(c.Tipo)}";
-        var detalhes = new List<string>();
-        if (!string.IsNullOrWhiteSpace(c.Descricao)) detalhes.Add(c.Descricao!.Trim());
-
-        string situacao, tom;
-        if (c.Status == StatusCodigo.NaoAplicavel)
-        {
-            (situacao, tom) = ("não vai ao convênio", "neutro");
-            if (!string.IsNullOrWhiteSpace(c.ObservacaoBaixa)) detalhes.Add(c.ObservacaoBaixa!.Trim());
-        }
-        else if (c.Status == StatusCodigo.NaoConformidade)
-        {
-            (situacao, tom) = ("não conformidade", "perigo");
-            if (!string.IsNullOrWhiteSpace(c.NaoConformidadeJustificativa)) detalhes.Add(c.NaoConformidadeJustificativa!.Trim());
-        }
-        else if (c.DataBaixa is { } baixa)
-        {
-            (situacao, tom) = ($"baixada em {Dia(baixa)}", "sucesso");
-            if (!string.IsNullOrWhiteSpace(c.UsuarioBaixa)) detalhes.Add($"Baixa por {c.UsuarioBaixa}");
-            if (!string.IsNullOrWhiteSpace(c.ObservacaoBaixa)) detalhes.Add(c.ObservacaoBaixa!.Trim());
-        }
-        else if (c.DataPrevistaFaturamento > hoje)
-        {
-            (situacao, tom) = ($"libera em {Dia(c.DataPrevistaFaturamento)}", "aviso");
-            if (c.FormaObtencao != FormaObtencao.NaoAplica) detalhes.Add($"Como obter: {RotulosEnum.De(c.FormaObtencao)}");
-        }
-        else
-        {
-            (situacao, tom) = ($"aguardando baixa desde {Dia(c.DataPrevistaFaturamento)}", "aviso");
-            if (!string.IsNullOrWhiteSpace(c.ObservacaoPendencia)) detalhes.Add(c.ObservacaoPendencia!.Trim());
-        }
-
-        if (c.Lote is { } lote) detalhes.Add($"Lote TISS nº {lote.Numero}, de {Dia(lote.DataGeracao)}");
-        else if (c.LoteTissId is not null) detalhes.Add("Em lote TISS");
-
-        if (c.Glosa != StatusGlosa.SemGlosa)
-        {
-            (situacao, tom) = c.Glosa switch
-            {
-                StatusGlosa.Glosada => ("glosada", "perigo"),
-                StatusGlosa.Reapresentada => ("glosa reapresentada", "aviso"),
-                _ => ("glosa recuperada", "sucesso")
-            };
-            var glosa = c.DataGlosa is { } dg ? $"Glosa em {Dia(dg)}" : "Glosa";
-            if (!string.IsNullOrWhiteSpace(c.MotivoGlosa)) glosa += $" — {c.MotivoGlosa!.Trim()}";
-            detalhes.Add(glosa);
-            if (c.Glosa == StatusGlosa.Glosada && c.DataLimiteRecurso is { } limite) detalhes.Add($"Recurso até {Dia(limite)}");
-            if (c.DataReapresentacao is { } reap) detalhes.Add($"Reapresentada em {Dia(reap)}");
-        }
-
-        return new GuiaDaFicha(titulo,
-            string.IsNullOrWhiteSpace(c.NumeroGuiaReal) ? "sem número" : c.NumeroGuiaReal!.Trim(),
-            situacao, tom, detalhes);
     }
 
     private static (string Resumo, string Tom, IReadOnlyList<CobrancaDaFicha> Linhas) Cobranca(
@@ -211,7 +149,7 @@ public static class DetalheDoAtendimentoNaTela
                 _ => ($"recebido em {Dia(l.DataPagamento ?? l.Data)}", "sucesso")
             };
             var detalhe = new List<string>();
-            if (l.CodigoFaturamentoId is not null) detalhe.Add("receita da guia");
+            if (l.CodigoFaturamentoId is not null) detalhe.Add("receita do convênio");
             if (l.FormaPagamento is { } forma) detalhe.Add(RotulosEnum.De(forma));
             if (l.Parcelas is > 1) detalhe.Add($"{l.Parcelas}x");
             if (podeVerValores && l.TemDeducao) detalhe.Add($"líquido {Dinheiro(l.ValorLiquido)}");
@@ -227,11 +165,11 @@ public static class DetalheDoAtendimentoNaTela
         if (vivas.Count == 0)
         {
             if (particular)
-                return ("Sem dinheiro registrado — a sessão está na aba Particulares da Conciliação.", "aviso", linhas);
-            // Convênio SEM guia faturável não tem de onde vir dinheiro: dizer "ainda" prometeria uma receita.
+                return ("Sem dinheiro registrado — receba pelo botão “Receber” da Agenda do dia, na data da sessão.", "aviso", linhas);
+            // Convênio SEM procedimento cobrável não tem de onde vir dinheiro: dizer "ainda" prometeria uma receita.
             return d.Atendimento.Codigos.Any(c => c.Status != StatusCodigo.NaoAplicavel)
-                ? ("Nenhuma receita lançada ainda — o dinheiro do convênio entra pela conciliação da guia.", "neutro", linhas)
-                : ("Nada a receber do convênio: este atendimento não tem guia faturável.", "neutro", linhas);
+                ? ("Nenhuma receita lançada ainda. O dinheiro do convênio entra pela conciliação do pagamento.", "neutro", linhas)
+                : ("Nada a receber do convênio: este atendimento não tem procedimento cobrável.", "neutro", linhas);
         }
 
         var aReceber = vivas.Where(l => l.Status == StatusLancamento.Previsto).ToList();
@@ -264,7 +202,7 @@ public static class DetalheDoAtendimentoNaTela
     public const int MinimoParaNumero = 3;
 
     /// <summary>
-    /// A busca é por NÚMERO (do atendimento ou da guia) quando o texto tem dígito e nenhuma
+    /// A busca é por NÚMERO (do atendimento; o nº antigo de guia ainda acha) quando o texto tem dígito e nenhuma
     /// letra: aí vale para QUALQUER data. Nome fica no período escolhido — sem isso "Maria"
     /// traria anos de histórico.
     /// </summary>
@@ -277,7 +215,7 @@ public static class DetalheDoAtendimentoNaTela
     /// <summary>O número como o banco o guarda: sem o "#" que a tela põe em quem não tem número.</summary>
     public static string TermoDeNumero(string texto) => texto.Trim().TrimStart('#');
 
-    /// <summary>A linha casa com o que foi digitado: nome, nº do atendimento ou nº de uma guia dele.</summary>
+    /// <summary>A linha casa com o que foi digitado: nome ou nº do atendimento (o nº antigo de guia ainda acha).</summary>
     public static bool Casa(LinhaLancamentoBalcao l, string? texto)
     {
         var termo = Normalizar(texto);
@@ -289,8 +227,8 @@ public static class DetalheDoAtendimentoNaTela
 
     public static string ResumoDaBuscaPorNumero(string termo, int achados, int teto)
         => achados == 0
-            ? $"Nenhum atendimento ou guia com o número \"{termo}\", em nenhuma data."
+            ? $"Nenhum atendimento com o número \"{termo}\", em nenhuma data."
             : achados >= teto
                 ? $"Os {teto} mais recentes com \"{termo}\" no número — em qualquer data. Digite mais dígitos para afinar."
-                : $"{achados} atendimento(s) com \"{termo}\" no número do atendimento ou da guia — em qualquer data.";
+                : $"{Plural.Contar(achados, "atendimento", "atendimentos")} com \"{termo}\" no número, em qualquer data.";
 }

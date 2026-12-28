@@ -6,7 +6,11 @@ namespace Clinica.Domain.Entities;
 /// </summary>
 public enum IndicadorMeta
 {
-    /// <summary>Receita realizada no mês, em reais.</summary>
+    /// <summary>
+    /// PRODUÇÃO do mês em reais: cada sessão realizada × preço da tabela (particular pelo que entrou no
+    /// balcão), nunca o caixa nem a guia (direção, 18/12/2026). O nome do valor continua o de sempre porque
+    /// é o que está gravado; o rótulo é "Produção pela tabela".
+    /// </summary>
     Faturamento,
 
     /// <summary>Sessões atendidas no mês (o volume, independente do preço).</summary>
@@ -109,7 +113,7 @@ public class MetaMensal
     /// <summary>Rótulo do indicador, escrito como a direção fala.</summary>
     public static string Rotular(IndicadorMeta indicador) => indicador switch
     {
-        IndicadorMeta.Faturamento => "Faturamento",
+        IndicadorMeta.Faturamento => "Produção pela tabela",
         IndicadorMeta.Sessoes => "Sessões",
         IndicadorMeta.Ocupacao => "Ocupação",
         IndicadorMeta.Retornos => "Voltaram (retenção)",

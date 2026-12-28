@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -45,8 +46,8 @@ public static class MedicamentosNaTela
     {
         var pt = CultureInfo.GetCultureInfo("pt-BR");
         var base_ = filtrado
-            ? $"{encontrados.ToString("N0", pt)} de {total.ToString("N0", pt)} cadastro(s) batem com a busca"
-            : $"{total.ToString("N0", pt)} cadastro(s)";
+            ? $"{encontrados.ToString("N0", pt)} de {Plural.Contar(total, "cadastro", "cadastros")} {Plural.Palavra(encontrados, "bate", "batem")} com a busca"
+            : $"{Plural.Contar(total, "cadastro", "cadastros")}";
         return encontrados > Teto ? $"{base_} · exibindo os primeiros {Teto} — use a busca para refinar." : $"{base_}.";
     }
 

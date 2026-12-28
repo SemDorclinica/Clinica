@@ -5,7 +5,7 @@
 @media (max-width:1180px){.rentabilidade .kpis.rent-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.rentabilidade .kpis.rent-kpis{grid-template-columns:1fr}}
 .rent-melhor{margin-top:var(--space-1);font-weight:600;color:var(--texto-primario)}
-.rent-tabela td:first-child{max-width:240px}
+.rent-tabela td:first-child{max-width:320px}
 .rent-tabela td:first-child .principal{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Guia efetivada sem receita é trabalho feito e não cobrado: vermelho, porque é ação. */
 .rent-tabela .secundario.rent-pendente{color:var(--erro-texto);font-weight:600}
@@ -16,5 +16,8 @@
 @media (max-width:1200px){
   .rent-col-fracao{display:none}
   .rent-tabela th,.rent-tabela td{padding-left:var(--space-2);padding-right:var(--space-2)}
+  .rent-tabela th:first-child,.rent-tabela td:first-child{padding-left:var(--space-4)}
+  /* A Fatia (a última) some aqui: o respiro da borda vai para o Retido, a penúltima. */
+  .rent-tabela th:nth-last-child(2),.rent-tabela td:nth-last-child(2){padding-right:var(--space-4)}
 }
 .rent-tabela td.suave{color:var(--texto-secundario)}

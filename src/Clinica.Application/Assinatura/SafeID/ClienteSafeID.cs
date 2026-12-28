@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Assinatura.SafeID;
 
@@ -354,9 +355,9 @@ public sealed partial class ClienteSafeID
 
         var inicio = bruto.Length <= 24 ? bruto : bruto[..24] + "…";
 
-        return $"O PSC devolveu {bruto.Length} caractere(s), começando por \"{inicio}\""
+        return $"O PSC devolveu {Plural.Contar(bruto.Length, "caractere", "caracteres")}, começando por \"{inicio}\""
             + (invalidos.Length > 0
-                ? $", com caractere(s) fora do base64: {string.Join(' ', invalidos)}."
+                ? $", com {Plural.Palavra(invalidos.Length, "caractere", "caracteres")} fora do base64: {string.Join(' ', invalidos)}."
                 : " — e o comprimento não fecha em base64.");
     }
 

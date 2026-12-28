@@ -3391,8 +3391,10 @@ for _cenario, _razor, _esperado in (
 
 # --------------------------------------------------------------- checagem 39
 #
-# `PromptWindow` RECUSA resposta em branco por padrão — e está certo: quase toda pergunta
-# dele é o motivo de um cancelamento, que não pode ser registrado sem explicação. O defeito
+# O `Dialogos` (Blazor, `PerguntarTextoAsync`) RECUSA resposta em branco por padrão — e está
+# certo: quase toda pergunta dele é o motivo de um cancelamento, que não pode ser registrado sem
+# explicação. A janela WPF `PromptWindow`, que tinha a mesma regra, saiu na rodada do Gerente v2
+# (dez/2026), e a checagem passou a cobrir o `Dialogos`. O defeito
 # nasce quando a PERGUNTA anuncia o campo como opcional ("se quiser", "deixe em branco") e
 # a janela continua exigindo: a pessoa clica Confirmar, leva um erro em vermelho, e a ÚNICA
 # saída que lhe resta é o **Cancelar** — que o chamador lê como "siga em frente".
@@ -3459,7 +3461,8 @@ def _perguntas_de_texto(texto: str) -> list[dict]:
     """
     limpo = _sem_comentarios(texto)
     achados: list[dict] = []
-    for m in re.finditer(r"PerguntarTexto\s*\(", limpo):
+    # Cobre a forma síncrona (legado) e a assíncrona do `Dialogos` Blazor (`PerguntarTextoAsync`).
+    for m in re.finditer(r"PerguntarTexto(?:Async)?\s*\(", limpo):
         args, fim = _corpo_da_chamada(limpo, m.end() - 1)
         literais = " ".join(
             re.findall(r'"((?:[^"\\]|\\.)*)"', args)
@@ -4620,10 +4623,16 @@ if _gerador.exists():
 # A checagem casa o uso com a declaração: atributo de componente cujo parâmetro é `string`
 # e cujo valor tem a forma de membro (`x.Y`), sem `@` e fora de `@bind-`. Medido antes de
 # ligar: as duas ocorrências do repositório, que eram os defeitos.
+#
+# Dez/2026 (homologação do PR 108, D67 e D82): o CAMPO da própria tela, sem ponto, tem a mesma
+# causa — `ConvenioCodigo="_preConvenio"` gravava a regra de repasse no texto "_preConvenio".
+# O `_` do começo é a convenção dos campos da casa, e texto de tela não começa assim. Medido
+# antes de ligar: três ocorrências, as três defeitos (Demonstrativos, Tabela de repasse e a
+# Nova autorização da Ficha administrativa).
 _PARAM_51 = re.compile(r"\[Parameter[^\]]*\]\s*public\s+([\w<>?,\. ]+?)\s+(\w+)\s*\{")
 _TAG_51 = re.compile(r"<([A-Z]\w*)\b([^>]*)>", re.S)
 _ATRIBUTO_51 = re.compile(r'(?<![\w@:-])([A-Z]\w*)="([^"@]*)"')
-_MEMBRO_51 = re.compile(r"[a-z_]\w*(\.\w+)+")
+_MEMBRO_51 = re.compile(r"[a-z_]\w*(\.\w+)+|_[A-Za-z]\w*")
 
 
 def _parametros_texto_51(textos: dict[str, str]) -> dict[str, set[str]]:
@@ -4664,6 +4673,9 @@ for _nome, _texto in _fontes_51.items():
 _DECL_51 = {"Componentes/Alvo.razor": "@code { [Parameter] public string? Ref { get; set; } [Parameter] public decimal Valor { get; set; } }"}
 for _cenario, _uso_51, _deve_pegar in (
     ("o caso real: string sem @", '<Alvo Valor="p.Valor" Ref="p.Referencia" />', True),
+    ("campo da tela sem @ (D82)", '<Alvo Ref="_preConvenio" />', True),
+    ("campo da tela com @", '<Alvo Ref="@_preConvenio" />', False),
+    ("palavra comum é texto", '<Alvo Ref="perigo" />', False),
     ("com @ é expressão", '<Alvo Ref="@p.Referencia" />', False),
     ("parâmetro não-string é avaliado como C#", '<Alvo Valor="p.Valor" />', False),
     ("@bind- não é literal", '<Alvo @bind-Ref="p.Referencia" />', False),

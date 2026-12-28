@@ -4,6 +4,7 @@ using System.Windows;
 using Clinica.Desktop.Controls;
 using Clinica.Desktop.Shell.Componentes;
 using Clinica.Desktop.Shell.Modulos;
+using Clinica.Application.Servicos;
 using Clinica.Ui.Blazor.Hospedagem;
 using Clinica.Ui.Blazor.Moldura;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,7 +28,6 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
 {
     private readonly ShellViewModel _vm;
     private readonly SnackbarService? _snackbar;
-    private readonly DialogoService? _dialogos;
     private readonly Window _janela;
     private Notificacoes? _notificacoes;
     private TelaComAbas? _abasEscutadas;
@@ -38,7 +38,6 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
         _vm = vm;
         _janela = janela;
         _snackbar = servicos.GetService<SnackbarService>();
-        _dialogos = servicos.GetService<IDialogoService>() as DialogoService;
 
         _vm.PropertyChanged += MudouNoViewModel;
         _vm.ResultadosPesquisa.CollectionChanged += MudouColecao;
@@ -54,6 +53,38 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
             _snackbar.PropertyChanged += MudouNoViewModel;
         }
         Sincronizar();
+        _servicos = servicos;
+        _comContadores = _vm.Itens.Any(i => ContadoresDosSetoresService.Setores.Contains(i.Chave));
+        if (_comContadores) _ = LerContadoresAsync();
+    }
+
+    // ----- os contadores de pendência dos setores (Gerente v2, #108) -----
+    // Lidos na abertura e na troca de tela quando a última leitura passou de cinco minutos (a regra mora
+    // na Application). Falha fica no log e o menu segue sem número.
+    private readonly IServiceProvider _servicos;
+    private readonly bool _comContadores;
+    private IReadOnlyDictionary<string, int> _contadores = new Dictionary<string, int>();
+    private DateTime _contadoresLidosEm = DateTime.MinValue;
+    private int _lendoContadores;
+
+    private async Task LerContadoresAsync()
+    {
+        if (Interlocked.Exchange(ref _lendoContadores, 1) == 1) return;
+        _contadoresLidosEm = DateTime.Now;
+        IReadOnlyDictionary<string, int> lidos;
+        try
+        {
+            using var escopo = _servicos.CreateScope();
+            lidos = await escopo.ServiceProvider.GetRequiredService<ContadoresDosSetoresService>()
+                .LerAsync(DateOnly.FromDateTime(DateTime.Today));
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Shell — contadores dos setores", ex);
+            lidos = new Dictionary<string, int>();
+        }
+        finally { Interlocked.Exchange(ref _lendoContadores, 0); }
+        await _janela.Dispatcher.InvokeAsync(() => { _contadores = lidos; Mudou?.Invoke(); });
     }
 
     public Palco Palco { get; } = new();
@@ -75,8 +106,11 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
 
     // O "WhatsApp" leva o número de quem espera resposta (25/10, R8 — EsperaNoWhatsAppShell).
     private ItemDaBarra Item(ItemMenuModulo i)
-        => new(i.Chave, i.Rotulo, string.IsNullOrWhiteSpace(i.DescricaoMenu) ? null : i.DescricaoMenu, i.EstaAtivo,
-            i.Chave == Clinica.Application.Servicos.ConversaNoCrm.ChaveDaAba ? _vm.ContadorDoWhatsApp : null);
+        => new(i.Chave, i.Rotulo, NavegacaoGerenteV2.ColunaDe(i.Chave)?.Descricao
+                ?? (string.IsNullOrWhiteSpace(i.DescricaoMenu) ? null : i.DescricaoMenu), i.EstaAtivo,
+            i.Chave == Clinica.Application.Servicos.ConversaNoCrm.ChaveDaAba ? _vm.ContadorDoWhatsApp
+            : _contadores.TryGetValue(i.Chave, out var n) ? ContadoresDosSetoresService.Rotulo(n) : null,
+            NavegacaoGerenteV2.ColunaDe(i.Chave)?.Coluna);
 
     public IReadOnlyList<AbaDaTela> Abas => _vm.TelaAtual is TelaComAbas abas
         ? abas.Rotulos.Select((r, i) => new AbaDaTela(r, i == abas.Selecionada)).ToList()
@@ -94,7 +128,8 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
     }
     public bool PesquisaAberta => _vm.PesquisaAberta;
     public IReadOnlyList<ResultadoDaPesquisa> ResultadosPesquisa => _vm.ResultadosPesquisa
-        .Select(r => new ResultadoDaPesquisa(r.Rotulo, r.Caminho, r)).ToList();
+        .Select(r => new ResultadoDaPesquisa(r.Rotulo, r.Caminho, r, NavegacaoGerenteV2.ColunaDe(r.Item.Chave)?.Coluna, r.Acao is not null)).ToList();
+    public bool BuscaComAcoes => _vm.BuscaComAcoes;
     public void AbrirResultado(ResultadoDaPesquisa? resultado)
         => _vm.NavegarResultadoCommand.Execute(resultado?.Alvo as ResultadoPesquisa);
     public void FecharPesquisa() => _vm.FecharPesquisaCommand.Execute(null);
@@ -202,10 +237,9 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
 
     public void TrocarUsuario() => _vm.ReabrirParaTrocarUsuario();
 
-    public void Ligar(Dialogos dialogos, Notificacoes notificacoes)
+    public void Ligar(Notificacoes notificacoes)
     {
         _notificacoes = notificacoes;
-        _dialogos?.LigarMoldura(dialogos, _janela);
     }
 
     // ==================== o palco segue o ViewModel ====================
@@ -247,7 +281,11 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
 
     private void MudouNoViewModel(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ShellViewModel.TelaAtual)) Sincronizar();
+        if (e.PropertyName == nameof(ShellViewModel.TelaAtual))
+        {
+            Sincronizar();
+            if (_comContadores && DateTime.Now - _contadoresLidosEm > TimeSpan.FromMinutes(5)) _ = LerContadoresAsync();
+        }
         Mudou?.Invoke();
     }
 
@@ -297,6 +335,5 @@ public sealed class MolduraDaSuite : IMolduraDoApp, IDisposable
             _snackbar.PropertyChanged -= MudouNoViewModel;
         }
         if (_abasEscutadas is not null) _abasEscutadas.Mudou -= MudouAba;
-        _dialogos?.Desligar();
     }
 }

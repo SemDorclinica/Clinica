@@ -46,23 +46,103 @@ window.clinicaAtalhos = {
         return false;
     }
 };
-// A MOLDURA (out/2026): Ctrl+F põe o cursor na busca de telas, Ctrl+B leva o foco ao
+// A MOLDURA (out/2026): Ctrl+F e Ctrl+K (21/12/2026, "Ir para ou fazer") põem o cursor na busca de telas, Ctrl+B leva o foco ao
 // menu do topo e Esc fecha o que estiver sobreposto (menu, sino, conta, busca). Os
 // mesmos atalhos que a janela WPF tinha — com o navegador em foco, só a página os ouve.
 window.clinicaMoldura = {
     ligar: function (ref) {
+        var self = this;
         document.addEventListener('keydown', function (e) {
             var k = (e.key || '').toLowerCase();
-            if (e.ctrlKey && !e.altKey && !e.shiftKey && k === 'f') {
+            if ((e.ctrlKey || (e.metaKey && k === 'k')) && !e.altKey && !e.shiftKey && (k === 'f' || k === 'k')) {
                 var campo = document.getElementById('pesquisa-global');
                 if (campo) { e.preventDefault(); campo.focus(); campo.select(); }
             } else if (e.ctrlKey && !e.altKey && !e.shiftKey && k === 'b') {
                 var menu = document.querySelector('.moldura-nav button');
                 if (menu) { e.preventDefault(); menu.focus(); }
             } else if (e.key === 'Escape') {
+                // O foco volta ao botão que abriu o que fecha (menu, sino, conta): sem isto ele caía
+                // no corpo da página e o próximo Tab recomeçava do logo.
+                var ativo = document.activeElement, pop = ativo && ativo.closest
+                    && ativo.closest('.moldura-submenu, .moldura-popover');
+                var dono = pop && pop.parentElement && pop.parentElement.querySelector(':scope > button');
+                if (dono) dono.focus();
                 ref.invokeMethodAsync('Escape');
+            } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target && e.target.id === 'pesquisa-global') {
+                // A seta marca a linha da busca (MolduraDoApp); sem isto ela também levava o cursor ao começo do texto.
+                e.preventDefault();
+            } else if (!e.ctrlKey && !e.altKey && !e.metaKey && e.target && e.target.closest && e.target.closest('.moldura-nav')) {
+                self.tecladoDoMenu(e, ref);
+            } else if (!e.ctrlKey && !e.altKey && !e.metaKey && e.target && e.target.closest && e.target.closest('.moldura-abas')
+                && /^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) {
+                // As abas da tela (role=tablist): as setas andam o FOCO e Enter/Espaço abrem — trocar de tela a
+                // cada seta releria cada aba no caminho.
+                var abas = Array.prototype.slice.call(e.target.closest('.moldura-abas').querySelectorAll('button'));
+                var j = abas.indexOf(e.target);
+                if (j < 0 || !abas.length) return;
+                e.preventDefault();
+                var n = e.key === 'Home' ? 0 : e.key === 'End' ? abas.length - 1
+                    : (j + (e.key === 'ArrowRight' ? 1 : -1) + abas.length) % abas.length;
+                abas[n].focus();
+                abas[n].scrollIntoView({ block: 'nearest', inline: 'nearest' });
             }
         });
+        // O menu aberto pelo teclado fecha quando o foco sai dele (Tab para a busca), como fecha com o
+        // mouse saindo: lista aberta sem ninguém nela ficava por cima da tela.
+        document.addEventListener('focusin', function (e) {
+            if (!document.querySelector('.moldura-submenu')) return;
+            if (e.target && e.target.closest && e.target.closest('.moldura-nav')) return;
+            ref.invokeMethodAsync('FecharMenu');
+        });
+    },
+    // A rolagem da busca até a linha marcada pelas setas.
+    mostrarMarcado: function () {
+        var el = document.querySelector('.moldura-resultados button.marcado');
+        if (el) el.scrollIntoView({ block: 'nearest' });
+    },
+    // As setas no menu do topo (dez/2026), o padrão de barra de menu: ← → andam entre as áreas,
+    // ↓ abre a lista e entra no primeiro item, ↑ ↓ andam na lista (dando a volta), Home/End vão às pontas.
+    // Abrir é o MESMO clique do mouse; o foco entra quando o Blazor termina de desenhar a lista.
+    tecladoDoMenu: function (e, ref) {
+        var topo = Array.prototype.slice.call(document.querySelectorAll('.moldura-nav .moldura-grupo > button'));
+        var alvo = e.target, lista = alvo.closest('.moldura-submenu');
+        var grupo = alvo.closest('.moldura-grupo');
+        var dono = grupo && grupo.querySelector(':scope > button');
+        var i = topo.indexOf(dono);
+        function entrar(botao, ultimo) {
+            if (!botao) return;
+            botao.focus();
+            if (botao.getAttribute('aria-haspopup') !== 'true') return;
+            if (botao.getAttribute('aria-expanded') !== 'true') botao.click();
+            var tentativas = 0;
+            (function focar() {
+                var itens = botao.parentElement.querySelectorAll('.moldura-submenu button');
+                if (itens.length) { itens[ultimo ? itens.length - 1 : 0].focus(); return; }
+                if (++tentativas < 20) requestAnimationFrame(focar);
+            })();
+        }
+        function vizinho(passo) { return topo.length ? topo[(i + passo + topo.length) % topo.length] : null; }
+        var k = e.key;
+        if (!lista) {
+            if (k === 'ArrowRight' || k === 'ArrowLeft') { e.preventDefault(); vizinho(k === 'ArrowRight' ? 1 : -1).focus(); }
+            else if (k === 'Home' || k === 'End') { e.preventDefault(); topo[k === 'Home' ? 0 : topo.length - 1].focus(); }
+            else if ((k === 'ArrowDown' || k === 'ArrowUp') && dono && dono.getAttribute('aria-haspopup') === 'true') {
+                e.preventDefault(); entrar(dono, k === 'ArrowUp');
+            }
+            return;
+        }
+        var itens = Array.prototype.slice.call(lista.querySelectorAll('button')), j = itens.indexOf(alvo);
+        if (k === 'ArrowDown' || k === 'ArrowUp') {
+            e.preventDefault();
+            itens[(j + (k === 'ArrowDown' ? 1 : -1) + itens.length) % itens.length].focus();
+        } else if (k === 'Home' || k === 'End') {
+            e.preventDefault(); itens[k === 'Home' ? 0 : itens.length - 1].focus();
+        } else if (k === 'ArrowRight' || k === 'ArrowLeft') {
+            e.preventDefault();
+            var outro = vizinho(k === 'ArrowRight' ? 1 : -1);
+            if (outro && outro.getAttribute('aria-haspopup') === 'true') entrar(outro, false);
+            else if (outro) { ref.invokeMethodAsync('FecharMenu'); outro.focus(); }
+        }
     }
 };
 // A altura da janela, para o menu "⋯" da Agenda do dia abrir para CIMA quando não cabe
@@ -76,6 +156,49 @@ window.clinicaJanela = {
         if (!el || !el.closest || !el.closest('[role=dialog]')) return;
         // "nearest" não mexe em nada quando o aviso já está à vista (na janela e na página).
         el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    },
+    // O índice das Configurações (21/12/2026): rola até a seção e leva o foco ao título dela, para o
+    // teclado e o leitor de tela seguirem dali.
+    irPara: function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({ block: 'start', behavior: calmo ? 'auto' : 'smooth' });
+        var titulo = el.querySelector('[tabindex="-1"]');
+        if (titulo) titulo.focus({ preventScroll: true });
+    },
+    // Acende no índice a seção que está à vista. Escuta a rolagem de qualquer caixa (o app rola a tela,
+    // a gestão web a página) e se desliga quando o índice sai da página.
+    acompanharIndice: function (indice) {
+        if (!indice || !indice.querySelectorAll) return;
+        var pedido = 0;
+        function marcar() {
+            pedido = 0;
+            if (!indice.isConnected) { document.removeEventListener('scroll', aoRolar, true); return; }
+            var atual = null, primeiro = null;
+            // Coluna ao lado (tela larga): conta do topo dela. Fileira no topo (tela estreita): conta de baixo dela.
+            var caixa = indice.getBoundingClientRect();
+            var limite = (caixa.width > window.innerWidth * 0.6 ? caixa.bottom : caixa.top) + 80;
+            indice.querySelectorAll('button[data-secao]').forEach(function (b) {
+                var secao = document.getElementById(b.getAttribute('data-secao'));
+                if (!secao || secao.hidden) return;
+                primeiro = primeiro || b;
+                if (secao.getBoundingClientRect().top <= limite) atual = b;
+            });
+            atual = atual || primeiro;
+            indice.querySelectorAll('button[data-secao]').forEach(function (b) {
+                if (b === atual) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+            });
+            // Na fileira do celular, o item aceso fica à vista sem mexer na rolagem da página.
+            var fila = atual && atual.parentElement;
+            if (fila && fila.scrollWidth > fila.clientWidth) fila.scrollLeft = atual.offsetLeft - fila.offsetLeft - 16;
+        }
+        function aoRolar(e) {
+            if (e && e.target && indice.contains(e.target)) return;
+            if (!pedido) pedido = requestAnimationFrame(marcar);
+        }
+        document.addEventListener('scroll', aoRolar, true);
+        marcar();
     }
 };
 // O TECLADO DENTRO DO FORMULÁRIO (Modal.razor; homologação 11/12/2026, D41 e D43). Ligado sozinho,

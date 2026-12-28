@@ -130,11 +130,15 @@ public static class LimitesDaMarcacao
     }
 
     /// <summary>A pergunta da tela quando a data escolhida já passou (R1-A6, R2-A1, R31-A1).</summary>
-    public static string? PerguntaDataPassada(DateTime dataHora, DateTime agora)
+    /// <param name="remarcar">D62 (homologação 19/12/2026): no Remarcar a pergunta falava em "Marcar mesmo assim".</param>
+    public static string? PerguntaDataPassada(DateTime dataHora, DateTime agora, bool remarcar = false)
         => dataHora.Date < agora.Date
-            ? $"A data {dataHora:dd/MM/yyyy} já passou. Marcar mesmo assim num dia passado? "
+            ? $"A data {dataHora:dd/MM/yyyy} já passou. {(remarcar ? "Remarcar mesmo assim para" : "Marcar mesmo assim num")} dia passado? "
               + "(Use só para registrar um atendimento que já aconteceu.)"
             : null;
+
+    /// <summary>O botão que aceita o dia passado, com o verbo da pergunta (D62).</summary>
+    public static string RotuloDataPassada(bool remarcar) => remarcar ? "Remarcar mesmo assim" : "Marcar mesmo assim";
 }
 
 /// <summary>

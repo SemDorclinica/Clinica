@@ -144,8 +144,8 @@ public static class ExtratoDoBancoNaTela
         => r.Linhas.Count == 0
             ? "Este arquivo não tem nenhuma transação. Confira se é o extrato OFX que "
               + "o banco exporta — não o PDF nem o CSV."
-            : $"{r.Linhas.Count} linha(s) no extrato · {r.Casadas} já casam · "
-              + $"{r.Pendentes} pedem atenção · {r.SoNoSistema.Count} no sistema sem "
+            : $"{Plural.Contar(r.Linhas.Count, "linha", "linhas")} no extrato · {Plural.Contar(r.Casadas, "já casa", "já casam")} · "
+              + $"{Plural.Contar(r.Pendentes, "pede atenção", "pedem atenção")} · {r.SoNoSistema.Count} no sistema sem "
               + "correspondência no banco"
               + (r.Inicio is { } de && r.Fim is { } ate
                   ? $" · período de {de.ToString("dd/MM/yyyy", PtBr)} a {ate.ToString("dd/MM/yyyy", PtBr)}"

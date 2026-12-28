@@ -25,7 +25,7 @@ public class ResumoDaCarteiraTests
     public void Sem_busca_o_resumo_diz_que_a_carteira_e_da_CLINICA()
     {
         Montar(lidos: 8, mostrados: 8).Resumo
-            .Should().Contain("8 paciente(s) atendidos na clínica")
+            .Should().Contain("8 pacientes atendidos na clínica")
             .And.NotContain("sua carteira", "não existe \"meu paciente\"");
     }
 
@@ -50,7 +50,7 @@ public class ResumoDaCarteiraTests
     [Fact]
     public void Com_busca_o_resumo_diz_que_esta_filtrado()
         => Montar(lidos: 2, mostrados: 2, termo: "Joana").Resumo
-            .Should().Contain("Joana").And.Contain("2 paciente(s)");
+            .Should().Contain("Joana").And.Contain("2 pacientes");
 
     // ================= os TRÊS vazios, que são a razão de este arquivo existir =========
 
@@ -104,10 +104,12 @@ public class ResumoDaCarteiraTests
     /// pode nunca ter vindo (a primeira consulta), e essa pessoa também não é "sumida".
     /// Afirmar "vieram nos últimos 45 dias" sobre ela seria inventar uma sessão.
     /// </summary>
-    [Fact]
-    public void A_frase_do_recorte_cobre_quem_NUNCA_veio()
-        => Montar(lidos: 1, mostrados: 0, termo: "Pedro", somenteSumidos: true)
-            .DescricaoVazio.Should().Contain("ainda não têm sessão registrada");
+    [Theory]
+    [InlineData(1, "O paciente desta lista não está marcado como sumido", "ainda não tem sessão registrada")]
+    [InlineData(3, "Os 3 pacientes desta lista não estão marcados como sumidos", "ainda não têm sessão registrada")]
+    public void A_frase_do_recorte_cobre_quem_NUNCA_veio(int lidos, string quem, string semSessao)
+        => Montar(lidos: lidos, mostrados: 0, termo: "Pedro", somenteSumidos: true)
+            .DescricaoVazio.Should().StartWith(quem).And.Contain(semSessao);
 
     [Fact]
     public void Termo_em_branco_nao_conta_como_busca()

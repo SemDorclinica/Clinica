@@ -6,6 +6,7 @@ using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 using Microsoft.EntityFrameworkCore;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Infrastructure;
 
@@ -306,7 +307,7 @@ public sealed class RegularizacaoGrdService(
             $"Regularização da GRD ({a.ConvenioNome}): cobrada sem atendimento", ct);
 
         return (new ResultadoRegularizacaoGrd(p, true,
-            $"Atendimento {atendimento.Numero} lançado ({montado.Atendimento.Codigos.Count(c => c.Status != StatusCodigo.NaoAplicavel)} guia(s)) e guia de {codigo.Tipo} baixada com {p.Numero}.",
+            $"Atendimento {atendimento.Numero} lançado ({Plural.Contar(montado.Atendimento.Codigos.Count(c => c.Status != StatusCodigo.NaoAplicavel), "guia", "guias")}) e guia de {codigo.Tipo} baixada com {p.Numero}.",
             atendimento.Numero, codigo.Id), atendimento);
     }
 }

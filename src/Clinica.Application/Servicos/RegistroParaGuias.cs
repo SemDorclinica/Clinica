@@ -30,7 +30,7 @@ public static class RegistroDoProfissionalParaGuias
 {
     /// <summary>Onde isto se cadastra, escrito do mesmo jeito em todo aviso que manda a pessoa para lá.</summary>
     public const string OndeCadastrar =
-        "Profissionais e salas → editar o profissional → \"Registro para guias de convênio (padrão ANS)\"";
+        "Profissionais e salas → editar o profissional → \"Registro para o convênio (padrão ANS)\"";
 
     public const int TamanhoDoNumero = 15;
 

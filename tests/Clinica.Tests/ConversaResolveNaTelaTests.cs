@@ -165,12 +165,16 @@ public sealed class ConversaResolveNaTelaTests : IClassFixture<BancoDasTelas>, I
     [Fact]
     public async Task A_busca_acha_a_resolvida_com_a_data_e_o_Reabrir_a_devolve_a_lista()
     {
-        // A Fernanda foi resolvida ontem: fora da lista, a busca a acha com "Resolvida" no rodapé da linha.
+        // A Fernanda foi resolvida ontem: fora da lista, a busca a acha com a pílula "Resolvido" na linha da prévia (Design v2, dez/2026),
+        // e quem resolveu e quando ficam na dica.
         var tela = AbrirTela();
         tela.FindAll(".wa-linha").Should().NotContain(l => l.TextContent.Contains("Fernanda"));
         tela.Digitar(() => tela.Find(".wa-filtros input[type=search]"), "fernanda");
         tela.WaitForAssertion(() => tela.Find(".wa-lista-rotulo").TextContent.Should().Be("Encontradas · 1"), NaHora);
-        tela.Find(".wa-linha .wa-linha-rodape").TextContent.Should().Contain("Resolvida ");
+        var pilula = tela.Find(".wa-linha .wa-linha-previa .wa-selo-situacao");
+        pilula.TextContent.Should().StartWith("Resolvido");
+        pilula.GetAttribute("title").Should().StartWith("Resolvido por ").And.Contain(" em ");
+        tela.Find(".wa-linha .wa-linha-rodape").TextContent.Should().NotContain("Resolvida");
 
         Abrir(tela, "Fernanda");
         tela.Find(".wa-botao-resolver").TextContent.Trim().Should().Be("Reabrir");

@@ -7,12 +7,11 @@ namespace Clinica.Application.Servicos;
 /// <summary>
 /// O que a AGENDA DO DIA do balcão lê de uma vez (out/2026 — a tela virou Blazor). É a
 /// MESMA leitura que o <c>FilaViewModel</c> WPF fazia, passo a passo e na mesma ordem: o dia,
-/// as conclusões pendentes de dias anteriores (só olhando HOJE), as guias pendentes dos
-/// pacientes do dia, a sincronização das assinaturas do celular, os termos, as respostas da
+/// as conclusões pendentes de dias anteriores (só olhando HOJE), a sincronização das assinaturas do celular, os termos, as respostas da
 /// rodada de confirmação, os pacotes e os fechamentos já feitos.
 ///
 /// ⚠️ SEQUENCIAL, no mesmo repositório (seção 3 do CLAUDE.md): é um <c>DbContext</c> só, e ele
-/// não aceita duas operações ao mesmo tempo. E cada aviso que falha (pendência, termo,
+/// não aceita duas operações ao mesmo tempo. E cada aviso que falha (termo,
 /// confirmação, pacote, fechamento) NÃO derruba a lista — vai para o log e vira vazio, como
 /// no WPF: é aviso, não o conteúdo da tela. Só o dia em si derruba (o terceiro estado).
 ///
@@ -22,40 +21,21 @@ namespace Clinica.Application.Servicos;
 /// </summary>
 public sealed class LeituraAgendaDoDia(
     AgendaService agenda,
-    PainelRecepcaoService painel,
     TermoProcedimentoService termos,
     ColetaRemotaTermoService coletaRemota,
     IClinicaRepositorio repo,
-    ConsultaService? consultas = null,
-    ParametrosService? parametros = null)
+    ConsultaService? consultas = null)
 {
     public async Task<DadosDaAgendaDoDia> LerAsync(DateOnly dia, DateOnly hoje, CancellationToken ct = default)
     {
         var doDia = (await agenda.DoDiaAsync(dia, ct)).ToList();
         var horariosDoDia = doDia.ToList(); // só o dia, como o serviço de termos o leria
-        var pacientesDoDia = doDia.Where(a => a.OcupaAgenda).Select(a => a.PacienteId).ToHashSet();
 
         // Pendências atravessam a virada do dia e continuam resolvíveis na mesma lista.
         if (dia == hoje)
         {
             var pendentes = await repo.HorariosComConclusaoPendenteAsync(dia, ct);
             doDia = doDia.Concat(pendentes).DistinctBy(a => a.Id).ToList();
-        }
-
-        HashSet<int> comPendencia;
-        // Guardadas para o aviso de VENCIDO (dez/2026): a mesma leitura, sem outra ida ao banco.
-        // Nulo = falhou — o aviso diz que não conferiu, em vez de sumir.
-        IReadOnlyList<PendenciaCodigo>? pendencias;
-        try
-        {
-            pendencias = await painel.PendenciasDosPacientesAsync(dia, pacientesDoDia, ct);
-            comPendencia = pendencias.Select(p => p.PacienteId).ToHashSet();
-        }
-        catch (Exception ex)
-        {
-            Diagnostico.Registrar("Recepção — pendências do dia não puderam ser conferidas", ex);
-            comPendencia = [];
-            pendencias = null;
         }
 
         // ANTES de perguntar o que falta, PROCURA o que já chegou do celular: é esta lista,
@@ -146,18 +126,13 @@ public sealed class LeituraAgendaDoDia(
             }
         }
 
-        // O aviso de VENCIDO (dez/2026): guia pendente além do prazo de Parâmetros e consulta
-        // vencida ou para vencer — a regra mora em AvisosDeVencido. O atraso da guia conta até HOJE.
-        var prazo = await LeituraDeVencidos.PrazoAsync(parametros, ct);
-        var vencidos = AvisosDeVencido.Montar(doDia, pendencias, consultasLidas ? aRenovar : null, prazo, hoje);
+        // O aviso de VENCIDO (dez/2026): consulta vencida ou para vencer — a regra mora em AvisosDeVencido.
+        var vencidos = AvisosDeVencido.Montar(doDia, consultasLidas ? aRenovar : null);
 
-        return new DadosDaAgendaDoDia(dia, doDia, comPendencia, situacaoTermos, confirmacoes, pacotes, jaFechados)
+        return new DadosDaAgendaDoDia(dia, doDia, situacaoTermos, confirmacoes, pacotes, jaFechados)
         {
             Consultas = aRenovar,
-            Vencidos = vencidos,
-            ComPendenciaJaDevida = pendencias is null
-                ? null
-                : pendencias.Where(p => p.DataPrevista <= dia).Select(p => p.PacienteId).ToHashSet()
+            Vencidos = vencidos
         };
     }
 }

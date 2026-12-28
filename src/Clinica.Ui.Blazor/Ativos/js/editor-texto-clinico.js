@@ -8,7 +8,32 @@
 // Módulo ES carregado sob demanda (import()), para não exigir nada da página-hospedeira:
 // funciona igual no BlazorWebView do app e na prévia.
 
-const avisando = new WeakMap();
+// O estado de cada campo ligado: a ponte com o C#, a chave da cópia local, a diferença entre o relógio
+// do navegador e o do servidor, e as SEQUÊNCIAS — cada mudança ganha um número, e o C# confirma o que
+// recebeu. Sem isso, um aviso perdido numa queda da conexão deixava o servidor com o texto cortado
+// enquanto a tela mostrava o inteiro (D155, homologação de 19/12/2026).
+const estados = new WeakMap();
+
+// A CÓPIA LOCAL (D155): cada mudança fica guardada no sessionStorage da aba, por usuário e por sessão
+// (a chave vem do C#), até a evolução ser salva. O Voltar do navegador e a queda do circuito, que só
+// volta recarregando, levavam o texto que o servidor ainda não tinha; a cópia sobrevive aos dois.
+const PREFIXO_DA_COPIA = 'clinica.evolucao:';
+// Um aviso sem confirmação por este tempo é reenviado (a conexão caiu e voltou no meio).
+const REENVIO_MS = 3000;
+
+function lerCopia(chave) {
+    try {
+        const valor = chave && sessionStorage.getItem(PREFIXO_DA_COPIA + chave);
+        return valor ? JSON.parse(valor) : null;
+    } catch { return null; }
+}
+
+function gravarCopia(chave, copia) {
+    try { sessionStorage.setItem(PREFIXO_DA_COPIA + chave, JSON.stringify(copia)); } catch { /* aba sem espaço: o servidor segue com o rascunho dele */ }
+}
+
+const linhas = texto => (texto || '').replace(/\r\n?/g, '\n');
+const juntar = trechos => linhas((trechos || []).map(t => t.texto || '').join(''));
 
 function empurrar(saida, texto, negrito, italico) {
     if (!texto) return;
@@ -88,20 +113,65 @@ function marcarBarra(campo) {
     }
 }
 
-function avisar(campo) {
-    const ponte = avisando.get(campo);
-    if (ponte) ponte.invokeMethodAsync('Mudou', ler(campo));
+/** Manda ao C# o que está no campo, com a sequência; a resposta confirma até ela. */
+function enviar(campo, estado) {
+    const sequencia = estado.sequencia;
+    estado.enviadoEm = Date.now();
+    let resposta;
+    try { resposta = estado.ponte.invokeMethodAsync('Mudou', ler(campo), sequencia); } catch { return; }
+    Promise.resolve(resposta).then(() => {
+        if (sequencia > estado.confirmada) estado.confirmada = sequencia;
+        if (estado.chave && estado.confirmada >= estado.sequencia) {
+            const copia = lerCopia(estado.chave);
+            if (copia && !copia.confirmado) { copia.confirmado = true; gravarCopia(estado.chave, copia); }
+        }
+    }, () => { /* a conexão caiu: o relógio do estado reenvia quando ela voltar */ });
 }
 
-/** Liga o campo: desenha o conteúdo e passa a avisar o C# a cada mudança. */
-export function ligar(campo, ponte, trechos, somenteLeitura) {
-    avisando.set(campo, ponte);
+function avisar(campo) {
+    const estado = estados.get(campo);
+    if (!estado) return;
+    estado.sequencia++;
+    if (estado.chave) gravarCopia(estado.chave, { trechos: ler(campo), em: Date.now() + estado.desvio, confirmado: false });
+    enviar(campo, estado);
+}
+
+/**
+ * Liga o campo: desenha o conteúdo e passa a avisar o C# a cada mudança. Com uma chave, guarda a cópia
+ * local e DEVOLVE a cópia que já estava na aba (ou nulo): quem decide se ela volta é o C#, que conhece a
+ * hora do que o servidor tem. agoraNoServidor (ms desde 1970, UTC) acerta o relógio do navegador.
+ */
+export function ligar(campo, ponte, trechos, somenteLeitura, chave, agoraNoServidor) {
+    const anterior = estados.get(campo);
+    if (anterior && anterior.relogio) clearInterval(anterior.relogio);
+    const estado = {
+        ponte, chave: chave || null, sequencia: 0, confirmada: 0, enviadoEm: 0,
+        desvio: typeof agoraNoServidor === 'number' ? agoraNoServidor - Date.now() : 0,
+    };
+    estados.set(campo, estado);
+    // O aviso que não voltou é reenviado: na queda que volta sozinha, o que se digitou nela chega ao servidor.
+    estado.relogio = setInterval(() => {
+        if (!campo.isConnected) { clearInterval(estado.relogio); return; }
+        if (estado.confirmada < estado.sequencia && Date.now() - estado.enviadoEm >= REENVIO_MS) enviar(campo, estado);
+    }, 1000);
+    const copia = estado.chave ? lerCopia(estado.chave) : null;
     definir(campo, trechos);
     campo.contentEditable = somenteLeitura ? 'false' : 'true';
-    if (campo.dataset.ligado) return;
+    if (campo.dataset.ligado) return copia;
     campo.dataset.ligado = '1';
 
-    campo.addEventListener('input', () => { avisar(campo); marcarBarra(campo); });
+    campo.addEventListener('input', e => {
+        // O 'input' que não veio da pessoa é o reenvio da volta da conexão (gestao-web.js, D71/D171): o texto não
+        // mudou, então não há sequência nova nem cópia nova — vai de novo, já, o que o servidor ainda não
+        // confirmou, e nada se o servidor já tem tudo. Assim o reenvio da volta e o do relógio são o mesmo envio.
+        if (!e.isTrusted) {
+            const estado = estados.get(campo);
+            if (estado && estado.confirmada < estado.sequencia) enviar(campo, estado);
+            return;
+        }
+        avisar(campo);
+        marcarBarra(campo);
+    });
     for (const evento of ['keyup', 'mouseup', 'focus', 'blur']) campo.addEventListener(evento, () => marcarBarra(campo));
     campo.addEventListener('keydown', e => {
         const k = (e.key || '').toLowerCase();
@@ -154,6 +224,7 @@ export function ligar(campo, ponte, trechos, somenteLeitura) {
         campo.focus();
         aplicar(campo, b.dataset.comando);
     });
+    return copia;
 }
 
 /**
@@ -183,6 +254,26 @@ export function somenteLeitura(campo, valor) {
     campo.contentEditable = valor ? 'false' : 'true';
 }
 
+/**
+ * O campo como está AGORA, para gravar (D155): o C# relê o texto antes do Salvar, em vez de confiar no
+ * último aviso que chegou. A sequência diz ao C# até onde este texto vai.
+ */
+export function lerParaGravar(campo) {
+    const estado = estados.get(campo);
+    return { trechos: ler(campo), sequencia: estado ? estado.sequencia : 0 };
+}
+
+/** A evolução foi salva: a cópia local sai — só se ainda for o texto salvo (o que veio depois fica). */
+export function apagarCopia(chave, textoSalvo) {
+    const copia = lerCopia(chave);
+    if (!copia) return;
+    if (juntar(copia.trechos) === linhas(textoSalvo)) {
+        try { sessionStorage.removeItem(PREFIXO_DA_COPIA + chave); } catch { /* nada a fazer */ }
+    }
+}
+
 export function desligar(campo) {
-    avisando.delete(campo);
+    const estado = estados.get(campo);
+    if (estado && estado.relogio) clearInterval(estado.relogio);
+    estados.delete(campo);
 }

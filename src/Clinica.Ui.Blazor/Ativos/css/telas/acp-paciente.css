@@ -1,5 +1,6 @@
 /* O ACOMPANHAMENTO da tela do paciente (dor, medidas, avaliações) e o formulário de aplicar escala. Só tokens. */
 .acp-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.acp-historico-busca{flex:1 1 320px;max-width:520px}
 .acp-topo p{margin:0}
 .acp-cartoes{padding:0 var(--space-4)}
 .acp-chips{flex-wrap:wrap}

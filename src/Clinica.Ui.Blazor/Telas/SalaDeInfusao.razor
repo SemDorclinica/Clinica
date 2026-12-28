@@ -29,7 +29,7 @@
 
     <div class="sala-barra">
         <input class="campo sala-codigo" placeholder="Código impresso na folha (ex.: K7Q2M3)" aria-label="Código de conferência"
-               value="@_codigo" @oninput="e => _codigo = e.Value?.ToString()" @onkeydown="CodigoTeclaAsync" maxlength="20" />
+               @bind="_codigo" @bind:event="oninput" @onkeydown="CodigoTeclaAsync" maxlength="20" />
         <button type="button" class="botao" disabled="@_ocupado" @onclick="AbrirPorCodigoAsync">Abrir pelo código</button>
         <label class="marcar"><input type="checkbox" checked="@_incluirEncerradas" @onchange="TrocarEncerradasAsync" /> Mostrar encerradas</label>
     </div>
@@ -69,7 +69,7 @@
         else if (_folhas.Count == 0)
         {
             <EstadoVazio Titulo="Nenhuma folha na sala" Icone="vazio"
-                         Descricao="@(_incluirEncerradas ? "Nenhuma prescrição de infusão hoje, nem encerrada." : "Nenhuma prescrição de infusão aguardando hoje. Marque “Mostrar encerradas” para ver as concluídas.")" />
+                         Descricao="@SalaDeInfusaoNaTela.Vazia(_incluirEncerradas)" />
         }
         else
         {
@@ -88,6 +88,7 @@
                             @if (!string.IsNullOrWhiteSpace(f.Itens)) { <span class="secundario">@f.Itens</span> }
                             <span class="sala-selos">
                                 @if (f.AguardaAssinatura) { <Selo Tom="aviso">Falta a assinatura eletrônica da enfermagem</Selo> }
+                                @if (f.AguardaAssinaturaDeOutraPessoa) { <Selo Tom="aviso">@SalaDeInfusaoNaTela.SeloAssinaturaDeOutraPessoa</Selo> }
                                 @if (f.RegistroPendente) { <Selo Tom="perigo">Documento assinado indisponível · contate o suporte</Selo> }
                                 @if (f.Devolvida) { <Selo Tom="aviso">Devolvida</Selo> }
                                 @if (f.RegistroExterno) { <Selo Tom="info">Registro externo da enfermagem</Selo> }

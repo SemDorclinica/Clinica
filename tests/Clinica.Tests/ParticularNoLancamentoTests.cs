@@ -122,6 +122,24 @@ public class ParticularNoLancamentoTests : IDisposable
     }
 
     [Fact]
+    public async Task D80_a_forma_que_nao_grava_numa_sessao_ja_no_caixa_diz_que_o_dinheiro_ja_esta_la()
+    {
+        // F8.1: débito sem maquininha cadastrada, numa sessão que já entrou no caixa sem forma.
+        await PrecoAsync(150m);
+        var agendamentoId = await AgendarAsync(await PacienteAsync());
+        await _fechamento.RegistrarAtendimentoAsync(agendamentoId, "recepcao");
+
+        var r = await _fechamento.ConcluirAsync(new DecisaoFechamento(agendamentoId, GerarLancamento: true, Valor: 150m,
+            Forma: FormaPagamento.CartaoDebito), "recepcao");
+
+        var aviso = r.Avisos.Should().ContainSingle().Subject;
+        aviso.Should().StartWith(FechamentoSessaoService.AvisoDaFormaNaoGravada).And.Contain("maquininha");
+        aviso.Should().NotContain("NÃO entrou no caixa", "a entrada já está no caixa; lançar de novo seria cobrar duas vezes");
+        _db.ChangeTracker.Clear();
+        Entradas().Should().ContainSingle().Which.FormaPagamento.Should().BeNull();
+    }
+
+    [Fact]
     public async Task O_fechamento_nao_muda_o_valor_nem_vira_a_receber_a_entrada_que_ja_esta_no_caixa()
     {
         await PrecoAsync(180m);

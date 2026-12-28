@@ -2,15 +2,15 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
 /// <summary>Uma sessão que existe no dia do horário parado — o que faz a pergunta ter três respostas.</summary>
 public sealed record SessaoLancadaNoDia(int AtendimentoId, string Numero, string Modalidade, int GuiasFaturaveis)
 {
-    public string Resumo => GuiasFaturaveis == 0
-        ? $"nº {Numero} · {Modalidade} · sem guia"
-        : $"nº {Numero} · {Modalidade} · {(GuiasFaturaveis == 1 ? "1 guia" : $"{GuiasFaturaveis} guias")}";
+    /// <summary>"nº 2026/0012 · Acupuntura": a sessão pelo número e pelo que foi feito, sem guia (dez/2026).</summary>
+    public string Resumo => $"nº {Numero} · {Modalidade}";
 }
 
 /// <summary>
@@ -30,7 +30,7 @@ public sealed record HorarioParado(
 
     /// <summary>A frase que a tela mostra — montada aqui para não divergir entre leitores.</summary>
     public string Situacao => TemSessaoNoDia
-        ? $"Há {SessoesDoDia.Count} sessão(ões) lançada(s) neste dia: {string.Join("; ", SessoesDoDia.Select(s => s.Resumo))}."
+        ? $"Há {Plural.Contar(SessoesDoDia.Count, "sessão lançada", "sessões lançadas")} neste dia: {string.Join("; ", SessoesDoDia.Select(s => s.Resumo))}."
         : "Nenhuma sessão lançada neste dia para este paciente.";
 }
 

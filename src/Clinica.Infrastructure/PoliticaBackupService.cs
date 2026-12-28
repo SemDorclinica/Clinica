@@ -1,5 +1,6 @@
 using Clinica.Application;
 using Clinica.Application.Servicos;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Infrastructure;
 
@@ -37,7 +38,7 @@ public sealed record SituacaoBackup(
             ? $"Nenhuma cópia foi gravada ainda. O destino está configurado ({Pasta}) e a "
               + $"próxima abertura do Gerente vai gravar a primeira."
             : Vencida
-                ? $"Última cópia em {u:dd/MM/yyyy HH:mm} — há {DiasDesdeUltimo} dia(s), "
+                ? $"Última cópia em {u:dd/MM/yyyy HH:mm} — há {Plural.Contar(DiasDesdeUltimo ?? 0, "dia", "dias")}, "
                   + $"acima do intervalo de {IntervaloDias}. A próxima abertura grava uma nova."
                 : $"Última cópia em {u:dd/MM/yyyy HH:mm} ({CopiasNaPasta} na pasta, "
                   + $"guardando as {CopiasAGuardar} mais recentes). Em dia.";

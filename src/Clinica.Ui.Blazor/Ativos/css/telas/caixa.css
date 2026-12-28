@@ -8,3 +8,10 @@
 /* A26 (homologação 11/12/2026): um link ou id de Pix colado na descrição, sem espaço, esticava a
    tabela para 1.889 px e empurrava Situação, Valor e Ações para fora da tela em 1024. */
 .caixa-descricao{overflow-wrap:anywhere;word-break:break-word}
+
+/* A vaga do botão que a linha não tem (Pix, recibo, categoria): mesma largura do botão-ícone mini,
+   para "Realizar" e o cancelar caírem na mesma coluna em toda linha. No celular a linha vira cartão
+   e os botões alinham à esquerda: lá a vaga só abriria buraco. */
+.caixa-vago{display:inline-block;flex:none;width:28px}
+@media (pointer:coarse){.caixa-vago{width:calc(var(--space-10) + var(--space-1))}}
+@media (max-width:640px){.caixa-vago{display:none}}
