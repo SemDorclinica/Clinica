@@ -122,6 +122,41 @@ public class AnexoPacienteTests : IDisposable
         (await _db.AnexosPaciente.CountAsync()).Should().Be(0, "nenhuma recusa deixa linha para trás");
     }
 
+    [Theory]
+    [InlineData("programa.exe", "MZ", "só valem PDF, JPG ou PNG")]
+    [InlineData("exame.pdf.exe", "PDF", "só valem PDF, JPG ou PNG")]
+    [InlineData("exame.pdf", "MZ", "não é de um PDF")]
+    [InlineData("carteirinha.png", "MZ", "não é de uma imagem")]
+    public async Task Executavel_ou_arquivo_disfarcado_e_RECUSADO_na_ficha(string nome, string conteudo, string motivo)
+    {
+        // D186: o .exe anexado à ficha rodava no posto de quem clicasse em "Abrir". O nome
+        // decide o programa no Windows; a assinatura pega o executável com nome de PDF.
+        var pacienteId = await CriarPacienteAsync();
+        var bytes = conteudo == "MZ" ? ArquivosDeTeste.Exe() : ArquivosDeTeste.Pdf();
+
+        var recusa = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _servico.AnexarAsync(pacienteId, Dia, "Exame", nome, bytes, "application/pdf"));
+
+        recusa.Message.Should().Contain(motivo).And.Contain(nome);
+        (await _db.AnexosPaciente.CountAsync()).Should().Be(0, "nenhuma recusa deixa linha para trás");
+        (await _db.Set<EventoAuditoria>().CountAsync(e => e.Acao == "AnexoFichaRegistrado")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task PDF_e_PNG_validos_PASSAM_e_o_tipo_gravado_sai_do_conteudo()
+    {
+        var pacienteId = await CriarPacienteAsync();
+
+        var pdf = await _servico.AnexarAsync(pacienteId, Dia, "Laudo", "laudo.pdf", ArquivosDeTeste.Pdf(), "application/octet-stream");
+        var png = await _servico.AnexarAsync(pacienteId, Dia, "Carteirinha", "carteirinha.png", ArquivosDeTeste.Png());
+        var jpegComNomePng = await _servico.AnexarAsync(pacienteId, Dia, "Pedido", "pedido.png", ArquivosDeTeste.Jpeg(), "image/png");
+
+        pdf.TipoConteudo.Should().Be("application/pdf", "o tipo que a porta disse não vale mais que o conteúdo");
+        png.TipoConteudo.Should().Be("image/png");
+        jpegComNomePng.TipoConteudo.Should().Be("image/jpeg");
+        (await _db.AnexosPaciente.CountAsync()).Should().Be(3);
+    }
+
     [Fact]
     public async Task Cancelar_exige_motivo_e_a_linha_FICA_marcada()
     {

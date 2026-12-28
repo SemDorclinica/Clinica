@@ -339,7 +339,7 @@ public class ProntuarioServiceTests : IDisposable
     {
         var pacienteId = await CriarPacienteAsync();
         var evolucao = await RegistrarAsync(pacienteId, Dia, 8, 3);
-        var conteudo = Encoding.UTF8.GetBytes("laudo do exame");
+        var conteudo = Encoding.UTF8.GetBytes("%PDF-1.4 laudo do exame");
 
         await _prontuario.AnexarAsync(
             evolucao.Id, "laudo.pdf", conteudo, TipoAnexo.Documento, operador: "secretaria");
@@ -376,12 +376,45 @@ public class ProntuarioServiceTests : IDisposable
             "um anexo gigante trava a sincronização de todo mundo no banco remoto");
     }
 
+    [Theory]
+    [InlineData("programa.exe")]
+    [InlineData("exame.pdf.exe")]
+    public async Task Anexar_executavel_na_sessao_e_RECUSADO_pelo_nome(string nome)
+    {
+        var pacienteId = await CriarPacienteAsync();
+        var evolucao = await RegistrarAsync(pacienteId, Dia, 8, 3);
+
+        var acao = () => _prontuario.AnexarAsync(evolucao.Id, nome, ArquivosDeTeste.Pdf(), TipoAnexo.Documento);
+
+        (await acao.Should().ThrowAsync<InvalidOperationException>())
+            .Which.Message.Should().Contain("só valem PDF, JPG, PNG, MP4, MOV, M4A ou MP3");
+        (await _db.AnexosProntuario.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Anexar_PDF_com_executavel_dentro_e_RECUSADO_e_PDF_e_PNG_de_verdade_passam()
+    {
+        var pacienteId = await CriarPacienteAsync();
+        var evolucao = await RegistrarAsync(pacienteId, Dia, 8, 3);
+
+        var disfarcado = () => _prontuario.AnexarAsync(evolucao.Id, "exame.pdf", ArquivosDeTeste.Exe(), TipoAnexo.Documento);
+        (await disfarcado.Should().ThrowAsync<InvalidOperationException>())
+            .Which.Message.Should().Contain("não é de um PDF");
+
+        var pdf = await _prontuario.AnexarAsync(evolucao.Id, "exame.pdf", ArquivosDeTeste.Pdf(), TipoAnexo.Documento, tipoConteudo: "application/octet-stream");
+        var png = await _prontuario.AnexarAsync(evolucao.Id, "regiao.png", ArquivosDeTeste.Png(), TipoAnexo.Imagem);
+
+        pdf.TipoConteudo.Should().Be("application/pdf", "o tipo gravado sai do arquivo conferido, não do que a porta disse");
+        png.TipoConteudo.Should().Be("image/png");
+        (await _db.AnexosProntuario.CountAsync()).Should().Be(2);
+    }
+
     [Fact]
     public async Task Cancelar_a_sessao_NAO_apaga_os_anexos()
     {
         var pacienteId = await CriarPacienteAsync();
         var evolucao = await RegistrarAsync(pacienteId, Dia, 8, 3);
-        await _prontuario.AnexarAsync(evolucao.Id, "laudo.pdf", [1, 2, 3], TipoAnexo.Documento);
+        await _prontuario.AnexarAsync(evolucao.Id, "laudo.pdf", ArquivosDeTeste.Pdf(), TipoAnexo.Documento);
 
         await _prontuario.CancelarAsync(evolucao.Id, "paciente trocado", "secretaria");
 
@@ -397,7 +430,7 @@ public class ProntuarioServiceTests : IDisposable
     {
         var pacienteId = await CriarPacienteAsync();
         var evolucao = await RegistrarAsync(pacienteId, Dia, 8, 3);
-        var anexo = await _prontuario.AnexarAsync(evolucao.Id, "errado.pdf", [1, 2, 3], TipoAnexo.Documento);
+        var anexo = await _prontuario.AnexarAsync(evolucao.Id, "errado.pdf", ArquivosDeTeste.Pdf(), TipoAnexo.Documento);
 
         await _prontuario.CancelarAnexoAsync(anexo.Id, "laudo de outro paciente", "secretaria");
 

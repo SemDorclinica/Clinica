@@ -52,6 +52,8 @@ public sealed class ResultadoExameService
             if (string.IsNullOrWhiteSpace(nomeDoArquivo))
                 throw new InvalidOperationException(
                     "O arquivo do laudo precisa de um nome — é por ele que a folha é achada depois.");
+            // D186: a mesma lista fechada da ficha, pela extensão e pela assinatura do conteúdo.
+            Clinica.Domain.Regras.TiposDeArquivo.Documentos.Exigir(nomeDoArquivo, laudo);
         }
 
         var hoje = DateOnly.FromDateTime(DateTime.Today);
@@ -94,7 +96,9 @@ public sealed class ResultadoExameService
             Observacoes = Aparar(dados.Observacoes),
             // Metadados do laudo: o que não estiver nesta lista não é gravado.
             ArquivoNome = temArquivo ? Aparar(nomeDoArquivo) : null,
-            ArquivoTipoConteudo = temArquivo ? Aparar(tipoDoArquivo) : null,
+            ArquivoTipoConteudo = temArquivo
+                ? Clinica.Domain.Regras.TiposDeArquivo.Documentos.Mime(nomeDoArquivo, laudo) ?? Aparar(tipoDoArquivo)
+                : null,
             ArquivoTamanho = temArquivo ? laudo!.Length : null,
             CriadoEm = DateTime.Now,
             CriadoPor = Aparar(operador)

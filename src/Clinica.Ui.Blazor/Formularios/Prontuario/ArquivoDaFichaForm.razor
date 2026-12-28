@@ -10,7 +10,7 @@
 <Modal Titulo="Anexar arquivo à ficha" Subtitulo="@Paciente" Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         <div class="campos">
-            <Campo Rotulo="Arquivo" Classe="largo">
+            <Campo Rotulo="Arquivo" Classe="largo" Dica="@Clinica.Domain.Regras.TiposDeArquivo.Documentos.Frase">
                 <div class="botoes-linha">
                     @if (_arquivo is { } a)
                     {
@@ -48,8 +48,12 @@
 
     private async Task EscolherAsync()
     {
-        var arquivo = await Host.EscolherArquivoAsync("Documentos e imagens|*.pdf;*.jpg;*.jpeg;*.png|Todos os arquivos|*.*", "Anexar arquivo à ficha");
+        var arquivo = await Host.EscolherArquivoAsync(Clinica.Domain.Regras.TiposDeArquivo.Documentos.Filtro, "Anexar arquivo à ficha");
         if (arquivo is null) return;
+        // D186: a recusa aparece na hora da escolha, não depois de escrever o título. A mesma
+        // conferência é repetida no serviço — é lá que ela vale para todas as portas.
+        _erro = Clinica.Domain.Regras.TiposDeArquivo.Documentos.Recusa(arquivo.Nome, arquivo.Conteudo);
+        if (_erro is not null) return;
         _arquivo = arquivo;
         _titulo ??= Path.GetFileNameWithoutExtension(arquivo.Nome);
     }

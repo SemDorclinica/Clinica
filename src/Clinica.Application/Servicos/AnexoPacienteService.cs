@@ -1,5 +1,6 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
@@ -38,26 +39,7 @@ public sealed class AnexoPacienteService
         string? tipoConteudo, string? observacoes, string? operador, string? chaveImportacao = null,
         string? caminhoRemoto = null)
     {
-        if (string.IsNullOrWhiteSpace(titulo))
-            throw new InvalidOperationException("Diga o que é o arquivo — o título é obrigatório.");
-        if (string.IsNullOrWhiteSpace(nomeArquivo))
-            throw new InvalidOperationException(
-                "O arquivo precisa de um nome — é por ele que a folha é achada depois.");
-        if (conteudo.Length == 0)
-            throw new InvalidOperationException("O arquivo está vazio — confira o que foi escolhido.");
-        // O MESMO teto do anexo de prontuário: dois limites divergiriam na primeira
-        // correção, e o de baixo é o que ninguém lembraria de ajustar. Não vale para o que
-        // já foi guardado no armazenamento — lá o teto é o da mídia, e quem o cobra é o
-        // <see cref="MidiaProntuarioService"/>, antes de chegar aqui.
-        if (caminhoRemoto is null && conteudo.Length > ProntuarioService.TamanhoMaximoAnexo)
-            throw new InvalidOperationException(
-                $"O arquivo tem {conteudo.Length / (1024 * 1024)} MB e o limite é "
-                + $"{ProntuarioService.TamanhoMaximoAnexo / (1024 * 1024)} MB.");
-
-        var hoje = DateOnly.FromDateTime(DateTime.Today);
-        // R1-A8e (homologação 11/12/2026): a recusa de 2099 chegava ao posto como o genérico
-        // "Confira os dados informados."; a recusa de data já nasce com a frase do campo.
-        Clinica.Domain.Regras.DatasDigitadas.ExigirClinica(data, "a data do documento", hoje, nascimento: null);
+        Conferir(data, titulo, nomeArquivo, conteudo, tetoDoBanco: caminhoRemoto is null);
 
         var anexo = new AnexoPaciente
         {
@@ -65,7 +47,8 @@ public sealed class AnexoPacienteService
             Data = data,
             Titulo = Cortar(titulo.Trim(), 160)!,
             NomeArquivo = Cortar(nomeArquivo.Trim(), 260)!,
-            TipoConteudo = Cortar(tipoConteudo, 120),
+            // O tipo que o CONTEÚDO confirmou (D186), não o que o nome ou o CRM disseram.
+            TipoConteudo = Cortar(TiposDeArquivo.Documentos.Mime(nomeArquivo, conteudo) ?? tipoConteudo, 120),
             Tamanho = conteudo.Length,
             CaminhoRemoto = caminhoRemoto,
             Observacoes = Cortar(string.IsNullOrWhiteSpace(observacoes) ? null : observacoes.Trim(), 1000),
@@ -82,6 +65,37 @@ public sealed class AnexoPacienteService
     }
 
     /// <summary>
+    /// As recusas do arquivo da ficha, na ordem em que a pessoa as entende: o que falta escrever,
+    /// o arquivo vazio ou grande demais, a data e, por último, o TIPO (D186) — lista fechada de
+    /// documento, conferindo a extensão e a assinatura do conteúdo, para a tela e para a importação.
+    /// </summary>
+    private static void Conferir(DateOnly data, string titulo, string nomeArquivo, byte[] conteudo, bool tetoDoBanco)
+    {
+        if (string.IsNullOrWhiteSpace(titulo))
+            throw new InvalidOperationException("Diga o que é o arquivo — o título é obrigatório.");
+        if (string.IsNullOrWhiteSpace(nomeArquivo))
+            throw new InvalidOperationException(
+                "O arquivo precisa de um nome — é por ele que a folha é achada depois.");
+        if (conteudo.Length == 0)
+            throw new InvalidOperationException("O arquivo está vazio — confira o que foi escolhido.");
+        // O MESMO teto do anexo de prontuário: dois limites divergiriam na primeira
+        // correção, e o de baixo é o que ninguém lembraria de ajustar. Não vale para o que
+        // já foi guardado no armazenamento — lá o teto é o da mídia, e quem o cobra é o
+        // <see cref="MidiaProntuarioService"/>, antes de chegar aqui.
+        if (tetoDoBanco && conteudo.Length > ProntuarioService.TamanhoMaximoAnexo)
+            throw new InvalidOperationException(
+                $"O arquivo tem {conteudo.Length / (1024 * 1024)} MB e o limite é "
+                + $"{ProntuarioService.TamanhoMaximoAnexo / (1024 * 1024)} MB.");
+
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        // R1-A8e (homologação 11/12/2026): a recusa de 2099 chegava ao posto como o genérico
+        // "Confira os dados informados."; a recusa de data já nasce com a frase do campo.
+        DatasDigitadas.ExigirClinica(data, "a data do documento", hoje, nascimento: null);
+
+        TiposDeArquivo.Documentos.Exigir(nomeArquivo, conteudo);
+    }
+
+    /// <summary>
     /// Anexa um arquivo à ficha: linha, bytes e trilha no MESMO SaveChanges — arquivo sem a
     /// linha que o descreve é órfão, e linha sem os bytes é um "abrir" que não abre.
     /// </summary>
@@ -92,6 +106,10 @@ public sealed class AnexoPacienteService
     {
         _ = await _repo.ObterPacienteAsync(pacienteId, ct)
             ?? throw new InvalidOperationException("Paciente não encontrado.");
+
+        // ⚠️ ANTES de guardar: o arquivo que a ficha recusa (o .exe do D186) não chega ao
+        // armazenamento da clínica. O teto do banco fica para o Montar, que sabe o destino.
+        if (midia is not null) Conferir(data, titulo, nomeArquivo, conteudo, tetoDoBanco: false);
 
         // ⚠️ ANTES de montar: guardar que falha IMPEDE o anexo. Linha gravada com o
         // arquivo perdido é um "abrir" que não abre, num registro de guarda de 20 anos.

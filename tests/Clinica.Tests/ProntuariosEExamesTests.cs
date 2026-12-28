@@ -260,7 +260,7 @@ public class ProntuariosEExamesTests : IDisposable
             Data = DateOnly.FromDateTime(DateTime.Today),
             Nome = "Ressonância — coluna lombar",
             Valor = string.Empty
-        }, laudo: [9, 9, 9], nomeDoArquivo: "resmagnetica.pdf");
+        }, laudo: ArquivosDeTeste.Pdf(), nomeDoArquivo: "resmagnetica.pdf");
 
         r.Valor.Should().BeEmpty();
         r.ResumoDoResultado.Should().Contain("resmagnetica.pdf",
@@ -302,6 +302,45 @@ public class ProntuariosEExamesTests : IDisposable
 
         await acao.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*MB*");
+    }
+
+    [Theory]
+    [InlineData("laudo.exe", "só valem PDF, JPG ou PNG")]
+    [InlineData("laudo.pdf.exe", "só valem PDF, JPG ou PNG")]
+    [InlineData("laudo.pdf", "não é de um PDF")]
+    public async Task Laudo_executavel_ou_disfarcado_de_PDF_e_RECUSADO(string nome, string motivo)
+    {
+        var paciente = await PacienteAsync();
+        var servico = new ResultadoExameService(_repo);
+
+        var acao = () => servico.RegistrarAsync(new ResultadoExame
+        {
+            PacienteId = paciente,
+            Data = DateOnly.FromDateTime(DateTime.Today),
+            Nome = "Ressonância — coluna lombar",
+            Valor = string.Empty
+        }, laudo: ArquivosDeTeste.Exe(), nomeDoArquivo: nome);
+
+        (await acao.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Contain(motivo);
+        (await _db.ResultadosExame.CountAsync()).Should().Be(0, "a recusa não deixa linha para trás");
+    }
+
+    [Fact]
+    public async Task Laudo_em_PNG_de_verdade_passa_e_o_tipo_sai_do_conteudo()
+    {
+        var paciente = await PacienteAsync();
+        var servico = new ResultadoExameService(_repo);
+
+        var r = await servico.RegistrarAsync(new ResultadoExame
+        {
+            PacienteId = paciente,
+            Data = DateOnly.FromDateTime(DateTime.Today),
+            Nome = "Raio-X de tórax",
+            Valor = string.Empty
+        }, laudo: ArquivosDeTeste.Png(), nomeDoArquivo: "raio-x.png", tipoDoArquivo: "application/octet-stream");
+
+        r.TemArquivo.Should().BeTrue();
+        r.ArquivoTipoConteudo.Should().Be("image/png");
     }
 
     [Fact]

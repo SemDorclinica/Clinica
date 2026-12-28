@@ -3,6 +3,7 @@ using Clinica.Application.Modelos;
 using Clinica.Application.Tablet;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Servicos;
 
@@ -612,6 +613,14 @@ public sealed class ProntuarioService
                 $"O arquivo tem {conteudo.Length / (1024 * 1024)} MB e o limite é "
                 + $"{TamanhoMaximoAnexo / (1024 * 1024)} MB.");
 
+        // D186: lista fechada, pela extensão e pela assinatura do conteúdo, ANTES de guardar —
+        // o que a sessão recusa não chega nem ao armazenamento. Sem nome não há extensão a
+        // conferir, e o arquivo sem nome é o que ninguém acha depois.
+        if (string.IsNullOrWhiteSpace(nomeArquivo))
+            throw new InvalidOperationException(
+                "O arquivo precisa de um nome — é por ele que o anexo é achado depois.");
+        TiposDeArquivo.DocumentosEMidia.Exigir(nomeArquivo, conteudo);
+
         // ⚠️ ANTES de montar a linha: guardar que falha IMPEDE o anexo (a assimetria
         // escrita no serviço). Linha gravada com o arquivo perdido é um "abrir" que não
         // abre, num registro que a lei manda guardar por 20 anos.
@@ -624,7 +633,8 @@ public sealed class ProntuarioService
             EvolucaoId = evolucaoId,
             NomeArquivo = nomeArquivo.Trim(),
             Tipo = tipo,
-            TipoConteudo = tipoConteudo,
+            // O tipo que o CONTEÚDO confirmou (D186), não o que o nome disse.
+            TipoConteudo = TiposDeArquivo.DocumentosEMidia.Mime(nomeArquivo, conteudo) ?? tipoConteudo,
             Conteudo = destino.NoBanco,
             CaminhoRemoto = destino.CaminhoRemoto,
             Tamanho = conteudo.Length,
