@@ -44,7 +44,7 @@ public sealed record OpcaoDeEnvio(CanalDeEnvio Canal, string Rotulo, bool Dispon
 public sealed record DestinosDoEnvio(
     string Paciente, string Documento, bool Assinado,
     string? Celular, string? MotivoSemWhatsApp,
-    string? JaNaFila)
+    string? JaNaFila, bool Homologacao = false)
 {
     /// <summary>A frase que acompanha o WhatsApp oficial (pedido da direção, out/2026).</summary>
     public const string CustoDoWhatsApp = "Cada envio pelo WhatsApp oficial é cobrado pela Meta.";
@@ -52,14 +52,17 @@ public sealed record DestinosDoEnvio(
     /// <summary>
     /// As opções da janela, na ordem da tela: WhatsApp oficial e o WhatsApp deste computador.
     /// As duas sempre aparecem — a indisponível vem apagada com o motivo, nunca escondida.
+    /// D177: na homologação as duas aparecem apagadas com <see cref="AmbienteDoServidor.NadaEnviado"/> — nenhuma vem
+    /// marcada, e o Enviar fica desligado.
     /// </summary>
     public IReadOnlyList<OpcaoDeEnvio> Opcoes =>
     [
         new(CanalDeEnvio.WhatsAppPeloCrm, "WhatsApp (pelo CRM)",
-            Celular is not null && JaNaFila is null, MotivoSemWhatsApp ?? JaNaFila,
+            !Homologacao && Celular is not null && JaNaFila is null,
+            Homologacao ? AmbienteDoServidor.NadaEnviado : MotivoSemWhatsApp ?? JaNaFila,
             Celular is null ? CustoDoWhatsApp : $"Para {Celular}. {CustoDoWhatsApp}"),
         new(CanalDeEnvio.WhatsAppDesteComputador, "Abrir no WhatsApp deste computador",
-            Celular is not null, MotivoSemWhatsApp,
+            !Homologacao && Celular is not null, Homologacao ? AmbienteDoServidor.NadaEnviado : MotivoSemWhatsApp,
             "Para quando o CRM está desligado: abre a conversa e o arquivo é colado com Ctrl+V.")
     ];
 
@@ -91,19 +94,27 @@ public sealed class EnvioAoPacienteService
     private readonly DocumentosClinicosPdfService _pdfs;
     private readonly ParametrosService _parametros;
     private readonly Func<DateTime> _agora;
+    private readonly bool _homologacao;
 
     public EnvioAoPacienteService(
         IClinicaRepositorio repo, DocumentosClinicosPdfService pdfs, ParametrosService parametros)
         : this(repo, pdfs, parametros, HoraDaClinica.Agora) { }
 
+    /// <summary>D177: o servidor que sabe onde roda (a gestão web registra o <see cref="AmbienteDoServidor"/>).</summary>
     public EnvioAoPacienteService(
         IClinicaRepositorio repo, DocumentosClinicosPdfService pdfs, ParametrosService parametros,
-        Func<DateTime> agora)
+        AmbienteDoServidor ambiente)
+        : this(repo, pdfs, parametros, HoraDaClinica.Agora, ambiente) { }
+
+    public EnvioAoPacienteService(
+        IClinicaRepositorio repo, DocumentosClinicosPdfService pdfs, ParametrosService parametros,
+        Func<DateTime> agora, AmbienteDoServidor? ambiente = null)
     {
         _repo = repo;
         _pdfs = pdfs;
         _parametros = parametros;
         _agora = agora;
+        _homologacao = ambiente?.Homologacao == true;
     }
 
     /// <summary>
@@ -184,7 +195,8 @@ public sealed class EnvioAoPacienteService
             paciente.Nome, papel.Descricao, papel.Assinado,
             celular.Length == 0 ? null : paciente.TelefoneFormatado,
             celular.Length == 0 ? $"A ficha de {paciente.Nome} não tem celular válido (com DDD)." : null,
-            aberto is null ? null : $"Já está na fila do CRM desde {aberto.CriadoEm:dd/MM HH:mm} ({FilaEnviosCrm.Descrever(aberto.Estado).ToLowerInvariant()}).");
+            aberto is null ? null : $"Já está na fila do CRM desde {aberto.CriadoEm:dd/MM HH:mm} ({FilaEnviosCrm.Descrever(aberto.Estado).ToLowerInvariant()}).",
+            _homologacao);
     }
 
     private Task<EnvioPacienteCrm?> EmAbertoAsync(Papel papel, DateTime agora, CancellationToken ct)
@@ -203,6 +215,9 @@ public sealed class EnvioAoPacienteService
     public async Task<ResultadoEnvioAoPaciente> EnfileirarWhatsAppAsync(
         ArquivoDoPaciente arquivo, string operador, CancellationToken ct = default)
     {
+        // D177: na homologação a fila não vai a lugar nenhum (a ponte lê só o banco da produção) — o pedido ficaria
+        // pendente para sempre, e a janela dizia que ia. A recusa é do servidor, não só da tela.
+        if (_homologacao) return new(false, AmbienteDoServidor.NadaEnviado);
         var papel = await CarregarAsync(arquivo, ct);
         var paciente = papel.Paciente;
         var celular = FilaEnviosCrm.Telefone(paciente.Telefone);

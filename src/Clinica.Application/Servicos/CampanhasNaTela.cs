@@ -2,6 +2,7 @@ using System.Globalization;
 using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -150,8 +151,8 @@ public static class CampanhasNaTela
     /// </summary>
     public static string ResultadoDaRodada(ResultadoCampanha r)
     {
-        var partes = new List<string> { $"{r.Gerados} gerado(s)" };
-        if (r.JaExistiam > 0) partes.Add($"{r.JaExistiam} já existia(m)");
+        var partes = new List<string> { $"{Plural.Contar(r.Gerados, "gerado", "gerados")}" };
+        if (r.JaExistiam > 0) partes.Add($"{Plural.Contar(r.JaExistiam, "já existia", "já existiam")}");
         if (r.SemConsentimento > 0) partes.Add($"{r.SemConsentimento} sem consentimento de comunicação (LGPD)");
         if (r.SemTelefone > 0) partes.Add($"{r.SemTelefone} sem telefone no cadastro");
         return $"{CampanhaService.Rotular(r.Tipo)}: {string.Join(" · ", partes)}.";

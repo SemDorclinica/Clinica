@@ -53,6 +53,8 @@ public sealed class ProcessadorDeEnvioDeGuia(
                 return PreparoTiss.Recusar($"A guia {item.NumeroGuiaPrestador} recebeu baixa depois do pedido. Nada foi enviado: monte o lote de novo.");
             if (codigo.GuiaAns is null)
                 return PreparoTiss.Recusar($"A guia {item.NumeroGuiaPrestador} está sem a conferência no padrão ANS. Nada foi enviado: confira e monte o lote de novo.");
+            if (TissExportService.RecusaDoCodigoDaEletro(codigo) is { } codigoInvalido)
+                return PreparoTiss.Recusar($"A guia {item.NumeroGuiaPrestador}: {codigoInvalido} Nada foi enviado.");
             if (PrazosTiss.BloqueadaPeloPrazo(operadora, codigo.GuiaAns.DataAtendimento, hoje))
                 return PreparoTiss.Recusar($"A guia {item.NumeroGuiaPrestador}: {PrazosTiss.FraseBloqueadaPeloPrazo(operadora!, codigo.GuiaAns.DataAtendimento)} "
                                            + "Nada foi enviado: monte o lote de novo sem ela.");

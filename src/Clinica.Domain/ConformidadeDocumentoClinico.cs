@@ -24,7 +24,8 @@ public sealed record ExigenciaLegal(string Descricao, string Fundamento, PesoExi
 {
     public bool Impeditiva => Peso == PesoExigencia.Impeditiva;
 
-    public string Frase => $"{Descricao} ({Fundamento})";
+    /// <summary>A frase da tela. Sem fundamento (D123: o que vale para qualquer papel assinado), sem parênteses vazios.</summary>
+    public string Frase => string.IsNullOrWhiteSpace(Fundamento) ? Descricao : $"{Descricao} ({Fundamento})";
 }
 
 /// <summary>
@@ -96,21 +97,24 @@ public static class ConformidadeDocumentoClinico
         var faltas = new List<ExigenciaLegal>();
 
         // ---- Vale para qualquer documento que alguém assina ----
+        // D123 (homologação 19/12/2026): o art. 35 da Lei 5.991/1973 trata da RECEITA. Numa declaração, num atestado
+        // ou num laudo, o aviso pede o profissional e o nome do paciente sem citar a lei da receita.
+        var fundamentoGeral = TipoDocumentoInfo.EhReceita(documento.Tipo) ? Art35 : string.Empty;
 
         // Sem prescritor identificado não há o que conferir na farmácia nem no RH: o
         // documento sai em nome da clínica e de ninguém.
         if (documento.Profissional is null && documento.ProfissionalId is null)
             faltas.Add(new ExigenciaLegal(
                 "Escolha o profissional que assina o documento",
-                Art35, PesoExigencia.Impeditiva));
+                fundamentoGeral, PesoExigencia.Impeditiva));
         else if (string.IsNullOrWhiteSpace(documento.Profissional?.RegistroConselho))
             faltas.Add(new ExigenciaLegal(
                 "O profissional está sem registro no conselho (CRM/CREFITO) — cadastre em Equipe",
-                Art35, PesoExigencia.Impeditiva));
+                fundamentoGeral, PesoExigencia.Impeditiva));
 
         if (string.IsNullOrWhiteSpace(documento.Paciente?.Nome))
             faltas.Add(new ExigenciaLegal(
-                "O paciente está sem nome no cadastro", Art35, PesoExigencia.Impeditiva));
+                "O paciente está sem nome no cadastro", fundamentoGeral, PesoExigencia.Impeditiva));
 
         // ---- Só a receita ----
 

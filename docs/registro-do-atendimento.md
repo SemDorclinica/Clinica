@@ -838,8 +838,8 @@ barreiras), mensagem de êxito apagada pelo recarregar (68) e o rail.
 (Meu dia, workspace, sala) são ligados pelo `Loaded`/`Unloaded` da View; nenhuma mensagem
 de êxito é escrita antes de um recarregar que a zere; `ImprimirFicha` nos três hospedeiros
 passa pelo `FichaDoAtendimento.EmitirAsync`, que tem o `Exigir` (ponto único), e o
-cancelar do arquivo da ficha passa pelo `ArquivosDaFicha.CancelarAsync`, que tem o
-`ExigirAlgum`. **Falso positivo com lição**: `CarregarAsync → RegistrarAsync` aparece em
+cancelar do arquivo da ficha passa pela seção de exames e anexos (Blazor), que tem o
+`ExigirAlgum` antes da pergunta; o helper WPF `ArquivosDaFicha`, sem uso, saiu no Gerente v2 (dez/2026). **Falso positivo com lição**: `CarregarAsync → RegistrarAsync` aparece em
 oito ViewModels e é a trilha de LEITURA (`AcessoProntuarioService`) — registrar que alguém
 leu não pode exigir permissão de escrever.
 

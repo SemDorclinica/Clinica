@@ -55,8 +55,12 @@ public static class HistoricoClinicoNaTela
 
     public static string Resumo(int total, int visiveis, string? termo)
         => string.IsNullOrWhiteSpace(termo)
-            ? $"{total} sessão(ões) no prontuário."
-            : $"{visiveis} de {total} sessão(ões) contêm “{termo.Trim()}”.";
+            ? $"{Sessoes(total)} no prontuário."
+            : visiveis == 1
+                ? $"1 de {Sessoes(total)} contém “{termo.Trim()}”."
+                : $"{visiveis} de {Sessoes(total)} contêm “{termo.Trim()}”.";
+
+    private static string Sessoes(int n) => n == 1 ? "1 sessão" : $"{n} sessões";
 
     private static string Texto(string? valor) => string.IsNullOrWhiteSpace(valor) ? "—" : valor;
 }

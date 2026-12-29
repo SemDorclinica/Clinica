@@ -42,17 +42,31 @@ public class MetasETendenciaNaTelaTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>
+    /// Sessões realizadas: o ATENDIMENTO com presença confirmada (a regra única da gestão, 21/12/2026), com o horário que
+    /// diz quem atendeu. Até então a meta contava só o horário da agenda.
+    /// </summary>
     private void Sessoes(int quantas, DateOnly dia, string modalidade)
     {
+        var familia = Enum.TryParse<ModalidadeAtendimento>(modalidade, out var m) ? m : ModalidadeAtendimento.Consulta;
         for (var i = 0; i < quantas; i++)
+        {
+            var hora = dia.ToDateTime(new TimeOnly(8, 0)).AddMinutes(30 * i);
+            var atendimento = new Atendimento
+            {
+                PacienteId = _paciente.Id, Data = dia, RealizadoEm = hora.AddMinutes(20),
+                Modalidade = familia, ModalidadeCodigo = modalidade
+            };
+            atendimento.Codigos.Add(new CodigoFaturamento
+            {
+                Tipo = TipoCodigo.Acupuntura, Ordem = OrdemCodigo.Primeiro, DataPrevistaFaturamento = dia
+            });
             _db.Agendamentos.Add(new Agendamento
             {
-                PacienteId = _paciente.Id, ProfissionalId = _quem.Id,
-                DataHora = dia.ToDateTime(new TimeOnly(8, 0)).AddMinutes(30 * i),
-                Status = StatusAgendamento.Realizado,
-                ModalidadePrevista = Enum.TryParse<ModalidadeAtendimento>(modalidade, out var m) ? m : ModalidadeAtendimento.Consulta,
-                ModalidadeCodigo = modalidade
+                PacienteId = _paciente.Id, ProfissionalId = _quem.Id, Atendimento = atendimento,
+                DataHora = hora, Status = StatusAgendamento.Realizado, ModalidadePrevista = familia, ModalidadeCodigo = modalidade
             });
+        }
         _db.SaveChanges();
     }
 

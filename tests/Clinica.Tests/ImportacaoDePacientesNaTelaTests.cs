@@ -154,11 +154,11 @@ public class ImportacaoDePacientesNaTelaTests
             Linha(4, DestinoLinha.Problema)], ["Aviso geral"]);
 
         ImportacaoDePacientesNaTela.ResumoDaPrevia(previa).Should().Be(
-            "2 ficha(s) nova(s) · 1 já cadastrada(s) a completar · 0 já importada(s) · 1 linha(s) que não entram · 1 com aviso");
-        ImportacaoDePacientesNaTela.RotuloImportar(previa, null).Should().Be("Importar 3 ficha(s)");
+            "2 fichas novas · 1 já cadastrada a completar · 0 já importadas · 1 linha que não entra · 1 com aviso");
+        ImportacaoDePacientesNaTela.RotuloImportar(previa, null).Should().Be("Importar 3 fichas");
         ImportacaoDePacientesNaTela.AvisosGerais(previa, null).Should().Be("Aviso geral");
         ImportacaoDePacientesNaTela.ConfirmacaoDaImportacao(previa, null)
-            .Should().StartWith("Vão ser criadas 2 ficha(s) nova(s) e completadas 1 já cadastrada(s). As 1 linha(s) com problema ficam de fora.")
+            .Should().StartWith("A importação cria 2 fichas novas e completa 1 já cadastrada. 1 linha com problema fica de fora.")
             .And.Contain("Não há desfazer em lote");
     }
 
@@ -182,17 +182,17 @@ public class ImportacaoDePacientesNaTelaTests
 
         ImportacaoDePacientesNaTela.TemTrabalho(pacientes, pacote).Should().BeTrue("há prontuário e agenda a gravar");
         ImportacaoDePacientesNaTela.RotuloImportar(pacientes, pacote)
-            .Should().Be("Importar o pacote (0 ficha(s) · 4 registro(s) · 2 horário(s))");
+            .Should().Be("Importar o pacote (0 fichas · 4 registros · 2 horários)");
         ImportacaoDePacientesNaTela.AvisosGerais(pacientes, pacote).Should().Be("Aviso do pacote");
 
         var resumo = ImportacaoDePacientesNaTela.ResumoDoPacote(pacote);
-        resumo[0].Should().Be("Pós-operatório: 5 registro(s) de 2 paciente(s) — 4 entram, 1 já importado(s).");
-        resumo.Should().Contain(l => l.StartsWith("Agenda antiga: 3 horário(s) de hoje em diante viram horário aqui (2 novo(s), 1 já importado(s));"));
+        resumo[0].Should().Be("Pós-operatório: 5 registros de 2 pacientes — 4 entram, 1 já importado.");
+        resumo.Should().Contain(l => l.StartsWith("Agenda antiga: 3 horários de hoje em diante viram horário aqui (2 novos, 1 já importado);"));
         resumo.Should().Contain("Autores do prontuário reconhecidos na Equipe: Ana Autora.");
         resumo.Should().Contain("Profissionais da agenda reconhecidos na Equipe: Dra. Ana.");
         resumo[^1].Should().Contain("Login e senha do sistema antigo não entram");
         ImportacaoDePacientesNaTela.ConfirmacaoDaImportacao(pacientes, pacote)
-            .Should().Contain("Do prontuário antigo entram 4 registro(s), e 2 horário(s) futuro(s) da agenda antiga.");
+            .Should().Contain("Do prontuário antigo entram 4 registros, e 2 horários futuros da agenda antiga.");
     }
 
     [Fact]
@@ -206,11 +206,11 @@ public class ImportacaoDePacientesNaTelaTests
         var previa = new PreviaAnexosSmartClinic(linhas, 1, 0, 63, 0, 0, 1, 2 * 1024 * 1024, []);
 
         var tela = ImportacaoDePacientesNaTela.PreviaDosAnexos(previa);
-        tela.Resumo[0].Should().Be("Arquivos da ficha: 1 entram em 1 ficha(s) (2 MB) · 63 sem ficha.");
+        tela.Resumo[0].Should().Be("Arquivos da ficha: 1 entra em 1 ficha (2 MB) · 63 sem ficha.");
         tela.Resumo.Count(l => l.StartsWith("  • Não entra")).Should().Be(ImportacaoDePacientesNaTela.TetoDeLinhasDeFora);
-        tela.Resumo.Should().Contain("  • … e mais 3 linha(s) de fora.");
-        tela.ResumoPrevia.Should().Be("1 arquivo(s) entram · 0 já importado(s) · 63 linha(s) que não entram");
-        tela.RotuloImportar.Should().Be("Importar 1 arquivo(s)");
+        tela.Resumo.Should().Contain("  • … e mais 3 linhas de fora.");
+        tela.ResumoPrevia.Should().Be("1 arquivo entra · 0 já importados · 63 linhas que não entram");
+        tela.RotuloImportar.Should().Be("Importar 1 arquivo");
         tela.TemTrabalho.Should().BeTrue();
         tela.Avisos.Should().BeNull();
     }
@@ -224,8 +224,8 @@ public class ImportacaoDePacientesNaTelaTests
         var (texto, teveErro) = ImportacaoDePacientesNaTela.ResultadoDoCsv(new ResultadoImportacao(3, 1, 2, erros));
 
         teveErro.Should().BeTrue();
-        texto.Should().StartWith("Importação concluída: 3 ficha(s) nova(s), 1 completada(s), 2 já existente(s).")
-            .And.Contain("22 linha(s) não gravaram:").And.EndWith("\n…");
+        texto.Should().StartWith("Importação concluída: 3 fichas novas, 1 completada, 2 já existentes.")
+            .And.Contain("22 linhas não gravaram:").And.EndWith("\n…");
         ImportacaoDePacientesNaTela.ResultadoDoCsv(new ResultadoImportacao(1, 0, 0, [])).TeveErro.Should().BeFalse();
     }
 
@@ -238,9 +238,9 @@ public class ImportacaoDePacientesNaTelaTests
         };
         var (texto, teveErro) = ImportacaoDePacientesNaTela.ResultadoDoPacote(r);
         teveErro.Should().BeTrue();
-        texto.Should().Contain("10 registro(s) de prontuário (1 já importado(s), 2 sem ficha)")
-            .And.Contain("2 erro(s):\nficha x\nevolução y")
-            .And.Contain("4 registro(s) de rodadas anteriores ganharam o vínculo com a Equipe.");
+        texto.Should().Contain("10 registros de prontuário (1 já importado, 2 sem ficha)")
+            .And.Contain("2 erros:\nficha x\nevolução y")
+            .And.Contain("4 registros de rodadas anteriores ganharam o vínculo com a Equipe.");
     }
 
     [Fact]
@@ -248,7 +248,7 @@ public class ImportacaoDePacientesNaTelaTests
     {
         var (texto, teveErro) = ImportacaoDePacientesNaTela.ResultadoDosAnexos(new ResultadoAnexosSmartClinic(5, 1, 2, []));
         teveErro.Should().BeFalse();
-        texto.Should().Be("Importação concluída: 5 arquivo(s) gravado(s) na ficha, 1 já importado(s), 2 sem ficha.");
+        texto.Should().Be("Importação concluída: 5 arquivos gravados na ficha, 1 já importado, 2 sem ficha.");
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public class ImportacaoDePacientesNaTelaTests
     {
         var t = Tabela(["Nome", "CPF"], ["Ana", "1"], ["Bia", "2"]);
         ImportacaoDePacientesNaTela.InfoDoCsv(t)
-            .Should().Be("2 linha(s) · 2 coluna(s) · separador: ponto e vírgula · codificação: UTF-8");
+            .Should().Be("2 linhas · 2 colunas · separador: ponto e vírgula · codificação: UTF-8");
     }
 
     // ------------------------------------------------ dez/2026 — homologação da noite de 11/12

@@ -110,7 +110,7 @@
                     <button type="button" class="chip" aria-pressed="@Bool(_filtro.SoAtrasadas)" @onclick="() => Recortar(_filtro.AlternarAtrasadas())"
                             title="A data prevista de faturamento já passou (semáforo vermelho)."><span class="semaforo vermelho"></span>Atrasadas · <b>@_contagens.Atrasadas</b></button>
                     <button type="button" class="chip" aria-pressed="@Bool(_filtro.SoNoPrazo)" @onclick="() => Recortar(_filtro.AlternarNoPrazo())"
-                            title="A data prevista ainda não chegou (semáforo amarelo)."><span class="semaforo amarelo"></span>No prazo · <b>@_contagens.NoPrazo</b></button>
+                            title="@PendenciasDoMes.DicaDoChipVenceHoje"><span class="semaforo amarelo"></span>@PendenciasDoMes.ChipVenceHoje · <b>@_contagens.NoPrazo</b></button>
                 </div>
             </div>
             @* Os campos no MESMO padrão da Consulta de guias (nov/2026, pedido da gerência): paciente,
@@ -795,7 +795,7 @@
     private static string RotuloUrgencia(PendenciaCodigo p) => p.Urgencia switch
     {
         NivelUrgencia.Vermelho => "Atrasada",
-        NivelUrgencia.Amarelo => "No prazo — vence hoje ou em breve",
+        NivelUrgencia.Amarelo => "No prazo — vence hoje",
         _ => "No prazo"
     };
 

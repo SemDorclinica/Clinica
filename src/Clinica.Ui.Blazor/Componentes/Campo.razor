@@ -2,17 +2,22 @@
   Rótulo em cima, controle embaixo, dica e erro abaixo dele. Rótulo e campo na mesma
   coluna de grade: o rótulo que quebra em duas linhas NÃO desalinha a fileira (a lição do
   formulário de paciente, parcela 57) — `.campos` é grid com `align-items:end`.
+
+  A dica e o erro têm id, e o js/campo-descrito.js os liga (aria-describedby) ao controle que troca o nome por
+  um aria-label próprio: sem isso o leitor de tela lia só o aria-label e "inválido" (D205, homologação de
+  21/12/2026). No controle sem aria-label o texto já faz parte do nome, porque mora dentro do label. O erro é
+  role=alert: é anunciado quando aparece.
 *@
 <label class="campo-bloco @Classe">
     <span class="campo-rotulo">@Rotulo @if (Obrigatorio) { <b class="obrigatorio" aria-hidden="true">*</b> }</span>
     @ChildContent
     @if (!string.IsNullOrWhiteSpace(Erro))
     {
-        <span class="campo-erro">@Erro</span>
+        <span class="campo-erro" id="@_ajuda" role="alert">@Erro</span>
     }
     else if (!string.IsNullOrWhiteSpace(Dica))
     {
-        <span class="campo-dica">@Dica</span>
+        <span class="campo-dica" id="@_ajuda">@Dica</span>
     }
 </label>
 
@@ -24,4 +29,7 @@
     /// <summary>"largo" ocupa a linha inteira da grade de campos.</summary>
     [Parameter] public string? Classe { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private static int _ultima;
+    private readonly string _ajuda = $"campo-ajuda-{Interlocked.Increment(ref _ultima)}";
 }

@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -13,6 +14,14 @@ namespace Clinica.Application.Servicos;
 /// <param name="Conselho">COREN, quando cadastrado.</param>
 public sealed record IdentificacaoExecutante(int? UsuarioId, string Nome, string? Conselho = null, string? Cpf = null)
 {
+    /// <summary>
+    /// D103 (homologação 19/12/2026): o nome que o registro leva. Com profissional vinculado, o nome DELE (o mesmo da
+    /// prescrição, do PDF e da gestão, ao lado do conselho); sem vínculo, o da conta. Antes o posto assinava com o nome
+    /// da conta ("Gerente Teste…") e a gestão com o do profissional, e quem lia não sabia que era a mesma pessoa.
+    /// </summary>
+    public static string NomeNoRegistro(string nomeDaConta, string? nomeDoProfissional)
+        => string.IsNullOrWhiteSpace(nomeDoProfissional) ? nomeDaConta : nomeDoProfissional.Trim();
+
     /// <summary>
     /// ⚠️ RECUSA sem o registro no conselho (parcela 72) — COFEN 429/2012.
     ///
@@ -337,7 +346,7 @@ public sealed class ChecagemPrescricaoService
 
         if (!prescricao.ExecucaoCompleta)
             throw new InvalidOperationException(
-                $"Ainda há {prescricao.Pendentes} item(ns) sem checagem. Uma folha encerrada "
+                $"Ainda há {Plural.Contar(prescricao.Pendentes, "item", "itens")} sem checagem. Uma folha encerrada "
                 + "com item em aberto não diz se a medicação entrou no paciente, que é a "
                 + "única pergunta que ela existe para responder.");
 

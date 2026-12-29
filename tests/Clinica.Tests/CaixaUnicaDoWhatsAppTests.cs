@@ -137,11 +137,11 @@ public sealed class CaixaUnicaDoWhatsAppTests
         ConversasNaTela.Filtrar(lista, FiltroDaCaixa.DaOpcao(MaterYang), "fernanda").Select(c => c.Id)
             .Should().Equal(["resolvida"], "a busca continua dentro do filtro escolhido");
 
-        ConversasNaTela.ForaDaCaixa(lista[1], Agora).Should().Be(new SeloDoWhatsApp("Resolvida 28/11", "sucesso"));
-        ConversasNaTela.ForaDaCaixa(lista[2], Agora).Should().Be(new SeloDoWhatsApp("Encerrada 21/11", "neutro"));
+        ConversasNaTela.ForaDaCaixa(lista[1], Agora).Should().Be(new SeloDoWhatsApp("Resolvido", "sucesso", "check", "Resolvido em 28/11 às 15:00"));
+        ConversasNaTela.ForaDaCaixa(lista[2], Agora).Should().Be(new SeloDoWhatsApp("Encerrada", "neutro", null, "Encerrada por inatividade em 21/11 às 15:00"));
         ConversasNaTela.ForaDaCaixa(lista[0], Agora).Should().BeNull("na caixa, nada");
         ConversasNaTela.ForaDaCaixa(Linha("ano-passado", "resolved", new DateTimeOffset(2025, 11, 28, 12, 0, 0, TimeSpan.Zero)), Agora)!
-            .Texto.Should().Be("Resolvida 28/11/2025");
+            .Dica.Should().Be("Resolvido em 28/11/2025 às 09:00");
     }
 
     // ---------------------------------------------------------------- o rodapé da linha

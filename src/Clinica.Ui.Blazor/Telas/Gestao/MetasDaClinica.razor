@@ -99,7 +99,7 @@
             </div>
             @if (_linhas.Count == 0)
             {
-                <EstadoVazio Icone="etiqueta" Titulo="@($"Nenhuma meta para {Formato.Mes(_mes)}")"
+                <EstadoVazio Icone="etiqueta" Titulo="@($"Nenhuma meta para {Formato.MesNaFrase(_mes)}")"
                              Descricao="Meta ausente é “não decidimos” — o painel volta a comparar com o mês anterior, que responde “melhorou?” e nunca “chegamos lá?”.">
                     <button type="button" class="botao primario" disabled="@(!Pode(Permissao.DefinirMetas))" @onclick="() => AbrirNova()">
                         <Icone Nome="mais" />Definir a primeira meta</button>
@@ -167,7 +167,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="rodape-lista">O realizado vem do serviço dono de cada indicador: faturamento é receita realizada; sessões, as realizadas; ocupação, a agenda contra a jornada. Metas por recorte somam só a categoria/especialidade escolhida.</div>
+                <div class="rodape-lista">Produção é o atendimento × tabela (particular, o que entrou); sessões, as realizadas; ocupação, a agenda contra a jornada.</div>
             }
         </section>
     }

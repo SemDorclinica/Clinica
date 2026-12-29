@@ -17,10 +17,10 @@ public sealed class CadastroPacienteNaTelaTests
     private const string CpfValido = "111.444.777-35";
 
     private static readonly OpcaoDeConvenio Unimed =
-        new("UnimedPadrao", "Unimed", Convenio.UnimedPadrao, "Gera guia para o faturamento.", true, false);
+        new("UnimedPadrao", "Unimed", Convenio.UnimedPadrao, "O atendimento vai para o Faturamento do convênio.", true, false);
 
     private static readonly OpcaoDeConvenio Particular =
-        new("Particular", "Particular", Convenio.Personalizado, "Sem guia: o paciente paga a sessão.", false, false);
+        new("Particular", "Particular", Convenio.Personalizado, "O paciente paga a sessão.", false, false);
 
     private static readonly IReadOnlyList<EntradaModalidade> Modalidades =
     [

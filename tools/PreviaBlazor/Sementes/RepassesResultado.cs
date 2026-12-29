@@ -6,7 +6,7 @@ using Clinica.Infrastructure;
 namespace PreviaBlazor.Sementes;
 
 /// <summary>
-/// O que as telas de Repasses, Resultado do mês e Produção precisam além da base:
+/// O que o Repasse do mês, o Resultado do mês e a Produção precisam além da base:
 /// - regras de repasse (percentual e valor por atendimento, com vigência — inclusive uma
 ///   encerrada, que explica o mês que já foi pago); um profissional SEM regra de propósito;
 /// - doze meses de sessões REALIZADAS na agenda, cada uma com o atendimento e os dois códigos

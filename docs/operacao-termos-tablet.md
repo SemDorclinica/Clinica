@@ -175,7 +175,8 @@ invalidam o próximo acesso. Código de cadastro do tablet não substitui login.
 ## Contrato HTTP 1
 
 Token antiforgery obtido em `/api/sessao`, enviado em `X-CSRF-TOKEN` em todo POST.
-Cookies HttpOnly/Secure/SameSite Strict. Sessão equipe dura até duas horas; entrega
+Cookies HttpOnly/Secure/SameSite Strict. Sessão equipe dura até duas horas
+(na homologação, 30 dias renovados pelo uso: `gestao-web.md`, "Quanto dura o login"); entrega
 restringe acesso ao paciente por uma hora. Cadastro do dispositivo dura 30 dias
 e trocar o código de cadastro o invalida. Não persistir tokens na interface.
 

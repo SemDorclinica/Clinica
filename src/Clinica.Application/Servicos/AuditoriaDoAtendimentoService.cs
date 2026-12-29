@@ -34,7 +34,7 @@ public sealed record MensagemNaAuditoria(string Id, string Tipo, string Autor, s
 }
 
 /// <summary>Uma versão guardada da avaliação (a mais nova primeiro): quem, quando, rascunho ou final, a nota.</summary>
-public sealed record VersaoDaAvaliacao(int Versao, string Quem, string Quando, string Estado, string Nota, string Tom, bool DoSemDor);
+public sealed record VersaoDaAvaliacao(int Versao, string Quem, string Quando, string Estado, string Nota, string Tom);
 
 /// <summary>A conversa aberta para auditar, composta: o que a coluna da esquerda e o rodapé desenham.</summary>
 public sealed record DetalheDaAuditoria(AppQualityDetail Detalhe, AppQualityItem Item, string Paciente,
@@ -56,13 +56,6 @@ public sealed class RespostaDoCriterio
     public string Justificativa { get; set; } = "";
     /// <summary>Os ids das mensagens que provam a nota (na ordem em que foram citadas).</summary>
     public List<string> Evidencias { get; init; } = [];
-    /// <summary>O que o @SemDor sugeriu para este critério no último rascunho dele (nulo sem rascunho).</summary>
-    public AppQualityAnswer? SugestaoDoSemDor { get; init; }
-
-    /// <summary>A nota e a justificativa ainda são as que o @SemDor sugeriu (a tela marca "Sugestão do @SemDor").</summary>
-    public bool ComoOSemDorSugeriu => SugestaoDoSemDor is { } s && s.Score == Nota
-        && string.Equals((s.Reason ?? "").Trim(), Justificativa.Trim(), StringComparison.Ordinal)
-        && (s.MessageIds ?? []).SequenceEqual(Evidencias);
 }
 
 /// <summary>
@@ -83,8 +76,6 @@ public sealed class FormularioDaAuditoria
     public DateOnly? Prazo { get; set; }
     /// <summary>O plano de ação já foi cumprido (só vale com plano).</summary>
     public bool AcaoCumprida { get; set; }
-    /// <summary>O formulário nasceu do rascunho do @SemDor (a última versão era dele).</summary>
-    public bool PartiuDoSemDor { get; init; }
     /// <summary>A última versão é uma avaliação FINAL da gerente: gravar de novo é corrigir.</summary>
     public bool JaConcluida { get; init; }
 }
@@ -93,7 +84,8 @@ public sealed class FormularioDaAuditoria
 
 /// <summary>
 /// A AUDITORIA DO ATENDIMENTO (26/10, pedido da direção): a gerente confere o atendimento das secretárias no
-/// WhatsApp. O @SemDor pré-avalia uma amostra semanal por secretária, citando as mensagens; a gerente lê, confirma
+/// WhatsApp. O CRM separa uma amostra semanal por secretária (o rascunho do @SemDor que vem junto é ignorado: o
+/// Gerente não usa IA); a gerente lê e dá a nota, confirma
 /// ou corrige — <b>a nota que vale é sempre a dela</b>. Tudo mora no CRM (<c>/api/quality</c>); este serviço só
 /// lê e grava por <see cref="IClienteDoCrm"/>, com a sessão de QUEM ENTROU (<see cref="SessaoUsuario.Atual"/>), como o
 /// <see cref="WhatsAppDaRecepcaoService"/>. As falhas são as do cliente: <see cref="CrmNaoConfigurado"/>,
@@ -192,7 +184,6 @@ public static class AuditoriaNaTela
     /// <summary>Os tetos de texto do CRM (o campo da tela não deixa passar).</summary>
     public const int TetoDaJustificativa = 2000, TetoDaDevolutiva = 4000, TetoDoPlano = 2000, TetoDeEvidencias = 30;
 
-    public const string FaixaDaNota = "A nota que vale é a sua. O @SemDor só sugere, citando as mensagens.";
     public const string FaixaDaTransparencia = "As secretárias devem saber que o atendimento é auditado.";
 
     /// <summary>7 ou 30 (o que o CRM aceita); outro valor vira 7.</summary>
@@ -371,16 +362,16 @@ public static class AuditoriaNaTela
             linhas.Add((n.At, new MensagemNaAuditoria(n.Id, "nota", ConversasNaTela.NomeDaPessoa(n.AgentId, nomes), n.Text ?? "",
                 local.ToString("HH:mm", PtBr), ConversasNaTela.Dia(DateOnly.FromDateTime(local.DateTime), hoje), false, null)));
         }
+        // O rascunho do @SemDor não entra no histórico: o Gerente não usa IA, e a nota sugerida saiu da tela (dez/2026).
         var historico = (d.History ?? [])
-            .Where(r => r.SubjectId == item.SubjectId)
+            .Where(r => r.SubjectId == item.SubjectId && r.ReviewerId != RevisorSemDor)
             .OrderByDescending(r => r.Version)
             .Select(r => new VersaoDaAvaliacao(r.Version,
-                r.ReviewerId == RevisorSemDor ? "@SemDor" : ConversasNaTela.NomeDaPessoa(r.ReviewerId, nomes),
+                ConversasNaTela.NomeDaPessoa(r.ReviewerId, nomes),
                 ConversasNaTela.Quando(r.ReviewedAt, agora),
                 r.State == "final" ? "Concluída" : "Rascunho",
                 NotaFinal(r.State == "final" ? r.Score : NotaPrevista((r.Answers ?? []).Select(a => a.Score))),
-                r.State == "final" ? TomDaNotaFinal(r.Score) : "neutro",
-                r.ReviewerId == RevisorSemDor))
+                r.State == "final" ? TomDaNotaFinal(r.Score) : "neutro"))
             .ToList();
         var outras = (d.Subjects ?? []).Where(s => s != item.SubjectId).Select(s => ConversasNaTela.NomeDaPessoa(s, nomes)).Distinct().ToList();
         return new DetalheDaAuditoria(d, item, paciente, linhas.OrderBy(l => l.At).Select(l => l.L).ToList(), historico, outras);
@@ -437,19 +428,16 @@ public static class AuditoriaNaTela
         => (d.History ?? []).Where(r => r.SubjectId == secretariaId).MaxBy(r => r.Version);
 
     /// <summary>
-    /// O formulário da gerente: parte da ÚLTIMA versão desta secretária. Se ela é o rascunho do @SemDor, as notas, as
-    /// justificativas e as evidências vêm dele (e cada critério guarda a sugestão, para a tela marcar "Sugestão do
-    /// @SemDor"); o resultado NÃO vem — o do rascunho é só o valor padrão do CRM, e escolher é da gerente. Se a última é
-    /// da gerente (rascunho ou concluída), tudo vem dela. Sem versão, em branco. A <see cref="FormularioDaAuditoria.Versao"/>
+    /// O formulário da gerente: parte da última versão DA GERENTE desta secretária (rascunho ou concluída) — tudo vem
+    /// dela. O rascunho do @SemDor nunca preenche nada: o Gerente não usa IA, e a nota sugerida saiu inteira (dez/2026,
+    /// decisão da direção). Sem versão da gerente, em branco. A <see cref="FormularioDaAuditoria.Versao"/>
     /// é a da última versão (0 sem nenhuma), como o CRM confere.
     /// </summary>
     public static FormularioDaAuditoria Formulario(AppQualityDetail d, string secretariaId)
     {
         var ultima = Ultima(d, secretariaId);
-        var doSemDor = ultima?.ReviewerId == RevisorSemDor;
-        var rascunhoDoSemDor = (d.History ?? []).Where(r => r.SubjectId == secretariaId && r.ReviewerId == RevisorSemDor).MaxBy(r => r.Version);
-        var respostas = (ultima?.Answers ?? []).GroupBy(a => a.Criterion).ToDictionary(g => g.Key, g => g.First());
-        var sugestoes = (rascunhoDoSemDor?.Answers ?? []).GroupBy(a => a.Criterion).ToDictionary(g => g.Key, g => g.First());
+        var daGerente = (d.History ?? []).Where(r => r.SubjectId == secretariaId && r.ReviewerId != RevisorSemDor).MaxBy(r => r.Version);
+        var respostas = (daGerente?.Answers ?? []).GroupBy(a => a.Criterion).ToDictionary(g => g.Key, g => g.First());
         var criterios = (d.Criteria ?? []).Select(k =>
         {
             var r = respostas.GetValueOrDefault(k.Id);
@@ -458,8 +446,7 @@ public static class AuditoriaNaTela
                 Criterio = k,
                 Nota = r?.Score is >= -1 and <= 2 ? r.Score : null,
                 Justificativa = r?.Reason ?? "",
-                Evidencias = (r?.MessageIds ?? []).Distinct().ToList(),
-                SugestaoDoSemDor = sugestoes.GetValueOrDefault(k.Id)
+                Evidencias = (r?.MessageIds ?? []).Distinct().ToList()
             };
         }).ToList();
         return new FormularioDaAuditoria
@@ -469,13 +456,12 @@ public static class AuditoriaNaTela
             Versao = ultima?.Version ?? 0,
             Impressao = d.Fingerprint,
             Criterios = criterios,
-            Resultado = !doSemDor && ultima is not null && Resultados.Any(x => x.Chave == ultima.Outcome) ? ultima.Outcome : "",
-            Devolutiva = doSemDor ? "" : ultima?.Feedback ?? "",
-            PlanoDeAcao = doSemDor ? "" : ultima?.Action ?? "",
-            Prazo = !doSemDor && ultima?.DueAt is { } prazo ? DateOnly.FromDateTime(prazo.LocalDateTime) : null,
-            AcaoCumprida = !doSemDor && ultima?.ActionDone == true,
-            PartiuDoSemDor = doSemDor,
-            JaConcluida = !doSemDor && ultima?.State == "final"
+            Resultado = daGerente is not null && Resultados.Any(x => x.Chave == daGerente.Outcome) ? daGerente.Outcome : "",
+            Devolutiva = daGerente?.Feedback ?? "",
+            PlanoDeAcao = daGerente?.Action ?? "",
+            Prazo = daGerente?.DueAt is { } prazo ? DateOnly.FromDateTime(prazo.LocalDateTime) : null,
+            AcaoCumprida = daGerente?.ActionDone == true,
+            JaConcluida = daGerente?.State == "final"
         };
     }
 

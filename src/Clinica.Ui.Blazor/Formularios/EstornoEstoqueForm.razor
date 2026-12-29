@@ -1,0 +1,55 @@
+@*
+  ESTORNAR UM MOVIMENTO (21/12/2026): desfaz o que foi lançado errado com um acerto contrário na data de hoje, com o motivo
+  escrito. O movimento errado continua no histórico. A regra e as recusas são do serviço (EstoqueService.EstornarMovimentoAsync).
+*@
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="Estornar movimento" Subtitulo="@Linha.Item" Largura="medio" AoFechar="AoFechar">
+    <ChildContent>
+        <dl class="pares inventario-saldo">
+            <dt>@Linha.Tipo de @Formato.Data(Linha.Data)</dt>
+            <dd>@Linha.Movimento</dd>
+        </dl>
+        <p class="texto-secundario">Um movimento contrário entra hoje e o saldo volta. O movimento de antes continua no histórico, marcado como estornado.</p>
+        <Campo Rotulo="Por que está estornando?" Obrigatorio="true" Dica="Ex.: “item trocado”, “quantidade digitada em dobro”.">
+            <textarea class="campo" rows="2" @bind="_motivo" @bind:event="oninput" maxlength="200"></textarea>
+        </Campo>
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_salvando || !PodeEditar || string.IsNullOrWhiteSpace(_motivo))"
+                title="@(PodeEditar ? null : "Seu acesso não permite mexer no estoque.")"><Icone Nome="devolver" />@(_salvando ? "Estornando…" : "Estornar")</button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public LinhaDoMovimento Linha { get; set; } = default!;
+    [Parameter] public EventCallback AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private string? _motivo, _mensagem;
+    private bool _salvando;
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+
+    private async Task SalvarAsync()
+    {
+        if (_salvando) return;
+        _mensagem = null;
+        _salvando = true;
+        try
+        {
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "estornar um movimento do estoque");
+            using (var escopo = Escopos.CreateScope())
+                await escopo.ServiceProvider.GetRequiredService<EstoqueService>()
+                    .EstornarMovimentoAsync(Linha.MovimentoId, _motivo, SessaoUsuario.Atual.Operador);
+            await AoConcluir.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — movimento de estoque não pôde ser estornado", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _salvando = false; }
+    }
+}

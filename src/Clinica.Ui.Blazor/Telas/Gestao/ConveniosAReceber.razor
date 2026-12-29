@@ -1,0 +1,471 @@
+@*
+  CONVÊNIOS › A RECEBER (21/12/2026, nova Gestão): o que cada convênio deve, de que mês e até quando. Fica no lugar de três
+  abas: Previsão por convênio e faixa, Conferência do circuito (virou a faixa do topo) e Demonstrativos.
+
+  - Uma linha por convênio no mês dos atendimentos, e embaixo o que ficou em aberto dos meses anteriores (doze meses).
+  - Registrar pagamento é na linha, com convênio, mês e valor já preenchidos (ReceberDoConvenioForm).
+  - Pagou menos: a diferença fica em aberto até alguém marcar a glosa, com motivo, na linha aberta. Dá para desfazer. É a
+    mesma glosa de Contas a pagar/receber (tabela GlosaDoConvenioNoMes).
+  - Sem prazo cadastrado e com o mês correndo, o que falta não é "pagou menos": a linha diz só que falta o prazo.
+  - Sem preço: "Pôr preço" abre a gaveta de Preços e prazos aqui mesmo.
+
+  A conta e as frases moram em ConveniosAReceberNaTela (Application, com teste); ler e decidir, em ConveniosAReceberService.
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@using Clinica.Application.Modelos
+@inherits TelaBase
+
+<div class="pagina convenios-a-receber @(Carregando && _painel is not null ? "carregando" : null)">
+    <CabecalhoPagina Sobretitulo="Convênios" Titulo="A receber"
+                     Subtitulo="O que cada convênio deve, de que mês e até quando. Registre o pagamento na linha do convênio.">
+        <SeletorMes Valor="_mes" ValorChanged="TrocarMesAsync" />
+        <button type="button" class="botao" @onclick="ExportarAsync" disabled="@(_painel is null || _painel.DoMes.Count == 0)"><Icone Nome="baixar" />Exportar CSV</button>
+        <button type="button" class="botao fantasma" title="Atualizar" aria-label="Atualizar" @onclick="CarregarAsync"><Icone Nome="atualizar" /></button>
+    </CabecalhoPagina>
+
+    @if (_falhou)
+    {
+        <section class="cartao">
+            <FalhaDeLeitura Titulo="Não foi possível ler o a receber dos convênios" Detalhe="@_erro" AoTentarDeNovo="CarregarAsync" />
+        </section>
+    }
+    else if (_painel is null)
+    {
+        <section class="kpis">
+            @for (var i = 0; i < 4; i++) { <div class="cartao kpi"><Esqueleto Altura="14" Largura="40%" /><Esqueleto Altura="32" Largura="60%" /></div> }
+        </section>
+        <div class="cartao cartao-corpo"><Esqueleto Altura="220" /></div>
+    }
+    else
+    {
+        var c = _painel.Cartoes;
+        var f = _painel.Faixa;
+        if (f.Atendidos > 0)
+        {
+            <div class="receber-faixa" aria-label="Do atendimento ao pagamento">
+                <span><b>@f.Atendidos.ToString(Formato.PtBr)</b> @(f.Atendidos == 1 ? "atendido" : "atendidos") de convênio</span>
+                <Icone Nome="direita" />
+                <span><b>@f.ComPreco.ToString(Formato.PtBr)</b> com preço na tabela</span>
+                <Icone Nome="direita" />
+                <span><b>@f.Pagos.ToString(Formato.PtBr)</b> de convênio que já pagou algo de @_mes.ToString("MMMM", Formato.PtBr)</span>
+                @if (f.SemPreco > 0)
+                {
+                    <span class="receber-faixa-falta">@f.SemPreco.ToString(Formato.PtBr) sem preço ·
+                        <button type="button" class="link" @onclick="() => PorPrecoAsync(null)">Pôr preço</button></span>
+                }
+            </div>
+        }
+        <section class="kpis" aria-label="Resumo do a receber">
+            <Kpi Rotulo="@($"Produzido em {_mes.ToString("MMMM", Formato.PtBr)}")" Valor="@Formato.Dinheiro(c.Produzido)" Icone="documento" Tom="neutro"
+                 Nota="@($"{ConveniosAReceberNaTela.Atendimentos(c.Atendimentos)} pela tabela{(c.SemPreco > 0 ? $" · {c.SemPreco.ToString(Formato.PtBr)} sem preço, fora da soma" : "")}")" />
+            <Kpi Rotulo="Recebido" Valor="@Formato.Dinheiro(c.Recebido)" Icone="entrada" Tom="@(c.Recebido > 0m ? "sucesso" : "neutro")" Nota="@c.QuemPagou" />
+            <Kpi Rotulo="A receber no prazo" Valor="@Formato.Dinheiro(c.NoPrazo)" Icone="relogio" Tom="neutro" Nota="@c.NotaDoPrazo"
+                 Dica="@($"Este mês e os anteriores ainda em aberto, em {ConveniosAReceberNaTela.MesesLidos} meses")" />
+            <Kpi Rotulo="Atrasado" Valor="@Formato.Dinheiro(c.Atrasado)" Icone="alerta" Tom="@(c.Atrasado > 0m ? "perigo" : "neutro")"
+                 ClasseValor="@(c.Atrasado > 0m ? "tom-perigo" : null)" Nota="@c.NotaDoAtraso" />
+        </section>
+
+        <section class="cartao lista-cartao" aria-label="Convênios do mês">
+            <div class="cartao-titulo">
+                <div><h2>Por convênio</h2><p>Atendimentos de @Formato.MesNaFrase(_mes), o prazo de cada convênio e o que já entrou.</p></div>
+                <div class="segmentado" role="group" aria-label="Quais convênios">
+                    <button type="button" aria-pressed="@(_soAcao ? "false" : "true")" @onclick="() => _soAcao = false">Todos (@_painel.DoMes.Count)</button>
+                    <button type="button" aria-pressed="@(_soAcao ? "true" : "false")" @onclick="() => _soAcao = true">Pede ação (@_painel.DoMes.Count(l => l.PedeAcao))</button>
+                </div>
+            </div>
+            @if (_painel.DoMes.Count == 0)
+            {
+                <EstadoVazio Icone="documento" Titulo="Nenhum atendimento de convênio neste mês"
+                             Descricao="Quando houver atendimento de convênio, ele aparece aqui com o valor da tabela." />
+            }
+            else if (!Visiveis.Any())
+            {
+                <EstadoVazio Icone="ok" Titulo="Nada pede ação neste mês" Descricao="Nenhum convênio pagou menos, atrasou ou está sem preço.">
+                    <button type="button" class="botao" @onclick="() => _soAcao = false">Mostrar todos</button>
+                </EstadoVazio>
+            }
+            else
+            {
+                <div class="tabela-rolagem">
+                    <table class="lista receber-tabela">
+                        <thead>
+                            <tr><th>Convênio</th><th class="direita">Atend.</th><th class="direita">Produzido</th><th>Vence em</th>
+                                <th class="direita">Recebido</th><th class="direita">Diferença</th><th>Situação</th><th aria-label="Ações"></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in Visiveis)
+                            {
+                                var aberta = _aberta == l.Chave;
+                                <tr @key="l.Chave">
+                                    <td><span class="principal">@l.Convenio</span>
+                                        @if (l.Pagamentos.Count > 0) { <div class="suave">@TextoDoPagamento(l)</div> }</td>
+                                    <td class="direita numero">@l.Atendimentos.Count.ToString(Formato.PtBr)</td>
+                                    <td class="direita numero nao-quebra">@(l.Produzido > 0m || l.SemPreco == 0 ? Formato.Dinheiro(l.Produzido) : null)
+                                        @if (l.SemPreco > 0) { <div class="suave">@l.SemPreco.ToString(Formato.PtBr) sem preço</div> }</td>
+                                    <td class="nao-quebra">@(l.VenceEm is { } vence ? Formato.Data(vence) : l.Prazo)</td>
+                                    <td class="direita numero nao-quebra">@(l.Recebido > 0m ? Formato.Dinheiro(l.Recebido) : "—")</td>
+                                    <td class="direita numero nao-quebra @(l.Situacao == SituacaoDoAReceber.PagouMenos ? "tom-perigo" : null)">@(l.Diferenca is { } d ? Formato.DinheiroComSinal(d) : "—")
+                                        @if (l.Baixado > 0m) { <div class="suave">glosa de @Formato.Dinheiro(l.Baixado)</div> }</td>
+                                    <td><Selo Tom="@ConveniosAReceberNaTela.Tom(l.Situacao)">@ConveniosAReceberNaTela.Rotulo(l.Situacao)</Selo></td>
+                                    <td class="direita">
+                                        <div class="repasse-acoes">
+                                            @if (l.SemPreco > 0)
+                                            {
+                                                <button type="button" class="botao mini" aria-label="@($"Pôr preço em {l.Convenio}")" @onclick="() => PorPrecoAsync(l.ConvenioCodigo)">Pôr preço</button>
+                                            }
+                                            @if (l.Aberto > 0m || l.SemPreco > 0)
+                                            {
+                                                <button type="button" class="botao mini" aria-label="@($"Registrar pagamento de {l.Convenio}")" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : SemAcesso)" @onclick="() => Registrar(l)">Registrar pagamento</button>
+                                            }
+                                            <button type="button" class="botao fantasma mini icone" aria-expanded="@(aberta ? "true" : "false")"
+                                                    aria-label="@($"{(aberta ? "Fechar" : "Ver")} os atendimentos e pagamentos de {l.Convenio}")" title="@(aberta ? "Fechar" : "Ver os atendimentos e pagamentos")"
+                                                    @onclick="() => Alternar(l)"><Icone Nome="@(aberta ? "abaixo" : "direita")" /></button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                @if (aberta)
+                                {
+                                    <tr class="receber-detalhe" @key="@($"{l.Chave}-detalhe")"><td colspan="8">
+                                        <p class="receber-conta">@ConveniosAReceberNaTela.Conta(l)</p>
+                                        @if (l.PodeDecidir)
+                                        {
+                                            <section class="receber-diferenca" aria-label="Diferença">
+                                                <h3>@(l.Recebido > 0m ? $"O pagamento veio {Formato.Dinheiro(l.Aberto)} menor que o produzido" : $"{Formato.Dinheiro(l.Aberto)} venceram e não foram pagos")</h3>
+                                                <DestinoDaDiferencaCampo @bind-Glosa="_glosa" @bind-Motivo="_motivo" Travado="@(!PodeEditar || _ocupado)" />
+                                                <button type="button" class="botao" disabled="@(!PodeEditar || _ocupado || !_glosa)" title="@(PodeEditar ? null : SemAcesso)" @onclick="() => MarcarGlosaAsync(l)"><Icone Nome="check" />Confirmar</button>
+                                            </section>
+                                        }
+                                        @foreach (var g in l.Glosas)
+                                        {
+                                            <Aviso @key="g.Id" Tom="info" Texto="@($"Glosa de {Formato.Dinheiro(g.Valor)}: {g.Motivo} ({g.CriadaPor ?? "?"}, {g.CriadaEm.ToString("dd/MM/yyyy", Formato.PtBr)})")">
+                                                <button type="button" class="link" disabled="@(!PodeEditar || _ocupado)" title="@(PodeEditar ? null : SemAcesso)" @onclick="() => DesfazerGlosaAsync(g)">Voltar para o a receber</button>
+                                            </Aviso>
+                                        }
+                                        @if (l.Pagamentos.Count > 0)
+                                        {
+                                            <table class="lista" aria-label="Pagamentos">
+                                                <thead><tr><th>Pagamento</th><th>Referência</th><th>Registrado por</th><th class="direita">Valor</th><th aria-label="Ações"></th></tr></thead>
+                                                <tbody>
+                                                    @foreach (var p in l.Pagamentos)
+                                                    {
+                                                        <tr @key="p.LancamentoId">
+                                                            <td class="nao-quebra">@Formato.Data(p.RecebidoEm ?? p.Competencia)</td>
+                                                            <td>@(p.Referencia ?? "—")</td>
+                                                            <td>@(p.Operador ?? "—")</td>
+                                                            <td class="direita numero">@Formato.Dinheiro(p.Valor)</td>
+                                                            <td class="direita"><button type="button" class="link" disabled="@(!PodeEditar || _ocupado)" title="@(PodeEditar ? "Para o pagamento lançado errado" : SemAcesso)" @onclick="() => CancelarPagamentoAsync(l, p)">Cancelar pagamento</button></td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        }
+                                        @if (l.Atendimentos.Count > 0)
+                                        {
+                                            <table class="lista" aria-label="Atendimentos">
+                                                <thead><tr><th>Data</th><th>Paciente</th><th>Profissional</th><th>Atendimento</th><th class="direita">Pela tabela</th></tr></thead>
+                                                <tbody>
+                                                    @foreach (var a in _todos ? l.Atendimentos : l.Atendimentos.Take(PrimeirosAtendimentos))
+                                                    {
+                                                        <tr @key="a.AtendimentoId">
+                                                            <td class="nao-quebra">@Formato.DataCurta(a.Data)</td>
+                                                            <td>@a.Paciente</td>
+                                                            <td>@(_quemAtendeu.GetValueOrDefault(a.AtendimentoId) ?? "—")</td>
+                                                            <td>@a.Descricao</td>
+                                                            <td class="direita numero">@(a.SemPreco && a.Previsto <= 0m ? null : Formato.Dinheiro(a.Previsto))
+                                                                @if (a.NotaDePreco is { } nota) { <div class="suave">@nota</div> }</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                            <div class="receber-rodape">
+                                                @if (!_todos && l.Atendimentos.Count > PrimeirosAtendimentos)
+                                                {
+                                                    <button type="button" class="link" @onclick="() => _todos = true">Ver os @l.Atendimentos.Count.ToString(Formato.PtBr) atendimentos</button>
+                                                }
+                                                <button type="button" class="link" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : SemAcesso)" @onclick="() => Registrar(l)">Registrar outro pagamento</button>
+                                                <button type="button" class="link" @onclick="() => ExportarLinhaAsync(l)">Exportar estes atendimentos</button>
+                                            </div>
+                                        }
+                                    </td></tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="cartao-rodape-linha">
+                <button type="button" class="link" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : SemAcesso)" @onclick="AbrirAvulso">Registrar pagamento de um convênio fora da lista</button>
+            </div>
+        </section>
+
+        @if (_painel.Anteriores.Count > 0)
+        {
+            <section class="cartao lista-cartao" aria-label="Em aberto de meses anteriores">
+                <div class="cartao-titulo"><div><h2>Em aberto de meses anteriores</h2><p>O que ainda falta receber dos @((ConveniosAReceberNaTela.MesesLidos - 1).ToString(Formato.PtBr)) meses antes de @Formato.MesNaFrase(_mes).</p></div></div>
+                <div class="tabela-rolagem">
+                    <table class="lista">
+                        <thead><tr><th>Convênio</th><th>Mês</th><th>Vence em</th><th class="direita">Produzido</th><th class="direita">Recebido</th><th class="direita">Falta receber</th><th>Situação</th><th aria-label="Ações"></th></tr></thead>
+                        <tbody>
+                            @foreach (var l in _painel.Anteriores)
+                            {
+                                <tr @key="l.Chave">
+                                    <td><span class="principal">@l.Convenio</span></td>
+                                    <td class="nao-quebra">@Formato.Mes(l.Mes)</td>
+                                    <td class="nao-quebra">@(l.VenceEm is { } vence ? Formato.Data(vence) : l.Prazo)</td>
+                                    <td class="direita numero nao-quebra">@Formato.Dinheiro(l.Produzido)</td>
+                                    <td class="direita numero nao-quebra">@(l.Recebido > 0m ? Formato.Dinheiro(l.Recebido) : "—")</td>
+                                    <td class="direita numero nao-quebra"><b>@Formato.Dinheiro(l.Aberto)</b></td>
+                                    <td><Selo Tom="@ConveniosAReceberNaTela.Tom(l.Situacao)">@ConveniosAReceberNaTela.Rotulo(l.Situacao)</Selo></td>
+                                    <td class="direita"><div class="repasse-acoes">
+                                        <button type="button" class="botao mini" disabled="@(!PodeEditar)" title="@(PodeEditar ? null : SemAcesso)"
+                                                aria-label="@($"Registrar pagamento de {l.Convenio}, {Formato.MesNaFrase(l.Mes)}")" @onclick="() => Registrar(l)">Registrar pagamento</button>
+                                        <button type="button" class="botao fantasma mini" aria-label="@($"Abrir {Formato.MesNaFrase(l.Mes)} de {l.Convenio}")" @onclick="() => AbrirMesAsync(l)">Abrir o mês</button>
+                                    </div></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+        <p class="suave">O produzido é atendimento realizado × tabela do convênio. A glosa não muda o repasse do profissional.</p>
+    }
+</div>
+
+@if (_recebendo is { } daLinha)
+{
+    <ReceberDoConvenioForm Linha="daLinha" AoFechar="() => _recebendo = null" AoConcluir="PagamentoRegistradoAsync" />
+}
+@if (_avulso)
+{
+    <PagamentoDoConvenioForm Mes="_mes" Convenios="_foraDaLista" AoFechar="() => _avulso = false" AoConcluir="PagamentoRegistradoAsync" />
+}
+@if (_preco is { } p0)
+{
+    <PrecoGavetaForm Pagador="@p0.ConvenioCodigo" NomeDoPagador="@p0.Convenio" Tipo="p0.Tipo" Especialidade="@(p0.Especialidade?.ToString())" Dia="_mes" ValeDesde="_mes"
+                     AoFechar="() => _preco = null" AoConcluir="GravouPrecoAsync" />
+}
+
+@code {
+    private const int PrimeirosAtendimentos = 10;
+    private const string SemAcesso = "Seu acesso não permite lançar no caixa.";
+
+    private DateOnly _mes = ConveniosAReceberNaTela.Primeiro(Hoje);
+    private PainelDoAReceber? _painel;
+    private IReadOnlyDictionary<int, string> _quemAtendeu = new Dictionary<int, string>();
+    private IReadOnlyList<(string Codigo, string Nome)> _foraDaLista = [];
+    private bool Carregando, _falhou, _soAcao, _todos, _ocupado, _avulso, _glosa;
+    private string? _erro, _aberta, _motivo;
+    private LinhaDoAReceber? _recebendo;
+    private PrecoQueFalta? _preco;
+    private int _geracao;
+
+    private static DateOnly Hoje => DateOnly.FromDateTime(HoraDaClinica.Agora());
+    private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
+    private IEnumerable<LinhaDoAReceber> Visiveis => (_painel?.DoMes ?? []).Where(l => !_soAcao || l.PedeAcao);
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+    protected override Task AoVoltarAsync() => CarregarAsync();
+    protected override Task AoAtalhoAsync(AtalhoDeTela atalho) => atalho == AtalhoDeTela.Atualizar ? CarregarAsync() : Task.CompletedTask;
+
+    private Task TrocarMesAsync(DateOnly mes)
+    {
+        _mes = ConveniosAReceberNaTela.Primeiro(mes);
+        FecharLinha();
+        return CarregarAsync();
+    }
+
+    private async Task AbrirMesAsync(LinhaDoAReceber l)
+    {
+        await TrocarMesAsync(l.Mes);
+        _aberta = l.Chave;
+    }
+
+    private void Alternar(LinhaDoAReceber l)
+    {
+        var abrir = _aberta != l.Chave;
+        FecharLinha();
+        if (abrir) _aberta = l.Chave;
+    }
+
+    private void FecharLinha()
+    {
+        _aberta = _motivo = null;
+        _glosa = false;
+        _todos = false;
+    }
+
+    private static string TextoDoPagamento(LinhaDoAReceber l)
+    {
+        var ultimo = l.Pagamentos[^1];
+        var texto = $"recebido em {Formato.Data(ultimo.RecebidoEm ?? ultimo.Competencia)}{(string.IsNullOrWhiteSpace(ultimo.Referencia) ? "" : $" · ref. {ultimo.Referencia}")}";
+        return l.Pagamentos.Count == 1 ? texto : $"{l.Pagamentos.Count.ToString(Formato.PtBr)} pagamentos · {texto}";
+    }
+
+    private async Task CarregarAsync()
+    {
+        if (!Exigir(Permissao.VerFinanceiro, "ver o a receber dos convênios")) return;
+        var geracao = ++_geracao;
+        var mes = _mes;
+        Carregando = true;
+        try
+        {
+            using var escopo = Escopo();
+            var servico = escopo.ServiceProvider.GetRequiredService<ConveniosAReceberService>();
+            var painel = await servico.PainelAsync(mes, Hoje);
+            var quem = await servico.QuemAtendeuAsync(mes);
+            if (geracao != _geracao || Descartada) return;
+            _painel = painel;
+            _quemAtendeu = quem;
+            _falhou = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            if (geracao != _geracao) return;
+            Clinica.Application.Diagnostico.Registrar("Blazor — a receber dos convênios não pôde ser lido", ex);
+            _falhou = true;
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally
+        {
+            if (geracao == _geracao) Carregando = false;
+        }
+    }
+
+    private void Registrar(LinhaDoAReceber l)
+    {
+        if (Exigir(Permissao.EditarFinanceiro, "registrar pagamento do convênio")) _recebendo = l;
+    }
+
+    private void AbrirAvulso()
+    {
+        if (!Exigir(Permissao.EditarFinanceiro, "registrar pagamento do convênio")) return;
+        var naLista = (_painel?.DoMes ?? []).Select(l => l.ConvenioCodigo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _foraDaLista = Clinica.Domain.Regras.CatalogoConvenios.Ativos
+            .Where(c => !string.Equals(c.Codigo, ConvenioCadastro.CodigoParticular, StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(c.Codigo, ConvenioCadastro.CodigoADefinir, StringComparison.OrdinalIgnoreCase) && !naLista.Contains(c.Codigo))
+            .Select(c => (c.Codigo, c.Nome)).ToList();
+        _avulso = true;
+    }
+
+    private async Task PagamentoRegistradoAsync()
+    {
+        _recebendo = null;
+        _avulso = false;
+        Notificacoes.Sucesso("Pagamento registrado.");
+        await CarregarAsync();
+    }
+
+    /// <summary>Abre a gaveta no primeiro preço que falta neste mês: o do convênio da linha, ou o de mais atendimentos.</summary>
+    private async Task PorPrecoAsync(string? convenio)
+    {
+        if (_ocupado) return;
+        _ocupado = true;
+        try
+        {
+            using var escopo = Escopo();
+            var faltam = await escopo.ServiceProvider.GetRequiredService<ProducaoPorAtendimentoService>().PrecosQueFaltamAsync(_mes, _mes.AddMonths(1).AddDays(-1));
+            _preco = faltam.FirstOrDefault(x => convenio is null || string.Equals(x.ConvenioCodigo, convenio, StringComparison.OrdinalIgnoreCase));
+            if (_preco is null) { Notificacoes.Info("Os preços deste mês já estão na tabela."); await CarregarAsync(); }
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — o preço que falta não pôde ser lido", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+        finally { _ocupado = false; }
+    }
+
+    private Task GravouPrecoAsync()
+    {
+        _preco = null;
+        Notificacoes.Sucesso("Tabela de preços atualizada.");
+        return CarregarAsync();
+    }
+
+    private async Task MarcarGlosaAsync(LinhaDoAReceber l)
+    {
+        if (_ocupado || !_glosa || !Exigir(Permissao.EditarFinanceiro, "marcar a glosa do convênio")) return;
+        if (string.IsNullOrWhiteSpace(_motivo)) { Notificacoes.Erro("Escreva o motivo da glosa."); return; }
+        var motivo = _motivo;
+        await GravarAsync(s => s.MarcarGlosaAsync(l.ConvenioCodigo, l.Mes, motivo, Hoje, Operador), "Glosa marcada.");
+    }
+
+    private async Task DesfazerGlosaAsync(GlosaDoConvenioNoMes g)
+    {
+        if (_ocupado || !Exigir(Permissao.EditarFinanceiro, "desfazer a glosa do convênio")) return;
+        await GravarAsync(s => s.DesfazerGlosaAsync(g.Id, Operador), "A diferença voltou para o a receber.");
+    }
+
+    private async Task GravarAsync(Func<ConveniosAReceberService, Task> acao, string sucesso)
+    {
+        _ocupado = true;
+        try
+        {
+            if (await ExecutarAsync(async () =>
+                {
+                    using var escopo = Escopo();
+                    await acao(escopo.ServiceProvider.GetRequiredService<ConveniosAReceberService>());
+                }, "Blazor — a glosa do convênio não pôde ser gravada", sucesso))
+            {
+                _glosa = false;
+                _motivo = null;
+                await CarregarAsync();
+            }
+        }
+        finally { _ocupado = false; }
+    }
+
+    private async Task CancelarPagamentoAsync(LinhaDoAReceber l, PagamentoDoConvenio p)
+    {
+        if (_ocupado || !Exigir(Permissao.EditarFinanceiro, "cancelar o pagamento do convênio")) return;
+        var motivo = await Dialogos.PerguntarTextoAsync("Cancelar pagamento",
+            $"Por que o pagamento de {Formato.Dinheiro(p.Valor)} de {l.Convenio} está sendo cancelado? Ele sai do caixa e o valor volta para o a receber.");
+        if (string.IsNullOrWhiteSpace(motivo)) return;
+        _ocupado = true;
+        try
+        {
+            if (await ExecutarAsync(async () =>
+                {
+                    using var escopo = Escopo();
+                    await escopo.ServiceProvider.GetRequiredService<FinanceiroService>().CancelarAsync(p.LancamentoId, motivo, operador: Operador);
+                }, "Blazor — pagamento do convênio não pôde ser cancelado", "Pagamento cancelado."))
+                await CarregarAsync();
+        }
+        finally { _ocupado = false; }
+    }
+
+    private Task ExportarAsync()
+    {
+        if (_painel is null) return Task.CompletedTask;
+        var linhas = _painel.DoMes.Concat(_painel.Anteriores).Select(l => new[]
+        {
+            l.Convenio, Formato.Mes(l.Mes), l.Atendimentos.Count.ToString(Formato.PtBr), l.SemPreco.ToString(Formato.PtBr), Numero(l.Produzido),
+            l.VenceEm is { } v ? Formato.Data(v) : l.Prazo, Numero(l.Recebido), Numero(l.Baixado), Numero(l.Aberto), ConveniosAReceberNaTela.Rotulo(l.Situacao)
+        }).ToList();
+        return BaixarAsync(["Convênio", "Mês", "Atendimentos", "Sem preço", "Produzido", "Vence em", "Recebido", "Glosa", "Falta receber", "Situação"],
+            linhas, $"convenios-a-receber-{_mes:yyyy-MM}.csv");
+    }
+
+    private Task ExportarLinhaAsync(LinhaDoAReceber l)
+    {
+        var (cabecalho, linhas) = ConveniosAReceberNaTela.Planilha(l, _quemAtendeu);
+        return BaixarAsync(cabecalho, linhas, $"atendimentos-convenio-{l.Mes:yyyy-MM}.csv");
+    }
+
+    private async Task BaixarAsync(string[] cabecalho, IReadOnlyList<string[]> linhas, string nome)
+    {
+        try
+        {
+            if (await Host.ExportarCsvAsync(cabecalho, linhas, nome) is { } erro) Notificacoes.Erro(erro);
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — a receber dos convênios não pôde ser exportado", ex);
+            Notificacoes.Erro(FalhaNaTela.Frase(ex));
+        }
+    }
+
+    private static string Numero(decimal v) => v.ToString("0.00", Formato.PtBr);
+}

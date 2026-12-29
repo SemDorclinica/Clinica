@@ -109,7 +109,8 @@ public sealed class AgendamentoNaTelaTests
             [new CapaDoDia(7, "2026-000007", "Acupuntura", "lançado por ana às 09:10", 2, 1)], Dia);
         Assert.NotNull(aviso);
         Assert.StartsWith("Já lançado em 20/10: nº 2026-000007 (Acupuntura,", aviso);
-        Assert.EndsWith("Marcar de novo cria OUTRO atendimento e outro jogo de guias.", aviso);
+        Assert.EndsWith("Marcar de novo cria OUTRO atendimento.", aviso);
+        Assert.DoesNotContain("guia", aviso);
     }
 
     [Fact]
@@ -124,7 +125,7 @@ public sealed class AgendamentoNaTelaTests
     public void O_desfecho_carrega_os_avisos_das_guias()
     {
         Assert.Equal("Agenda atualizada.", AgendamentoNaTela.Desfecho([]));
-        Assert.Equal("Agenda atualizada — 2 guias regeradas.", AgendamentoNaTela.Desfecho(["2 guias regeradas."]));
+        Assert.Equal("Agenda atualizada — O atendimento foi registrado de novo.", AgendamentoNaTela.Desfecho(["O atendimento foi registrado de novo."]));
     }
 
     [Fact]
@@ -138,5 +139,21 @@ public sealed class AgendamentoNaTelaTests
         Assert.Equal([PeriodoPreferido.Qualquer, PeriodoPreferido.Manha, PeriodoPreferido.Tarde],
             ListaEsperaNaTela.Periodos.Select(p => p.Valor));
         Assert.Equal("Manhã", RotulosEnum.De(PeriodoPreferido.Manha));
+    }
+
+    [Fact]
+    public void A_troca_entre_convenio_e_particular_nao_fala_de_guia()
+    {
+        foreach (var particular in new[] { false, true })
+        {
+            var textos = new[]
+            {
+                HorarioDaAgendaNaTela.RotuloDaTroca(particular), HorarioDaAgendaNaTela.DicaDaTroca(particular),
+                HorarioDaAgendaNaTela.TituloDaTroca(particular), HorarioDaAgendaNaTela.PerguntaDaTroca("Maria", particular),
+                HorarioDaAgendaNaTela.TrocaFeita(particular)
+            };
+            Assert.DoesNotContain(textos, t => t.Contains("guia", StringComparison.OrdinalIgnoreCase));
+        }
+        Assert.Contains("caixa", HorarioDaAgendaNaTela.PerguntaDaTroca("Maria", paraParticular: true));
     }
 }

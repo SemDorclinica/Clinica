@@ -16,3 +16,8 @@
 .components-reconnect-show .reconexao-tentando{display:block}
 .components-reconnect-failed .reconexao-falhou,.components-reconnect-rejected .reconexao-recusada{display:block}
 .components-reconnect-failed .reconexao-caixa .botao,.components-reconnect-rejected .reconexao-caixa .botao{display:inline-flex}
+/* D110 e D144: o aviso do circuito que caiu por ERRO (#blazor-error-ui, o elemento que o Blazor mostra com
+   display:block em linha) usa a mesma caixa, por cima da tela parada. */
+#blazor-error-ui{display:none;position:fixed;inset:0;z-index:90;padding:12vh var(--space-4) var(--space-4);background:rgba(17,24,39,.42)}
+#blazor-error-ui .reconexao-caixa{margin:0 auto}
+#blazor-error-ui .reconexao-caixa .botao{display:inline-flex}

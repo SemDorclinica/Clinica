@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -49,8 +50,8 @@ public static class GuardaDoProntuarioNaTela
         Resumo: r.NadaElegivel
             ? "Nenhum prontuário cumpriu os 20 anos ainda — o que é o esperado, e "
               + "significa que TODOS continuam sob guarda obrigatória."
-            : $"{r.JaCumpriramPrazo} prontuário(s) já cumpriram o prazo mínimo e são "
-              + "elegíveis a eliminação. O sistema não elimina nada: a decisão é da "
+            : $"{Plural.Contar(r.JaCumpriramPrazo, "prontuário já cumpriu o prazo mínimo e é elegível", "prontuários já cumpriram o prazo mínimo e são elegíveis")} "
+              + "a eliminação. O sistema não elimina nada: a decisão é da "
               + "clínica, com a comissão de revisão prevista no art. 7º da Lei 13.787/2018.");
 
     /// <summary>
@@ -90,7 +91,7 @@ public static class GuardaDoProntuarioNaTela
         => quantos == 0
             ? "Nenhum acesso registrado — a trilha de leitura existe desde a versão da "
               + "parcela 52; aberturas anteriores a ela não deixaram rastro."
-            : $"{quantos} acesso(s) registrados (leituras da mesma pessoa em até "
+            : $"{Plural.Contar(quantos, "acesso registrado", "acessos registrados")} (leituras da mesma pessoa em até "
               + $"{(int)AcessoProntuarioService.JanelaDeSilencio.TotalMinutes} min contam como um)"
               + (quantos == LimiteDeAcessos ? $" (mostrando os {LimiteDeAcessos} mais recentes)" : string.Empty)
               + ".";
@@ -122,5 +123,5 @@ public static class GuardaDoProntuarioNaTela
     }
 
     public static string ExportacaoGravada(string destino, int arquivos)
-        => $"Exportação gravada em {destino} — {arquivos} arquivo(s).";
+        => $"Exportação gravada em {destino} — {Plural.Contar(arquivos, "arquivo", "arquivos")}.";
 }

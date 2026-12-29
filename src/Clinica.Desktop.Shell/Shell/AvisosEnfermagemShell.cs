@@ -95,6 +95,8 @@ public sealed partial class ShellViewModel
     private void MudouSnackbar(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != "NaoLidos") return;
+        // Com o sino aberto, o aviso que chega já está à vista: não acende número atrás do pop-up (dez/2026).
+        if (AvisosAbertos && Snackbar is { NaoLidos: > 0 } s) { s.MarcarLidos(); return; }
         OnPropertyChanged(nameof(TotalAvisos)); OnPropertyChanged(nameof(ContadorAvisos)); OnPropertyChanged(nameof(TemAvisos));
     }
     private void BatidaAvisos(object? sender, EventArgs e)

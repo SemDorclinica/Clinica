@@ -10,7 +10,7 @@ namespace Clinica.Tests;
 /// COMO ESTA SESSÃO VAI SER PAGA — a frase que o balcão lê antes de lançar (set/2026).
 ///
 /// O defeito que estes testes prendem: a prévia do Novo atendimento dizia, para TODO
-/// particular, "R$ 180,00 (tabela do particular) — o pagamento é registrado no Finalizar",
+/// particular, "R$ 180,00 (tabela do particular) — o pagamento é registrado depois da sessão, no Receber",
 /// inclusive para quem tem um pacote de dez sessões com sete pelo uso. Nesse caso a sessão
 /// não é cobrada: ela DEBITA do pacote, e é isso que o Finalizar propõe
 /// (<c>FechamentoSessaoService.PrepararAsync</c> não sugere lançamento quando há pacote).
@@ -49,7 +49,7 @@ public class CobrancaDaSessaoTests
         var c = CobrancaDaSessao.Montar(ehParticular: true, Tabela, pacote: null);
 
         c.Frase.Should().Contain("180,00");
-        c.Frase.Should().Contain("Finalizar");
+        c.Frase.Should().Contain("botão “Receber” da Agenda do dia");
         c.DebitaDePacote.Should().BeFalse();
         c.SemPreco.Should().BeFalse();
     }
@@ -112,9 +112,9 @@ public class CobrancaDaSessaoTests
     public void Onde_se_recebe_ao_marcar_a_frase_aponta_para_o_campo_e_nao_para_o_finalizar()
     {
         var comPreco = CobrancaDaSessao.Montar(true, new PrecoProposto(320m, "tabela do particular: Consulta"), null, recebeAqui: true);
-        comPreco.Frase.Should().Contain("Registre abaixo").And.NotContain("Finalizar");
+        comPreco.Frase.Should().Contain("Registre abaixo").And.NotContain("“Receber”");
 
         var semPreco = CobrancaDaSessao.Montar(true, PrecoProposto.Nenhum, null, recebeAqui: true);
-        semPreco.Frase.Should().Contain("informe abaixo").And.NotContain("Finalizar");
+        semPreco.Frase.Should().Contain("informe abaixo").And.NotContain("ao receber");
     }
 }

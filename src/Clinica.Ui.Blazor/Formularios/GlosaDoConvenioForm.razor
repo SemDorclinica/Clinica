@@ -1,0 +1,74 @@
+@*
+  A diferença do convênio (Contas a pagar/receber, dez/2026): ele pagou menos do que os atendimentos valem pela tabela.
+  Duas saídas, e as duas estão aqui: veio mais um pagamento, ou ele não vai pagar (glosa, com motivo). Enquanto ninguém
+  escolhe, a diferença segue em aberto. A glosa não mexe em atendimento, pagamento nem repasse.
+*@
+@using Clinica.Application.Modelos
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="@(Conta.PagouAMenos ? $"{Conta.Quem} pagou a menos" : $"Glosa: {Conta.Quem}")" Subtitulo="@Conta.OQue" Largura="medio" AoFechar="AoFechar">
+    <ChildContent>
+        <dl class="pares">
+            <dt>Pela tabela</dt><dd>@Formato.Dinheiro(Conta.Valor)</dd>
+            <dt>Já entrou</dt><dd>@Formato.Dinheiro(Conta.JaPago)</dd>
+            @if (Conta.Glosa > 0m) { <dt>Já marcado como glosa</dt><dd>@Formato.Dinheiro(Conta.Glosa)</dd> }
+            <dt>Falta</dt><dd>@Formato.Dinheiro(Conta.Falta)</dd>
+        </dl>
+        <div class="campos">
+            <Campo Rotulo="Não vai pagar" Obrigatorio="true" Dica="Este valor sai do que falta receber.">
+                <input class="campo valor" @bind="_valor" @bind:event="oninput" inputmode="decimal" maxlength="14" />
+            </Campo>
+            <Campo Rotulo="Motivo" Obrigatorio="true">
+                <input class="campo" @bind="_motivo" @bind:event="oninput" maxlength="300" placeholder="Ex.: tabela antiga, sessão negada" />
+            </Campo>
+        </div>
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao" @onclick="AoRegistrarPagamento" disabled="@(!PodeEditar)">Registrar outro pagamento</button>
+        <button type="button" class="botao primario" @onclick="MarcarAsync" disabled="@(_ocupado || !PodeEditar)"
+                title="@(PodeEditar ? null : "Seu acesso não permite marcar glosa.")">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Marcar como glosa")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public ContaDaClinica Conta { get; set; } = default!;
+    [Parameter] public EventCallback AoRegistrarPagamento { get; set; }
+    [Parameter] public EventCallback AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private string _valor = string.Empty;
+    private string? _motivo;
+    private string? _mensagem;
+    private bool _ocupado;
+
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+
+    protected override void OnInitialized() => _valor = Formato.ParaCampo(Conta.Falta);
+
+    private async Task MarcarAsync()
+    {
+        if (_ocupado || Conta.Convenio is not { } convenio) return;
+        _mensagem = null;
+        if (!LeituraDeValores.TentarLerNumeroExato(_valor, out var valor) || valor <= 0m) { _mensagem = "Informe o valor que o convênio não vai pagar."; return; }
+        if (string.IsNullOrWhiteSpace(_motivo)) { _mensagem = "Diga o motivo da glosa."; return; }
+        try
+        {
+            _ocupado = true;
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "marcar glosa do convênio");
+            using var escopo = Escopos.CreateScope();
+            await escopo.ServiceProvider.GetRequiredService<FechamentoDoMesService>().MarcarGlosaAsync(
+                convenio.Codigo, convenio.Mes, valor, _motivo, SessaoUsuario.Atual.Operador, DateOnly.FromDateTime(DateTime.Today));
+            await AoConcluir.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — glosa do convênio não pôde ser marcada", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _ocupado = false; }
+    }
+}

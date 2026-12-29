@@ -13,8 +13,11 @@ public static class MaquininhasNaTela
     /// <summary>Rótulo da bandeira vazia: a taxa genérica do adquirente vale para todas.</summary>
     public const string RotuloBandeiraQualquer = "Outra / não sei";
 
+    /// <summary>O caminho do cadastro na Gestão (22/12/2026: "Taxas e impostos" saiu do menu e ninguém achava onde cadastrar).</summary>
+    public const string OndeCadastrar = "Gestão › Administração › Configurações › Maquininhas e taxas";
+
     public const string SemCatalogo =
-        "Nenhuma maquininha está cadastrada no Financeiro (Taxas de cartão). Peça ao Financeiro para cadastrar a taxa antes de receber em cartão.";
+        "Nenhuma maquininha está cadastrada. Quem cuida do Financeiro cadastra em " + OndeCadastrar + ", antes de receber em cartão.";
 
     /// <summary>Adquirentes com taxa ativa na data, sem repetição (sem diferenciar caixa nem espaços), em ordem alfabética.</summary>
     public static IReadOnlyList<string> Adquirentes(IEnumerable<TaxaCartao> catalogo, DateOnly data, string? atual = null)

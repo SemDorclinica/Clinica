@@ -1,0 +1,85 @@
+/* A nova Gestão no celular e no toque (21/12/2026, revisão visual em 390, 1024 e 1366 px). Só vale com o menu novo
+   (a moldura marca .navegacao-v2): os apps do computador e o portal do paciente não mudam. O cartão da tabela, os
+   filtros e a barra de baixo já moram em ../clinica.css e moldura.css; aqui fica o que as abas novas pediam a mais. */
+
+/* Uma tela dentro de outra (Semana, Registros, Ocupação por tipo) herdava a folga do botão do chat por cima do
+   padding zero dela: 64 px a menos à direita e 96 px de vazio embaixo. Quem reserva o lugar é a página de fora. */
+body:has(.chat-flutuante) .pagina .pagina.embutida{padding:0}
+
+/* A gaveta encosta na borda em que o botão do chat fica: o fim do conteúdo rola até ficar livre dele. */
+body:has(.navegacao-v2):has(.chat-flutuante) .modal.gaveta > .modal-corpo,
+body:has(.navegacao-v2):has(.chat-flutuante) .pessoas-ficha{padding-bottom:calc(48px + var(--space-8))}
+@media (max-width:1360px){
+  body:has(.navegacao-v2):has(.chat-flutuante) .contas-detalhe{padding-bottom:calc(48px + var(--space-16))}
+}
+
+/* ---------- Toque: 44 px no que se aperta (= --space-10 + --space-1, como em clinica.css) ---------- */
+@media (pointer:coarse),(max-width:640px){
+  body:has(.navegacao-v2){--toque:calc(var(--space-10) + var(--space-1))}
+  body:has(.navegacao-v2) :is(.botao,.botao.mini,.chip,.segmentado button,.abas button,.sino-abas button,.moldura-usuario,.kpi-menu-botao,
+    .kpi-menu-lista button,.menu-contexto button,.rec-oc-menu-lista button,.moldura-popover.conta button,.cfg-indice nav button,
+    .repasse-valor,.contas-abrir,.rec-oc-matriz-dia,.rec-oc-matriz-pessoa,.rec-oc-tempo-nome,.rec-oc-item,.rec-oc-vao,.cs-cartao,
+    select.campo,input.campo){min-height:var(--toque)}
+  body:has(.navegacao-v2) :is(.botao.icone,.kpi-menu-botao,.seletor-mes .botao){min-width:var(--toque)}
+  body:has(.navegacao-v2) .fechar{width:var(--toque);height:var(--toque)}
+  body:has(.navegacao-v2) .link{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--toque);text-align:left}
+  body:has(.navegacao-v2) :is(.marcar,.alternar,.fechar-caixa){min-height:var(--toque)}
+  body:has(.navegacao-v2) :is(.marcar,.fechar-caixa) input{flex:none;width:20px;height:20px}
+  body:has(.navegacao-v2) .fechar-caixa{min-width:var(--toque)}
+  body:has(.navegacao-v2) :is(.pessoas-perfis,.contas-atendimentos,.repasse-excecoes) summary{padding-block:var(--space-3)}
+}
+
+@media (max-width:640px){
+  /* ---------- Letra: nada de conteúdo abaixo de 14 px. O secundário continua a se distinguir pela cor. ---------- */
+  body:has(.navegacao-v2){--text-small-size:14px;--text-table-size:14px;--text-secao-size:14px}
+  body:has(.navegacao-v2) :is(.kpi-rotulo,.campo-rotulo,.selo,.secao-form > h3,.mesa-pauta-texto em,.dinheiro-lado h2,.dinheiro-faixa small,
+    .estoque .contador-alerta,.moldura-popover.sino h3){font-size:var(--text-body-size)}
+
+  /* ---------- Página: a coluna do botão do chat (64 px) comia um sexto da tela; a folga de baixo basta. ---------- */
+  body:has(.navegacao-v2):has(.chat-flutuante) .pagina{padding-right:var(--space-3)}
+  body:has(.navegacao-v2):has(.chat-flutuante) .pagina .pagina.embutida{padding-right:0}
+
+  /* Os menus que abrem do cabeçalho ocupam a largura das ações: presos ao botão, saíam da tela. */
+  body:has(.navegacao-v2) .acoes{position:relative}
+  body:has(.navegacao-v2) .acoes :is(.repasse-mais,.rec-oc-menu){position:static}
+  body:has(.navegacao-v2) .acoes :is(.repasse-mais-itens,.rec-oc-menu-lista){left:0;right:0;min-width:0}
+  body:has(.navegacao-v2) .rec-oc-menu-lista button{white-space:normal}
+
+  /* ---------- Tabela em cartão: o que faltava ---------- */
+  /* A linha que abre embaixo de outra é uma célula só: sem rótulo, sem negrito e sem virar fila de botões. */
+  body:has(.navegacao-v2) table.lista > tbody > tr > td[colspan]{display:block;padding:var(--space-3) var(--space-2);font-weight:400}
+  body:has(.navegacao-v2) table.lista > tbody > tr > td[colspan]::before{content:none}
+  body:has(.navegacao-v2) table.lista td[colspan] table.lista > tbody > tr{padding-inline:0}
+  body:has(.navegacao-v2) table.lista > tbody > tr > td:not(:first-child):empty{display:none}
+  body:has(.navegacao-v2) table.lista .repasse-acoes{justify-content:flex-start}
+  /* O total: a mesma coluna de rótulo das linhas (o data-rotulo vem escrito no pé da tabela). */
+  body:has(.navegacao-v2) table.lista > tfoot > tr > td{padding:var(--space-1) 0;border:0;white-space:normal}
+  body:has(.navegacao-v2) table.lista > tfoot > tr > td:empty{display:none}
+  body:has(.navegacao-v2) table.lista > tfoot > tr > td[data-rotulo]{display:flow-root;padding-left:8.5rem}
+  body:has(.navegacao-v2) table.lista > tfoot > tr > td[data-rotulo]::before{content:attr(data-rotulo);float:left;width:7.75rem;margin-left:-8.5rem;
+    color:var(--texto-secundario);font-weight:500}
+
+  /* As grades de preço e de repasse: um cartão por linha, o valor à esquerda, junto do nome da coluna. */
+  body:has(.navegacao-v2) :is(.precos-grade,.repasse-grade) > tbody > tr > td{position:static;background:transparent}
+  body:has(.navegacao-v2) .repasse-valor{align-items:flex-start;justify-content:center;text-align:left}
+  body:has(.navegacao-v2) .repasse-nota{max-width:none}
+  body:has(.navegacao-v2) .repasse-especialidades{align-items:flex-start}
+  body:has(.navegacao-v2) .repasse-especialidades .link{white-space:normal}
+  /* O prazo de cada convênio se muda no cabeçalho da grade, que some no cartão: aqui ele vira uma lista antes dos preços. */
+  body:has(.navegacao-v2) .precos-grade > thead{position:static;display:block;width:100%;height:auto;overflow:visible;clip-path:none;white-space:normal}
+  body:has(.navegacao-v2) .precos-grade > thead > tr{display:grid;padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--borda)}
+  body:has(.navegacao-v2) .precos-grade > thead th{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-width:0;
+    min-height:var(--toque);padding:0;border:0;background:transparent;text-align:left;font-size:var(--text-body-size)}
+  body:has(.navegacao-v2) .precos-grade > thead th:first-child{display:none}
+
+  /* ---------- Ocupação ---------- */
+  /* O calendário do mês: sete colunas de 44 px guardam o dia e quantos atendimentos; a cor diz a ocupação e o toque abre o dia. */
+  body:has(.navegacao-v2) .rec-oc-mes{gap:var(--space-1)}
+  body:has(.navegacao-v2) .rec-oc-celula{min-height:60px;padding:var(--space-1);align-items:center}
+  body:has(.navegacao-v2) :is(.rec-oc-celula-sem,.rec-oc-celula-taxa){display:none}
+  body:has(.navegacao-v2) .rec-oc-celula-total{font-size:0}
+  /* Uma pessoa por bloco: o nome inteiro em cima, os números embaixo. */
+  body:has(.navegacao-v2) .rec-oc-pessoa{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4)}
+  body:has(.navegacao-v2) .rec-oc-pessoa-nome{grid-column:1 / -1}
+  body:has(.navegacao-v2) .rec-oc-pessoa-nome .principal{white-space:normal}
+}

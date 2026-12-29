@@ -27,6 +27,11 @@
   .ac-tabela .botao.mini.primario{width:28px;padding:0;justify-content:center}
 }
 
+/* O mapa "o que cada perfil pode" (dez/2026): um selo por assunto; o que o perfil não alcança é um traço apagado. */
+.ac-perfis{margin-top:var(--space-2)}
+.ac-perfis td, .ac-perfis th{white-space:nowrap}
+.ac-sem{color:var(--texto-secundario)}
+
 /* ---------- Formulário de usuário ---------- */
 /* O fieldset (que apaga tudo sem o bit) devolve o espaçamento entre seções que o corpo do modal dá aos filhos dele. */
 .ac-campos{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:var(--space-6)}

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Clinica.Desktop;
 
-/// <summary>Guias e acompanhamento compartilhado de pacientes.</summary>
+/// <summary>O aplicativo Faturamento: as guias, num item só com as abas.</summary>
 public sealed class ModuloFaturamentoAplicativo : IModuloApp
 {
     // Os componentes administrativos da ficha continuam disponíveis a partir de uma
@@ -33,7 +33,7 @@ public sealed class ModuloFaturamentoAplicativo : IModuloApp
             Grupo = GrupoSidebar.Financeiro, Requer = i.Requer, RequerAlgum = i.RequerAlgum,
             PerfilExclusivo = i.PerfilExclusivo, Inicial = i.Chave == raiz.Chave,
             Oculto = i.Chave != raiz.Chave, Abas = i.Chave == raiz.Chave ? abas : i.Abas
-        }).Append(_componentes[1].Itens.Single(i => i.Chave == ChavesSuite.RetornoPacientes)).ToArray();
+        }).ToArray();
     }
 
     public void Registrar(IServiceCollection servicos)

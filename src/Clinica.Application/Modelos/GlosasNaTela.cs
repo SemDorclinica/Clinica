@@ -28,6 +28,22 @@ public sealed record GlosaNaTela(
 
     public int? PacienteId => Codigo.Atendimento?.PacienteId;
 
+    /// <summary>
+    /// D77: qual guia, nas perguntas de Reapresentar e Recuperada — o número, a data do atendimento e o motivo,
+    /// além do paciente: com duas glosas do mesmo paciente na lista, o nome só não diz qual vai mudar.
+    /// </summary>
+    public string QualGuia
+    {
+        get
+        {
+            var numero = string.IsNullOrWhiteSpace(Codigo.NumeroGuiaReal) ? "a guia sem número" : $"a guia nº {Codigo.NumeroGuiaReal.Trim()}";
+            var detalhes = new List<string>();
+            if (Codigo.Atendimento is { Data: var d } && d != default) detalhes.Add($"atendimento de {d:dd/MM/yyyy}");
+            if (!string.IsNullOrWhiteSpace(Codigo.MotivoGlosaCodigo)) detalhes.Add($"motivo {Codigo.MotivoGlosaCodigo.Trim()}");
+            return $"{numero} de {PacienteNome}" + (detalhes.Count == 0 ? "" : $" ({string.Join(", ", detalhes)})");
+        }
+    }
+
     /// <summary>A frase da glosa gravada com data de antes de 2000 (sem contar dias dela).</summary>
     public const string RotuloDataInvalida = "data inválida — corrija";
 
@@ -161,10 +177,10 @@ public static class GlosasNaTela
     /// </summary>
     public static string Resumo(int mostradas, int total, FiltroGlosas filtro)
         => filtro.Ativo
-            ? $"{mostradas} de {total} glosa(s) no filtro"
+            ? $"{mostradas} de {Plural.Contar(total, "glosa", "glosas")} no filtro"
             : filtro.SomenteEmAberto
-                ? $"{mostradas} glosa(s) em aberto de {total} no total"
-                : $"{mostradas} glosa(s)";
+                ? $"{Plural.Contar(mostradas, "glosa", "glosas")} em aberto de {total} no total"
+                : $"{Plural.Contar(mostradas, "glosa", "glosas")}";
 
     /// <summary>"Nenhuma glosa" e "nenhuma bate com o filtro" pedem ações opostas.</summary>
     public static (string Titulo, string Descricao) Vazio(int total, FiltroGlosas filtro)
@@ -172,7 +188,9 @@ public static class GlosasNaTela
         if (filtro.Ativo)
             return ("Nenhuma glosa bate com o filtro", "Limpe o filtro para ver as outras.");
         if (filtro.SomenteEmAberto && total > 0)
-            return ("Nenhuma glosa em aberto", $"As {total} glosa(s) registradas já foram recuperadas — desmarque \"só em aberto\" para vê-las.");
+            return ("Nenhuma glosa em aberto", total == 1
+                ? "A única glosa registrada já foi recuperada — desmarque \"só em aberto\" para vê-la."
+                : $"As {total} glosas registradas já foram recuperadas — desmarque \"só em aberto\" para vê-las.");
         return ("Nenhuma glosa registrada", "Quando o convênio recusar uma guia baixada, registre a glosa na tela de guias faturadas — ela aparece aqui com o prazo de recurso.");
     }
 

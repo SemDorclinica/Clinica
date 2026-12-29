@@ -16,7 +16,7 @@ namespace Clinica.Application.Servicos;
 /// <param name="Selo">Só o que pede ação da recepção (<see cref="ConversasNaTela.Selo"/>); nulo na maioria das linhas.</param>
 /// <param name="Opcao">A opção que o paciente escolheu na saudação, ou "Sem opção escolhida"; nulo com a saudação sem opções.</param>
 /// <param name="Aguardando">"27 min" quando o paciente espera a resposta (<see cref="ConversasNaTela.Aguardando"/>); nulo nas não lidas.</param>
-/// <param name="ForaDaCaixa">"Resolvida 28/11" ou "Encerrada 28/11": a conversa que só a busca mostra.</param>
+/// <param name="ForaDaCaixa">"Resolvido" ou "Encerrada" (a data e quem vão na dica): a conversa que só a busca mostra.</param>
 public sealed record LinhaDaConversa(string Id, string Nome, string Iniciais, string TomDoAvatar, bool Sms, string Hora,
     string Previa, TickDaMensagem? Tick, int NaoLidas, SeloDoWhatsApp? Selo, string? Opcao, string? Aguardando,
     EtiquetaDoSemDor? SemDor = null, int? PacienteId = null, SeloDoWhatsApp? ForaDaCaixa = null);
@@ -285,30 +285,11 @@ public sealed partial class WhatsAppDaRecepcaoService(
     }
 
     /// <summary>
-    /// A fila da Retenção. Antes de ler, a fila do recall se RENOVA uma vez por dia (item 8, 25/10): ela só se renovava
-    /// quando alguém abria a tela Acompanhamento, e quem trabalha só pela aba WhatsApp via a fila envelhecer sem aviso.
+    /// A fila da Retenção. Antes de ler, a fila do recall se RENOVA uma vez por dia (item 8, 25/10).
     /// É o MESMO <see cref="IAcompanhamentoPacienteService.GerarRecallAsync"/>, com os dias do Gerente, e ele não
     /// duplica caso (o caso que já está no ciclo da última sessão fica como está). O dia é marcado em
-    /// <see cref="RecallDoDia"/>, dividido com a tela Acompanhamento.
+    /// <see cref="RecallDoDia"/>.
     /// </summary>
-    /// <summary>
-    /// Os casos da Fila 360 cujo paciente respondeu depois do último contato (o grupo "Responderam" da aba Hoje).
-    /// Sem o CRM configurado, vazio. A falha do CRM chega a quem chamou: a Fila 360 abre sem o grupo e registra no log.
-    /// </summary>
-    public async Task<IReadOnlySet<int>> QueResponderamAsync(IReadOnlyList<LinhaAcompanhamento> linhas, CancellationToken ct = default)
-        => (await ConversasDaFilaAsync(linhas, ct)).Where(c => c.Respondeu).Select(c => c.Linha.Id).ToHashSet();
-
-    /// <summary>
-    /// As conversas dos casos abertos da Fila 360 (a página Conversas e o grupo "Responderam"), numa leitura só do
-    /// CRM. Sem o CRM configurado, vazio; a falha do CRM chega a quem chamou (a Fila 360 segue sem elas e registra).
-    /// </summary>
-    public async Task<IReadOnlyList<ConversaDaFila>> ConversasDaFilaAsync(IReadOnlyList<LinhaAcompanhamento> linhas, CancellationToken ct = default)
-    {
-        if (linhas.Count == 0 || !await crm.ConfiguradoAsync(ct)) return [];
-        var conversas = await crm.ListarConversasAsync(UsuarioId, ct);
-        return Fila360NaTela.ConversasDaFila(linhas, conversas, Agora);
-    }
-
     private async Task<(IReadOnlyList<LinhaAcompanhamento> Linhas, bool Permitida)> RetencaoAsync(int dias, DateOnly hoje, CancellationToken ct)
     {
         await RenovarRecallDoDiaAsync(dias, hoje, ct);
@@ -499,7 +480,7 @@ public sealed partial class WhatsAppDaRecepcaoService(
             ConversasNaTela.EhSms(c.Channel), HoraDaLinha(c.UpdatedAt, agora),
             string.IsNullOrWhiteSpace(c.Preview) ? "Sem mensagens ainda" : MidiaDaConversa.PreviaDaLista(c.Preview), ConversasNaTela.TickDaPrevia(c),
             Math.Max(0, c.Unread), selo, ConversasNaTela.TextoDaOpcao(c.Labels, painel.Opcoes), ConversasNaTela.Aguardando(c, agora),
-            SemDorNaTela.EtiquetaNaLinha(SemDorNaTela.Etiqueta(painel.SemDor, c), selo), c.PatientId, ConversasNaTela.ForaDaCaixa(c, agora));
+            SemDorNaTela.EtiquetaNaLinha(SemDorNaTela.Etiqueta(painel.SemDor, c), selo), c.PatientId, ConversasNaTela.ForaDaCaixa(c, agora, painel.Agentes));
     }
 
     /// <summary>Os números do filtro: Todas, Não lidas e cada opção — sempre da caixa inteira, nunca da busca.</summary>
@@ -906,7 +887,7 @@ public sealed partial class WhatsAppDaRecepcaoService(
         var pendencia = await RegistrarDesfechoAsync(caso!, DesfechoContato.NaoRespondeu, CanalContato.WhatsApp, null,
             "Convite enviado pelo WhatsApp da clínica (modelo aprovado); aguardando a resposta.", Guid.NewGuid(), ct: ct);
         return new ResultadoDoEnvio(c, pendencia is null ? null
-            : $"O convite saiu, mas o contato não foi gravado no Acompanhamento: {pendencia} Registre pelo \"Como foi?\".");
+            : $"O convite saiu, mas o contato não foi gravado: {pendencia} Registre pelo \"Como foi?\".");
     }
 
     /// <summary>O lembrete saiu: o horário conta como avisado, com quem mandou (D11). Devolve a frase do que faltou, ou nulo.</summary>

@@ -2,6 +2,7 @@ using System.Globalization;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -24,6 +25,39 @@ public static class ConsultaDeGuiasNaTela
     public const int Limite = 500;
 
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
+    // D176 (F7.2): "17/12" no De sumia sem aviso e a lista ia de 35 a 245 guias. A data do filtro aceita o ano
+    // escrito por inteiro ou com dois dígitos, as barras ou só os números, e o dia e o mês sem o ano (o ano corrente).
+    private static readonly string[] FormatosComAno = ["dd/MM/yyyy", "d/M/yyyy", "dd/MM/yy", "d/M/yy", "ddMMyyyy", "ddMMyy"];
+
+    /// <summary>A frase abaixo do campo de data que não foi entendida (a caixa fica como a pessoa escreveu).</summary>
+    public const string DataNaoEntendida = "Data não entendida: use 17/12 ou 17/12/2026. A lista não mudou.";
+
+    /// <summary>
+    /// A data de um filtro De/Até. Em branco é "sem data" (o filtro sai); "17/12" e "1712" são do ano de
+    /// <paramref name="hoje"/>; o que não é data volta com <see cref="DataNaoEntendida"/> — nunca vira "sem data"
+    /// calado, que tirava o filtro e mostrava a clínica inteira.
+    /// </summary>
+    public static (DateOnly? Data, string? Erro) LerDataDoFiltro(string? texto, DateOnly hoje)
+    {
+        var t = texto?.Trim();
+        if (string.IsNullOrEmpty(t)) return (null, null);
+        if (DateOnly.TryParseExact(t, FormatosComAno, PtBr, DateTimeStyles.None, out var d)) return (d, null);
+        // Sem o ano ("17/12", "1/2", "1712"): o do dia de hoje, acrescentado no mesmo jeito em que foi escrito.
+        var comAno = t.Contains('/') ? $"{t}/{hoje.Year}" : t.Length == 4 ? $"{t}{hoje.Year}" : null;
+        if (comAno is not null && t.Count(c => c == '/') <= 1
+            && DateOnly.TryParseExact(comAno, ["dd/MM/yyyy", "d/M/yyyy", "ddMMyyyy"], PtBr, DateTimeStyles.None, out d))
+            return (d, null);
+        return (null, DataNaoEntendida);
+    }
+
+    /// <summary>A dica abaixo do campo: a data que vale, quando a pessoa a escreveu de outro jeito ("17/12" → 17/12/2026).</summary>
+    public static string? DicaDaData(string? texto, DateOnly? data)
+    {
+        if (data is not { } d) return null;
+        var br = d.ToString("dd/MM/yyyy", PtBr);
+        return string.Equals(texto?.Trim(), br, StringComparison.Ordinal) ? null : $"Vale {br}.";
+    }
 
     /// <summary>Rótulo de cada opção do filtro de situação — o enum nunca aparece cru.</summary>
     public static string Rotulo(FiltroStatusGuia status) => status switch
@@ -67,7 +101,7 @@ public static class ConsultaDeGuiasNaTela
         var periodo = Periodo(f.Inicio, f.Fim);
         if (periodo is not null) recorte.Add(periodo);
 
-        return $"{encontradas} guia(s) encontrada(s)"
+        return $"{Plural.Contar(encontradas, "guia encontrada", "guias encontradas")}"
                + (recorte.Count > 0 ? $" — {string.Join(" · ", recorte)}" : string.Empty)
                + (encontradas >= Limite ? $" (mostrando as {Limite} mais recentes — estreite o filtro)" : string.Empty);
     }

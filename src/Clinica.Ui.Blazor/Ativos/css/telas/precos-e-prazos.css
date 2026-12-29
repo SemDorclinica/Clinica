@@ -1,0 +1,14 @@
+/* Estilo PRÓPRIO de Preços e prazos (nova Gestão, 21/12/2026). A célula é a mesma da grade do repasse (repasses.css). Só tokens. */
+.precos-vale-em{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--text-small-size);color:var(--texto-secundario)}
+.precos-vale-em .campo{width:150px}
+.precos-grade th.precos-coluna{text-align:right;vertical-align:bottom;white-space:normal;min-width:120px}
+.precos-grade th.precos-coluna > span{display:block}
+.precos-grade th.precos-coluna > .link,.precos-grade th.precos-coluna > small{font-size:var(--text-small-size);font-weight:400}
+.precos-grade .precos-sublinha > td:first-child{padding-left:var(--space-6);color:var(--texto-secundario)}
+/* A tabela larga rola por dentro com o nome do atendimento preso, no celular e com muitos convênios. */
+.precos-grade th:first-child,.precos-grade td:first-child{position:sticky;left:0;z-index:1;background:var(--superficie)}
+.precos-grade th:first-child,.precos-grade tbody tr:hover td:first-child{background:var(--cinza-50)}
+@media (max-width:480px){
+  .precos-grade th.precos-coluna{min-width:108px}
+  .precos-grade .repasse-valor{min-width:92px}
+}

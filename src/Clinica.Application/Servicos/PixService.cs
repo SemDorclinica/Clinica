@@ -57,7 +57,7 @@ public sealed class PixService
     /// 11/12/2026, D10, a frase antiga mandava a "Configurações → Dados da clínica (no Gerente)".
     /// </summary>
     public const string SemChaveCadastrada =
-        "A clínica ainda não tem chave Pix cadastrada. Quem administra a clínica cadastra em Configurações da clínica → aba Clínica → Pix.";
+        "A clínica ainda não tem chave Pix cadastrada. Quem administra a clínica cadastra em Configurações da clínica → A clínica → Pix.";
 
     /// <summary>Identificador da carteira Pix dentro do padrão EMV.</summary>
     private const string Gui = "br.gov.bcb.pix";

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Clinica.Domain.Entities;
 using Clinica.Application.Modelos;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -122,7 +123,7 @@ public sealed partial class EstoqueService
             Acao = pendencia is null ? "MateriaisProcedimentoConferidos" : "MateriaisProcedimentoPendentes",
             Operador = operador.Trim(), PacienteId = atendimento.PacienteId,
             Detalhe = $"Atendimento #{atendimentoId}: " + (pendencia ?? (pedido.SemConsumo
-                ? "sem consumo declarado." : $"{agrupados.Length} item(ns)/lote(s) com baixa registrada."))
+                ? "sem consumo declarado." : $"{Plural.Contar(agrupados.Length, "item/lote", "itens/lotes")} com baixa registrada."))
         }, ct);
         await _repo.SalvarAsync(ct);
         return conferencia;

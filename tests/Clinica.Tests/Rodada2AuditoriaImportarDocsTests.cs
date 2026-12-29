@@ -87,6 +87,33 @@ public class Rodada2AuditoriaImportarDocsTests : IDisposable
     public void G5_D2_a_acao_se_le_em_portugues(string codigo, string rotulo)
         => TrilhaDeAuditoriaNaTela.RotuloDaAcao(codigo).Should().Be(rotulo);
 
+    /// <summary>
+    /// D50 (homologação do PR 108): TODO código de ação gravado no código (<c>Acao = "…"</c>) sai
+    /// com acento. A conferência pega as terminações que, em português, sempre levam acento
+    /// (-ção, -ções, -são, -ência, -ário, -ório) e as palavras que a homologação viu sem acento.
+    /// </summary>
+    [Fact]
+    public void D50_toda_acao_gravada_no_codigo_sai_com_acento()
+    {
+        var raiz = Path.Combine(RaizDoRepositorio(), "src");
+        var codigos = Directory.EnumerateFiles(raiz, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                        && !f.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}"))
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "Acao = \"([A-Z][A-Za-z0-9]+)\"")
+                .Select(m => m.Groups[1].Value))
+            .Distinct().ToList();
+        codigos.Should().HaveCountGreaterThan(100, "a varredura precisa achar os códigos de ação");
+
+        var semAcento = new System.Text.RegularExpressions.Regex(
+            "\\b\\w*(cao|coes|sao|encia|ario|arios|orio)\\b|\\b(presenca|endereco|orcamento|politica|serie|convenio|convenios|"
+            + "excluido|excluida|substituido|automatica|horarios|clinico|historico)\\b");
+        var achados = codigos.Select(c => (c, r: TrilhaDeAuditoriaNaTela.RotuloDaAcao(c)))
+            .Where(x => semAcento.IsMatch(x.r.ToLowerInvariant()))
+            .Select(x => $"{x.c} → {x.r}").ToList();
+        achados.Should().BeEmpty();
+        TrilhaDeAuditoriaNaTela.RotuloDaAcao("PresencaConfirmada").Should().Be("Presença confirmada");
+    }
+
     private static readonly string[] Conhecidas =
         ["UsuarioAlterado", "UsuarioCriado", "ProntuarioAcessado:Atendimento", "ProntuarioAcessado:Ficha", "BaixaGuia"];
 

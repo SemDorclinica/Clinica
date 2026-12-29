@@ -100,8 +100,8 @@ public sealed class EquipeService
         if (dados.Cbos is not null) destino.Cbos = Limpar(dados.Cbos);
 
         // O CPF: a coluna existe desde a parcela 42 e este é o PRIMEIRO gravador dela.
-        // Até aqui ela tinha três leitores — as duas assinaturas e o login por certificado —
-        // e nenhuma escrita em todo o código, o que fazia a assinatura ICP-Brasil recusar
+        // Até aqui ela tinha leitores — as duas assinaturas (o login por certificado é plano:
+        // docs/safeid-assinatura-em-nuvem.md) — e nenhuma escrita em todo o código, o que fazia a assinatura ICP-Brasil recusar
         // SEMPRE, com a frase "cadastre o CPF em Equipe" apontando para uma tela que não
         // tinha o campo. É o defeito recorrente do projeto na forma inversa: leitor sem
         // gravador, que o CI não vê porque nada quebra — só não funciona.

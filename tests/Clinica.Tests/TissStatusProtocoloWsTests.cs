@@ -123,7 +123,7 @@ public class TissStatusProtocoloWsTests
         lida.Guias.Select(g => (g.NumeroGuiaPrestador, g.NumeroGuiaOperadora))
             .Should().Equal(("C1234", "OP-777001"), ("C1235", null));
         lida.Falha.Should().BeNull();
-        lida.Resumo.Should().Be("Protocolo 987654321: Em análise, 2 guia(s).");
+        lida.Resumo.Should().Be("Protocolo 987654321: Em análise, 2 guias.");
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public class TissStatusProtocoloWsTests
         lida.Guias[0].Glosas.Should().Equal(("1001", "NUMERO DA CARTEIRA INVALIDO"));
         lida.Guias[0].ValorGlosa.Should().Be(139.00m);
         lida.Guias[1].Glosada.Should().BeFalse();
-        lida.Resumo.Should().Be("Protocolo 987654321: Analisado e aguardando liberação para pagamento, 2 guia(s), 1 com glosa.");
+        lida.Resumo.Should().Be("Protocolo 987654321: Analisado e aguardando liberação para pagamento, 2 guias, 1 com glosa.");
     }
 
     [Theory]

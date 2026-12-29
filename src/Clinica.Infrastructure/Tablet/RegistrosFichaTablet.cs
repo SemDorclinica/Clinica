@@ -13,7 +13,7 @@ public sealed partial class PostoTabletService
             Permissao.RegistrarEvolucaoEnfermagem, async u => {
                 if (p.AgendamentoId <= 0 || p.Observacoes is not { Length: >= 1 and <= 20 })
                     throw ErroFormularioTablet.Criar("Escolha a sessão e informe de 1 a 20 observações por envio.");
-                var autor = new IdentificacaoExecutante(u.Id, u.Nome, u.Profissional!.RegistroConselho);
+                var autor = new IdentificacaoExecutante(u.Id, IdentificacaoExecutante.NomeNoRegistro(u.Nome, u.Profissional?.Nome), u.Profissional!.RegistroConselho);
                 autor.Exigir("registrar as observações de enfermagem");
                 var servico = new EvolucaoEnfermagemService(repo);
                 var ids = new List<int>();
@@ -41,6 +41,17 @@ public sealed partial class PostoTabletService
                             throw ErroFormularioTablet.Criar(
                                 $"O registro após a aplicação ({item.Hora:HH:mm}) não pode ser antes da chegada ({h:HH:mm}). Confira a hora.");
                     }
+                    // D128 (PR 108, F10.15): a mesma conferência no outro sentido. A chegada salva DEPOIS do
+                    // "após aplicação" já gravado (06:07 depois do após das 06:05) saía abaixo dele no registro.
+                    if (item.FaseAtendimento == "Chegada"
+                        && !p.Observacoes.Any(o => o?.FaseAtendimento == "AposAplicacao")
+                        && await db.EvolucoesEnfermagem.AsNoTracking()
+                            .Where(e => e.PacienteId == paciente && e.AgendamentoId == p.AgendamentoId
+                                && e.FaseAtendimento == "AposAplicacao" && e.CanceladaEm == null && e.Data == p.Data)
+                            .Select(e => (TimeOnly?)e.Hora).FirstOrDefaultAsync(ct) is { } apos
+                        && item.Hora > apos)
+                        throw ErroFormularioTablet.Criar(
+                            $"A chegada ({item.Hora:HH:mm}) não pode ser depois do registro após a aplicação ({apos:HH:mm}). Confira a hora.");
                     Textos(4000, item.Texto); Textos(300, item.AlergiaObservada);
                     if (item.NegaAlergia && !string.IsNullOrWhiteSpace(item.AlergiaObservada))
                         throw ErroFormularioTablet.Criar("Escolha Nega ou descreva a alergia; não informe as duas opções na mesma observação.");
@@ -106,7 +117,7 @@ public sealed partial class PostoTabletService
             var agendamento = p.AgendamentoId ?? (p.RetificaId is {} anteriorId
                 ? await db.EvolucoesEnfermagem.Where(e => e.Id == anteriorId && e.PacienteId == paciente).Select(e => e.AgendamentoId).SingleOrDefaultAsync(ct) : null);
             Textos(4000,p.Texto);Textos(300,p.AlergiaObservada);Textos(500,p.Motivo);
-            var autor=new IdentificacaoExecutante(u.Id,u.Nome,u.Profissional!.RegistroConselho);autor.Exigir("registrar a evolução de enfermagem");
+            var autor=new IdentificacaoExecutante(u.Id,IdentificacaoExecutante.NomeNoRegistro(u.Nome,u.Profissional?.Nome),u.Profissional!.RegistroConselho);autor.Exigir("registrar a evolução de enfermagem");
             var servico=new EvolucaoEnfermagemService(repo);
             EvolucaoEnfermagem e;
             if(p.RetificaId is {} id) {

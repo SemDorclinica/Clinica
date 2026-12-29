@@ -1,3 +1,4 @@
+using Clinica.Application.Abstracoes;
 using Clinica.Application.Assinatura;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
@@ -6,6 +7,7 @@ using Clinica.Infrastructure;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using QuestPDF.Infrastructure;
 using Xunit;
 
@@ -78,6 +80,67 @@ public sealed class EnvioAoPacienteTests : IDisposable
     }
 
     // ===================== O desktop põe o pedido =====================
+
+    // D177 (homologação do PR 108, F10.12): na homologação a janela vinha com o WhatsApp pelo CRM marcado e o Enviar
+    // ligado, e um clique gravava na fila que nada lê. O servidor recusa, e a janela abre sem canal marcado.
+    [Fact]
+    public async Task D177_na_homologacao_o_servidor_recusa_o_CRM_e_a_janela_abre_sem_canal()
+    {
+        var doc = await ReceitaAsync();
+        var hml = new EnvioAoPacienteService(_repo, new DocumentosClinicosPdfService(_repo), _parametros, () => _agora,
+            new AmbienteDoServidor(Homologacao: true));
+
+        var destinos = await hml.DestinosAsync(doc.Id);
+        destinos.Padrao.Should().BeNull("sem canal marcado, o Enviar fica desligado");
+        destinos.Opcoes.Should().OnlyContain(o => !o.Disponivel && o.Motivo == AmbienteDoServidor.NadaEnviado);
+
+        var r = await hml.EnfileirarWhatsAppAsync(doc.Id, "ana");
+        r.Ok.Should().BeFalse();
+        r.Frase.Should().Be("Homologação: nada é enviado ao paciente.");
+        (await _db.EnviosPacienteCrm.AsNoTracking().CountAsync()).Should().Be(0);
+        (await _db.Auditoria.AsNoTracking().CountAsync(a => a.Acao == EnvioAoPacienteService.AcaoNaFilaDoCrm)).Should().Be(0);
+
+        // Na produção (e sem o registro, como no aplicativo) nada muda.
+        (await Envio().DestinosAsync(doc.Id)).Padrao.Should().Be(CanalDeEnvio.WhatsAppPeloCrm);
+        var producao = new EnvioAoPacienteService(_repo, new DocumentosClinicosPdfService(_repo), _parametros, () => _agora,
+            new AmbienteDoServidor(Homologacao: false));
+        (await producao.EnfileirarWhatsAppAsync(doc.Id, "ana")).Ok.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("homologacao.clinicasemdormacae.com.br", true)]
+    [InlineData("HOMOLOGACAO.clinicasemdormacae.com.br", true)]
+    [InlineData("portal.clinicasemdormacae.com.br", false)]
+    [InlineData("gestao.homologacao.exemplo", false)]
+    [InlineData(null, false)]
+    public void D177_a_homologacao_se_reconhece_pelo_endereco_como_a_faixa_da_moldura(string? host, bool esperado)
+        => AmbienteDoServidor.EhHomologacao(host).Should().Be(esperado);
+
+    [Fact]
+    public void D177_a_gestao_web_registra_o_ambiente_e_a_moldura_usa_a_mesma_regra()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "Clinica.sln"))) d = d.Parent;
+        File.ReadAllText(Path.Combine(d!.FullName, "src/Clinica.Gestao.Web/Program.cs"))
+            .Should().Contain("AmbienteDoServidor.EhHomologacao(origemUri.Host)");
+        File.ReadAllText(Path.Combine(d.FullName, "src/Clinica.Ui.Blazor/Moldura/MolduraDoApp.razor"))
+            .Should().Contain("AmbienteDoServidor.EhHomologacao(");
+    }
+
+    [Fact]
+    public async Task D177_o_container_da_gestao_monta_o_envio_com_o_ambiente()
+    {
+        var servicos = new ServiceCollection();
+        servicos.AddSingleton<IClinicaRepositorio>(_repo);
+        servicos.AddSingleton(new DocumentosClinicosPdfService(_repo));
+        servicos.AddSingleton(_parametros);
+        servicos.AddSingleton(new AmbienteDoServidor(Homologacao: true));
+        servicos.AddScoped<EnvioAoPacienteService>();
+        await using var sp = servicos.BuildServiceProvider();
+        using var escopo = sp.CreateScope();
+        var envio = escopo.ServiceProvider.GetRequiredService<EnvioAoPacienteService>();
+        (await envio.EnfileirarWhatsAppAsync(1, "ana")).Frase.Should().Be(AmbienteDoServidor.NadaEnviado);
+    }
 
     [Fact]
     public async Task Enfileirar_grava_o_pedido_com_o_PDF_a_validade_e_a_trilha_no_mesmo_gravar()

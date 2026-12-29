@@ -51,7 +51,7 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                 <!-- Carteirinha vencida aparece ANTES da escolha: a guia seria recusada. -->
                 <Border Style="{StaticResource Badge.Erro}" Margin="0,0,6,0"
-                        ToolTip="Carteirinha vencida — o convênio recusa a guia">
+                        ToolTip="Carteirinha vencida: o convênio recusa o atendimento">
                     <Border.Visibility>
                         <Binding Path="CarteirinhaVencida">
                             <Binding.Converter>
@@ -147,7 +147,7 @@
 
             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                 <Border Style="{StaticResource Badge.Erro}" Margin="0,0,6,0"
-                        ToolTip="Carteirinha vencida — o convênio recusa a guia">
+                        ToolTip="Carteirinha vencida: o convênio recusa o atendimento">
                     <Border.Visibility>
                         <Binding Path="CarteirinhaVencida">
                             <Binding.Converter>

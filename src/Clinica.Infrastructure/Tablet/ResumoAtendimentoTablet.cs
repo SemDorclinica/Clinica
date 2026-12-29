@@ -32,7 +32,8 @@ public sealed partial class AtendimentoTabletService
                 a.ModalidadePrevista, ct, a.PrimeiroCodigo, a.EspecialidadeConsulta, a.ModalidadeCodigo, a.EspecialidadeConsultaCodigo,
                 particular: particular);
             codigos = previa.Codigos;
-            avisos.AddRange(previa.Avisos);
+            // Os avisos da prévia são do faturamento ("2º código", "a guia de X fica para…"): quem atende
+            // não os lê (dez/2026, o dono: "Qualquer menção a guia não precisa").
         }
         var pacote = atendimento is not null && await db.ConsumosPacote.AsNoTracking()
             .AnyAsync(c=>c.AtendimentoId==atendimento.Id&&c.CanceladoEm==null,ct);
@@ -57,7 +58,7 @@ public sealed partial class AtendimentoTabletService
                 DisponivelParaFaturar = atendimento is not null && atendimento.EstornadoEm is null && c.DataBaixa is null
                     && c.Status != StatusCodigo.NaoAplicavel && c.Status != StatusCodigo.NaoConformidade
                     && c.DataPrevistaFaturamento <= Hoje}),
-            Recepcao = "A recepção confere guias, pacote, materiais e cobrança no sistema Clínica. Conclusão clínica e baixa da guia não confirmam recebimento."
+            Recepcao = "A recepção confere pacote, materiais e cobrança no sistema Clínica. A conclusão clínica não confirma recebimento."
         };
     }
 }

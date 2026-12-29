@@ -183,7 +183,7 @@ public sealed class WhatsAppDaRecepcaoServiceTests : IDisposable
 
         Assert.Equal(["c-joao"], WhatsAppDaRecepcaoService.Linhas(painel, FiltroDaCaixa.Todas, null, WhatsAppDaRecepcaoService.Agora).Select(l => l.Id));
         var achada = Assert.Single(WhatsAppDaRecepcaoService.Linhas(painel, FiltroDaCaixa.Todas, "maria", WhatsAppDaRecepcaoService.Agora));
-        Assert.StartsWith("Resolvida ", achada.ForaDaCaixa!.Texto);
+        Assert.Equal("Resolvido", achada.ForaDaCaixa!.Texto);
         Assert.Equal(1, WhatsAppDaRecepcaoService.Contagens(painel).Todas);
 
         await Com(s => s.MarcarResolvidaAsync(resolvida, resolvida: false));

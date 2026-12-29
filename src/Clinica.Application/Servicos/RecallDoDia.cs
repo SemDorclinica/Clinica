@@ -4,8 +4,7 @@ namespace Clinica.Application.Servicos;
 /// O DIA em que a fila do recall foi renovada neste app (item 8 da revisão do WhatsApp, 25/10). A renovação é o
 /// <c>IAcompanhamentoPacienteService.GerarRecallAsync</c> com os dias do Gerente, e ela não duplica caso — então
 /// renovar duas vezes não estraga nada, só custa uma leitura de todos os atendimentos. Esta marca faz a aba WhatsApp
-/// (que relê a Retenção a cada três minutos) e a tela Acompanhamento renovarem no máximo UMA vez por dia, dividindo a
-/// mesma resposta. Singleton: é do processo, como a sessão do app; outro posto renova o dele, sem dano.
+/// (que relê a Retenção a cada três minutos) renovar no máximo UMA vez por dia. Singleton: é do processo, como a sessão do app; outro posto renova o dele, sem dano.
 /// </summary>
 public sealed class RecallDoDia
 {

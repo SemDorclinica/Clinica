@@ -4,6 +4,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Prontuario;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -384,7 +385,7 @@ public sealed class TitularDadosService
                 comAnexo++;
                 texto.AppendLine(
                     $"- {e.Data.ToString("dd/MM/yyyy", Brasil)} · mapa corporal com "
-                    + $"{mapa.Pontos.Count} ponto(s) marcado(s)"
+                    + $"{Plural.Contar(mapa.Pontos.Count, "ponto marcado", "pontos marcados")}"
                     + (e.Cancelada ? " (da sessão CANCELADA, guardado)" : string.Empty));
             }
         }

@@ -116,7 +116,7 @@ else
         {
             <div class="chat-busca" role="search">
                 <input class="campo" type="search" placeholder="Procurar nas mensagens…" aria-label="Procurar nas mensagens"
-                       value="@_termoBusca" @oninput="AoDigitarBuscaAsync" @ref="_campoBusca" />
+                       @bind:get="_termoBusca" @bind:set="AoDigitarBuscaAsync" @bind:event="oninput" @ref="_campoBusca" />
                 <div class="chat-busca-res" aria-live="polite">
                     @if (_falhaBusca is { } fb) { <p class="chat-carregando">@fb</p> }
                     else if (_termoBusca.Trim().Length < 2) { <p class="chat-carregando">Escreva pelo menos uma palavra de 2 letras. Procura em todas as conversas que você vê, sem acento e sem diferença de maiúscula.</p> }
@@ -151,7 +151,7 @@ else
                                 title="@sis.Subtitulo" aria-current="@(sis.Conversa == _conversa ? "true" : null)" @onclick="() => AbrirConversaAsync(sis.Conversa)">
                             <AvatarDoSistema />
                             <span class="chat-conv-nome">@sis.Titulo</span>
-                            @if (sis.NaoLidas > 0) { <span class="chat-n" aria-label="@sis.NaoLidas não lidas">@Numero(sis.NaoLidas)</span> }
+                            @if (sis.NaoLidas > 0) { <span class="chat-n" aria-label="@Plural.Contar(sis.NaoLidas, "não lida", "não lidas")">@Numero(sis.NaoLidas)</span> }
                         </button>
                     }
                     <div class="chat-rot">Canais</div>
@@ -162,7 +162,7 @@ else
                                 title="@c.Subtitulo" aria-current="@(c.Conversa == _conversa ? "true" : null)" @onclick="() => AbrirConversaAsync(c.Conversa)">
                             <span class="chat-hash">#</span><span class="chat-conv-nome">@c.Titulo</span>
                             @if (pedidosNovos > 0) { <span class="chat-n vermelho" title="Pedidos da enfermagem novos" aria-label="@pedidosNovos pedidos novos">@pedidosNovos</span> }
-                            @if (c.NaoLidas > 0) { <span class="chat-n" aria-label="@c.NaoLidas não lidas">@Numero(c.NaoLidas)</span> }
+                            @if (c.NaoLidas > 0) { <span class="chat-n" aria-label="@Plural.Contar(c.NaoLidas, "não lida", "não lidas")">@Numero(c.NaoLidas)</span> }
                         </button>
                     }
                     <div class="chat-rot">Diretas</div>
@@ -173,7 +173,7 @@ else
                                 aria-current="@(d.Conversa == _conversa ? "true" : null)" @onclick="() => AbrirConversaAsync(d.Conversa)">
                             <span class="chat-av">@d.Iniciais<i class="chat-pres @ClassePresenca(d.Presenca)"></i></span>
                             <span class="chat-conv-nome">@d.Titulo</span>
-                            @if (d.NaoLidas > 0) { <span class="chat-n" aria-label="@d.NaoLidas não lidas">@Numero(d.NaoLidas)</span> }
+                            @if (d.NaoLidas > 0) { <span class="chat-n" aria-label="@Plural.Contar(d.NaoLidas, "não lida", "não lidas")">@Numero(d.NaoLidas)</span> }
                         </button>
                     }
                 }
@@ -404,7 +404,7 @@ else
                             }
                             <textarea class="campo chat-campo" rows="@(_ampliado ? 14 : 2)" aria-label="Mensagem"
                                       placeholder="@(NoSistema ? "Pergunte: agenda de amanhã, quem não confirmou, paciente Maria…" : _ampliado ? "Escreva o recado ou o laudo — o texto não tem limite." : $"Escreva para {_aberta.Titulo}…")"
-                                      value="@_texto" @oninput="AoDigitarAsync"></textarea>
+                                      @bind:get="_texto" @bind:set="AoDigitarAsync" @bind:event="oninput"></textarea>
                             <div class="chat-linha">
                                 @if (!NoSistema)
                                 {
@@ -495,8 +495,8 @@ else
                 }
                 <label class="chat-pedido-campo">
                     <span>O que a recepção deve fazer @(pf.Paciente is null ? "" : "(opcional)")</span>
-                    <textarea class="campo" rows="3" maxlength="@PedidosRecepcaoRegras.DetalheMaximo" value="@pf.Detalhe"
-                              placeholder="Ex.: para a semana que vem, de manhã" @oninput="MudarDetalheDoPedido"></textarea>
+                    <textarea class="campo" rows="3" maxlength="@PedidosRecepcaoRegras.DetalheMaximo" @bind:get="pf.Detalhe" @bind:set="MudarDetalheDoPedido" @bind:event="oninput"
+                              placeholder="Ex.: para a semana que vem, de manhã"></textarea>
                 </label>
                 @if (pf.Erro is { } pe) { <p class="chat-erro" role="alert">@pe</p> }
                 <div class="chat-pedido-acoes">
@@ -641,7 +641,7 @@ else
     private bool NoSistema => _conversa is { } c && ChatEquipeRegras.EhSistema(c);
 
     private int TotalNaoLidas => (_painel?.TotalNaoLidas ?? 0) + _pedidosNovos;
-    private string RotuloDaBola => TotalNaoLidas > 0 ? $"Abrir o chat da equipe — {TotalNaoLidas} não lidas" : "Abrir o chat da equipe";
+    private string RotuloDaBola => TotalNaoLidas > 0 ? $"Abrir o chat da equipe — {Plural.Contar(TotalNaoLidas, "não lida", "não lidas")}" : "Abrir o chat da equipe";
     private bool SomDesligado => _prefs.SilenciadoAte > DateTime.Now || (!_prefs.Direta && !_prefs.Mencao && !_prefs.Pedido);
     private bool PodeEnviar => !_enviando && _aberta is { SoLeitura: false }
         && (_texto.Trim().Length > 0 || _anexoPaciente is not null || _anexoDocumento is not null || _anexoArquivo is not null);
@@ -1021,7 +1021,7 @@ else
                     var novo = _pedidos.Where(p => p.Situacao == "Novo").MaxBy(p => p.CriadaEm ?? p.Inicio);
                     if (novo is not null && _modo == ModoChat.Fechado)
                         MostrarPrevia(new NovidadeChat(-novo.Id, ChatEquipeRegras.CanalRecepcao, "pedido da enfermagem", novo.Autora,
-                            $"Pedido #{novo.Id}: até {novo.Quantidade} atendimento(s) · {novo.Modalidade}", novo.CriadaEm ?? DateTime.Now, SomChat.Pedido));
+                            $"Pedido #{novo.Id}: até {Plural.Contar(novo.Quantidade, "atendimento", "atendimentos")} · {novo.Modalidade}", novo.CriadaEm ?? DateTime.Now, SomChat.Pedido));
                     await TocarAsync(ChatEquipeRegras.SomDoPedido(_prefs, DateTime.Now));
                 }
             }
@@ -1223,9 +1223,10 @@ else
         if (_buscando) _focarBusca = true;
     }
 
-    private async Task AoDigitarBuscaAsync(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private async Task AoDigitarBuscaAsync(string? termo)
     {
-        _termoBusca = e.Value?.ToString() ?? "";
+        _termoBusca = termo ?? "";
         _falhaBusca = null;
         var geracao = ++_geracaoBusca;
         if (ChatEquipeRegras.PalavrasDaBusca(_termoBusca).Count == 0) { _resultados = []; return; }
@@ -1294,9 +1295,9 @@ else
     }
 
     // ---------------------------------------------------------------- escrever
-    private async Task AoDigitarAsync(ChangeEventArgs e)
+    private async Task AoDigitarAsync(string? texto)
     {
-        _texto = e.Value?.ToString() ?? "";
+        _texto = texto ?? "";
         _erro = null;
         // A sugestão de @ sai das pessoas da conversa (vieram na abertura): nenhuma ida ao banco.
         var antes = _sugestoes;
@@ -1540,9 +1541,9 @@ else
         }
     }
 
-    private void MudarDetalheDoPedido(ChangeEventArgs e)
+    private void MudarDetalheDoPedido(string? detalhe)
     {
-        if (_pedido is not null) _pedido = _pedido with { Detalhe = e.Value?.ToString() ?? "" };
+        if (_pedido is not null) _pedido = _pedido with { Detalhe = detalhe ?? "" };
     }
 
     private async Task EnviarPedidoAsync()

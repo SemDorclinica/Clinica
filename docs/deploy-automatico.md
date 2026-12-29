@@ -201,3 +201,14 @@ outra credencial cifrada, inclusive a mistura das duas.
 - 🧑‍💻 **UX:** a clínica não fica sem banco por causa do disco do deploy.
 - 🛠️ **DX:** a regra é pura e tem teste (`test_regras_publicacao.py`); o aviso do workflow diz o que fazer.
 - 🤝 **CX:** um risco de produção a menos, sem custo de Actions.
+
+## `site_ref`: testar as telas de um PR do clinica-site na homologação (dez/2026)
+
+O Run workflow tem o campo `site_ref` (padrão `main`): branch, tag ou commit (inteiro ou abreviado) do clinica-site
+cujas telas do portal entram no pacote. **Só vale com `alvo=homologacao`**; com `producao` ou `site` e qualquer valor
+que não seja `main`, o workflow falha logo no início (`pronto`), dizendo o porquê. O Resumo do job registra o sha
+completo usado.
+
+- **UX**: quem testa vê na homologação as telas do PR antes do merge, sem esperar a main mudar.
+- **DX**: uma decisão num lugar só (passo "Versões do clinica-site"); o `needs.pronto.outputs.site` já alimentava os checkouts.
+- **CX**: a produção continua promovendo só o aceite da main; telas de PR nunca chegam a ela.

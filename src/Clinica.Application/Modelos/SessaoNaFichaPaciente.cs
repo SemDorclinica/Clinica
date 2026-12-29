@@ -4,13 +4,13 @@ using Clinica.Domain.Regras;
 
 namespace Clinica.Application.Modelos;
 
-/// <summary>Leitura da agenda: evolução, conclusão e guias são fatos independentes.</summary>
+/// <summary>Leitura da agenda: evolução e conclusão são fatos independentes. Sem guia desde dez/2026.</summary>
 public sealed record SessaoNaFichaPaciente(
     int AgendamentoId, DateTime DataHora, string? Profissional,
     ModalidadeAtendimento Modalidade, string? ModalidadeCodigo, string? EspecialidadeCodigo,
     StatusAgendamento Status, DateTime? Inicio, DateTime? Fim,
     int? AtendimentoId, string? NumeroAtendimento, DateTime? RealizadoEm,
-    DateTime? EstornadoEm, int? EvolucaoId, int Guias)
+    DateTime? EstornadoEm, int? EvolucaoId)
 {
     public string DataTexto => DataHora.ToString("dd/MM/yyyy HH:mm");
     public string ModalidadeTexto => CatalogoModalidades.NomeComEspecialidade(
@@ -29,8 +29,6 @@ public sealed record SessaoNaFichaPaciente(
         StatusAgendamento.Realizado => "Presença confirmada · registro em aberto",
         _ => "Agendada"
     };
-    public string GuiasTexto => EstornadoEm is not null ? "Atendimento estornado" : AtendimentoId is null
-        ? "Sem atendimento vinculado" : Guias == 0 ? "Nenhuma guia gerada" : $"{Guias} guia(s) gerada(s)";
     public string Protocolo => string.IsNullOrWhiteSpace(NumeroAtendimento)
         ? AtendimentoId is { } id ? $"Atendimento {id}" : "—" : NumeroAtendimento;
 }

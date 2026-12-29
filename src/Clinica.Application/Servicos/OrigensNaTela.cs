@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -59,6 +60,6 @@ public static class OrigensNaTela
     public static string Resumo(ResumoOrigemPacientes resumo)
         => resumo.TotalPacientes == 0
             ? "Nenhum paciente cadastrado ainda."
-            : $"{resumo.TotalPacientes} paciente(s) na base · {resumo.SemResposta} sem a pergunta respondida"
+            : $"{Plural.Contar(resumo.TotalPacientes, "paciente", "pacientes")} na base · {resumo.SemResposta} sem a pergunta respondida"
               + $" · estreias de {resumo.Inicio.ToString("dd/MM/yyyy", PtBr)} a {resumo.Fim.ToString("dd/MM/yyyy", PtBr)}";
 }

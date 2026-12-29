@@ -82,8 +82,20 @@ public class TotpTests
         Assert.False(AcessoAoPortal.PodeGestao(U(PerfilAcesso.Recepcao, ativo: false)));
         Assert.False(AcessoAoPortal.PodeGestao(U(PerfilAcesso.Recepcao, trocar: true)));
 
-        // Quem atende continua indo ao posto, e só ao posto.
-        foreach (var p in new[] { PerfilAcesso.Profissional, PerfilAcesso.Enfermagem, PerfilAcesso.Psicologia, PerfilAcesso.Financeiro, PerfilAcesso.Faturista })
+        // Médico e psicólogo (homologação, dez/2026): a gestão na área do Consultório, e o posto quando atendem.
+        foreach (var p in new[] { PerfilAcesso.Profissional, PerfilAcesso.Psicologia })
+        {
+            var u = U(p);
+            Assert.True(AcessoAoPortal.PodeGestao(u), p.ToString());
+            Assert.Equal(new AcessoAoPortal.GestaoDoPerfil("Clínico", "consultorio-meu-dia"), AcessoAoPortal.NaGestao(p));
+            Assert.Equal(["gestao"], AcessoAoPortal.Destinos(u, podePosto: false));
+            Assert.Equal(["posto", "gestao"], AcessoAoPortal.Destinos(u, podePosto: true));
+            Assert.False(AcessoAoPortal.PodeGestao(U(p, ativo: false)), p.ToString());
+            Assert.False(AcessoAoPortal.PodeGestao(U(p, trocar: true)), p.ToString());
+        }
+
+        // A enfermagem continua indo só ao posto ("Sessões de hoje"); financeiro e faturista só usam os apps.
+        foreach (var p in new[] { PerfilAcesso.Enfermagem, PerfilAcesso.Financeiro, PerfilAcesso.Faturista })
         {
             Assert.False(AcessoAoPortal.PodeGestao(U(p)), p.ToString());
             Assert.Null(AcessoAoPortal.NaGestao(p));

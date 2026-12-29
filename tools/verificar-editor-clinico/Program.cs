@@ -50,13 +50,11 @@ static class Program
         using var conn = new SqliteConnection("DataSource=:memory:");
         conn.Open();
         var options = new DbContextOptionsBuilder<ClinicaDbContext>().UseSqlite(conn).Options;
-        var dialogo = new DialogoTeste();
         var services = new ServiceCollection();
         // O último registro substitui a fábrica da aplicação. Toda operação usa somente
         // o SQLite em memória criado acima; a suíte de produção não é iniciada.
         services.AddClinica("Host=127.0.0.1;Database=nao_usado;Username=nao_usado");
         services.AddScoped(_ => new ClinicaDbContext(options));
-        services.AddSingleton<IDialogoService>(dialogo);
         services.AddSingleton<ISnackbarService, SnackbarService>();
         new ModuloClinico().Registrar(services);
         using var provider = services.BuildServiceProvider();
@@ -133,11 +131,3 @@ static class Program
     }
 }
 
-sealed class DialogoTeste : IDialogoService
-{
-    public int Perguntas; public string? Resposta;
-    public string? PerguntarTexto(string titulo, string pergunta, string? textoInicial = null, bool obrigatorio = true) { Perguntas++; return Resposta; }
-    public bool Confirmar(string titulo, string mensagem) => false;
-    public bool ConfirmarPerigo(string titulo, string mensagem) => false;
-    public void Aviso(string titulo, string mensagem) { }
-}

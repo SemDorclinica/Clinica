@@ -1,6 +1,7 @@
 using Clinica.Application.Abstracoes;
 using Clinica.Application.Modelos;
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -124,7 +125,7 @@ public sealed class MapaCorporalService
         {
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = novo ? "MapaCorporalRegistrado" : "MapaCorporalAlterado",
-            Detalhe = $"Sessão de {evolucao.Data:dd/MM/yyyy} — {pontos.Count} ponto(s)",
+            Detalhe = $"Sessão de {evolucao.Data:dd/MM/yyyy} — {Plural.Contar(pontos.Count, "ponto", "pontos")}",
             PacienteId = evolucao.PacienteId
         }, ct);
 
@@ -254,7 +255,7 @@ public sealed class MapaCorporalService
         {
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = "ProtocoloCorporalCriado",
-            Detalhe = $"{protocolo.Nome} — {protocolo.Pontos.Count} ponto(s)"
+            Detalhe = $"{protocolo.Nome} — {Plural.Contar(protocolo.Pontos.Count, "ponto", "pontos")}"
                       + (daClinica ? " (protocolo da clínica)" : string.Empty),
             PacienteId = pacienteId
         }, ct);

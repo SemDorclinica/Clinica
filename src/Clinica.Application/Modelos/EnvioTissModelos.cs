@@ -1,4 +1,5 @@
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -84,8 +85,8 @@ public sealed record BaixaDasGuiasEnviadas(IReadOnlyList<BaixaDeGuiaEnviada> Gui
     public string Resumo => Guias.Count == 0
         ? "Não há guia recebida pela operadora aguardando baixa neste envio."
         : Falhas.Count == 0
-            ? $"{Baixadas} guia(s) baixada(s)."
-            : $"{Baixadas} guia(s) baixada(s); {Falhas.Count} NÃO: " + string.Join(" ", Falhas.Select(f => $"[{f.CodigoId}] {f.Falha}"));
+            ? $"{Plural.Contar(Baixadas, "guia baixada", "guias baixadas")}."
+            : $"{Plural.Contar(Baixadas, "guia baixada", "guias baixadas")}; {Falhas.Count} NÃO: " + string.Join(" ", Falhas.Select(f => $"[{f.CodigoId}] {f.Falha}"));
 }
 
 /// <summary>O que a operadora disse de UMA guia do lote, na resposta do envio ou do status.</summary>
@@ -125,7 +126,7 @@ public sealed record ConferenciaDeEnvioTiss
     /// <summary>Tudo numa frase só, para quem não mostra por linha.</summary>
     public string Resumo => Impedimento
         ?? (PorGuia.Count == 0 ? "O lote pode ser enviado."
-            : $"{PorGuia.Count} guia(s) não podem ir neste envio: " + string.Join(" ", PorGuia.Select(p => $"[{p.Key}] {p.Value}")));
+            : $"{Plural.Contar(PorGuia.Count, "guia não pode", "guias não podem")} ir neste envio: " + string.Join(" ", PorGuia.Select(p => $"[{p.Key}] {p.Value}")));
 }
 
 /// <summary>

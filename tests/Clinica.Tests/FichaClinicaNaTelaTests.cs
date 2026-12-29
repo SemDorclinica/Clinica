@@ -21,7 +21,7 @@ public class FichaClinicaNaTelaTests
     {
         FichaClinicaNaTela.ResumoProblemas(0, 0, incluindoEncerrados: false).Should().StartWith("Nenhum problema ATIVO");
         FichaClinicaNaTela.ResumoProblemas(0, 0, incluindoEncerrados: true).Should().Be("Nenhum problema registrado para este paciente.");
-        FichaClinicaNaTela.ResumoProblemas(3, 1, false).Should().Be("3 linha(s), 1 com alerta de atendimento.");
+        FichaClinicaNaTela.ResumoProblemas(3, 1, false).Should().Be("3 linhas, 1 com alerta de atendimento.");
     }
 
     [Fact]

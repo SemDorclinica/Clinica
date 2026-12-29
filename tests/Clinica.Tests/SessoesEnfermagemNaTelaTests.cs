@@ -24,7 +24,7 @@ public class SessoesEnfermagemNaTelaTests
     [Fact]
     public void Resumo_diz_quando_ha_proxima_pagina()
     {
-        Assert.Equal("Página 1 · 12 sessão(ões)", SessoesEnfermagemNaTela.Resumo(0, 12, false));
+        Assert.Equal("Página 1 · 12 sessões", SessoesEnfermagemNaTela.Resumo(0, 12, false));
         Assert.Contains("há mais", SessoesEnfermagemNaTela.Resumo(1, 50, true));
     }
 }

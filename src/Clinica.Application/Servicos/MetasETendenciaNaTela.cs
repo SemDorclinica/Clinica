@@ -179,7 +179,7 @@ public static class MetasNaTela
                 var (situacao, tom) = Situacao(a, futuro, apuracaoFalhou, emCurso);
                 string? nota = m.Indicador == IndicadorMeta.Ocupacao && m.ProfissionalId is not null
                     ? "A ocupação apurada é a da clínica inteira — o horário de atendimento não se recorta por pessoa."
-                    : null;
+                    : NotaSemPreco(a);
 
                 return new LinhaMetaNaTela(
                     m.Id, m.Ano, m.Mes, m.Indicador, m.Valor,
@@ -196,6 +196,14 @@ public static class MetasNaTela
             })
             .ToList();
     }
+
+    /// <summary>
+    /// Na meta de produção, os atendimentos sem preço (guia sem preço na tabela, particular sem nada no balcão) não somam o que falta — e a linha diz quantas, para a
+    /// meta não parecer mais longe do que está sem motivo. Nula quando todas têm preço.
+    /// </summary>
+    public static string? NotaSemPreco(MetaApurada? a)
+        => a is not { Indicador: IndicadorMeta.Faturamento, SemPreco: > 0 } ? null
+           : a.SemPreco == 1 ? "1 atendimento sem preço, fora da conta" : $"{a.SemPreco} atendimentos sem preço, fora da conta";
 
     private static (string Texto, TomDaMeta Tom) Situacao(MetaApurada? a, bool futuro, bool falhou, bool emCurso)
     {
@@ -240,6 +248,17 @@ public static class MetasNaTela
 public static class TendenciaNaTela
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
+    /// <summary>
+    /// O que "Sessões no período" conta. Desde 21/12/2026 é a regra única da gestão (NumerosDaDirecao.Sessoes): os
+    /// atendimentos com presença confirmada. Até então esta tela contava horários da agenda e divergia da Visão geral.
+    /// </summary>
+    public const string NotaDasSessoes = "Atendimentos com presença confirmada: falta e cancelamento não contam";
+
+    /// <inheritdoc cref="NotaDasSessoes"/>
+    public const string DicaDasSessoes =
+        "Atendimentos com presença confirmada, com ou sem horário na agenda. É o mesmo número da Visão geral, do "
+        + "Resultado do mês, das metas e do Repasse.";
 
     /// <summary>
     /// QUEM PODE LER. Sessões é contagem — lê quem vê os indicadores, o financeiro ou o

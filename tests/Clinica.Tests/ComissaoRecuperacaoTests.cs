@@ -53,6 +53,11 @@ public sealed class ComissaoRecuperacaoTests : IDisposable
         return Assert.Single(await acompanhamento.ListarAsync(gestora.Id));
     }
 
+    /// <summary>O contato da atendente pela conversa do WhatsApp: é ele que a torna responsável pelo caso.</summary>
+    private Task ContatarAsync(LinhaAcompanhamento caso)
+        => acompanhamento.AtualizarAsync(recepcao.Id, caso.Id, new(Guid.NewGuid(), caso.Versao, recepcao.Id, Hoje.AddDays(2),
+            EtapaAcompanhamento.SemResposta, CanalContato.WhatsApp, ""));
+
     /// <summary>A volta pelo motor de regras de verdade: a sessão é realizada e a guia nasce.</summary>
     private async Task<Atendimento> VoltaAsync(int dias = 0)
         => (await new AtendimentoService(repo).LancarAsync(paciente.Id, Hoje.AddDays(dias), ModalidadeAtendimento.AcupunturaComEletro)).Atendimento;
@@ -61,10 +66,10 @@ public sealed class ComissaoRecuperacaoTests : IDisposable
         => comissao.SalvarRegraAsync(new RegraComissaoRecuperacao { Valor = valor, Tipo = tipo, VigenteDe = Hoje.AddDays(-30) }, gestora.Login);
 
     [Fact]
-    public async Task Fluxo_completo_assumir_voltar_guia_e_validar_com_o_valor_copiado()
+    public async Task Fluxo_completo_contatar_voltar_guia_e_validar_com_o_valor_copiado()
     {
         var caso = await CasoAsync();
-        await acompanhamento.AssumirAsync(recepcao.Id, caso.Id, caso.Versao);
+        await ContatarAsync(caso);
         var volta = await VoltaAsync();
 
         var linha = Assert.Single(await comissao.ApurarAsync(Hoje, Hoje));
@@ -92,7 +97,7 @@ public sealed class ComissaoRecuperacaoTests : IDisposable
     public async Task Quem_recebe_nao_valida_a_propria_comissao()
     {
         var caso = await CasoAsync();
-        await acompanhamento.AssumirAsync(recepcao.Id, caso.Id, caso.Versao);
+        await ContatarAsync(caso);
         var volta = await VoltaAsync();
         await RegraAsync(30m);
         var erro = await Assert.ThrowsAsync<InvalidOperationException>(() => comissao.ValidarAsync([volta.Id], recepcao.Login));
@@ -101,18 +106,32 @@ public sealed class ComissaoRecuperacaoTests : IDisposable
     }
 
     [Fact]
-    public async Task Voltou_sem_ninguem_ter_assumido_nao_e_recuperacao_de_ninguem()
+    public async Task Voltou_sem_contato_de_ninguem_nao_e_recuperacao_de_ninguem()
     {
         await CasoAsync();
         await VoltaAsync();
         Assert.Empty(await comissao.ApurarAsync(Hoje, Hoje));
     }
 
+    /// <summary>O "Assumir" saiu com a Fila 360 (dez/2026); o que já foi assumido por ela continua valendo na comissão.</summary>
+    [Fact]
+    public async Task Caso_assumido_pela_antiga_Fila_360_continua_contando()
+    {
+        var caso = await CasoAsync();
+        db.ContatosAcompanhamento.Add(new ContatoAcompanhamento { AcompanhamentoPacienteId = caso.Id, Idempotencia = Guid.NewGuid(), Em = DateTime.Now,
+            Operador = recepcao.Login, Resultado = "Assumiu o acompanhamento", ResponsavelId = recepcao.Id });
+        await db.SaveChangesAsync();
+        await VoltaAsync();
+        var linha = Assert.Single(await comissao.ApurarAsync(Hoje, Hoje));
+        Assert.Equal(recepcao.Id, linha.UsuarioId);
+        Assert.False(linha.TeveContato);
+    }
+
     [Fact]
     public async Task So_a_primeira_volta_fecha_o_fluxo_a_segunda_ja_e_tratamento()
     {
         var caso = await CasoAsync();
-        await acompanhamento.AssumirAsync(recepcao.Id, caso.Id, caso.Versao);
+        await ContatarAsync(caso);
         var primeira = await VoltaAsync();
         await VoltaAsync(dias: 7);
         var linha = Assert.Single(await comissao.ApurarAsync(Hoje, Hoje.AddDays(10)));
@@ -123,7 +142,7 @@ public sealed class ComissaoRecuperacaoTests : IDisposable
     public async Task Recusar_exige_motivo_e_desfazer_devolve_a_verificacao_sem_apagar()
     {
         var caso = await CasoAsync();
-        await acompanhamento.AssumirAsync(recepcao.Id, caso.Id, caso.Versao);
+        await ContatarAsync(caso);
         var volta = await VoltaAsync();
         await RegraAsync(30m);
         await Assert.ThrowsAsync<InvalidOperationException>(() => comissao.RecusarAsync(volta.Id, "", gestora.Login));
@@ -143,7 +162,7 @@ public sealed class ComissaoRecuperacaoTests : IDisposable
     public async Task Sessao_estornada_sem_decisao_sai_e_validada_aparece_para_rever()
     {
         var caso = await CasoAsync();
-        await acompanhamento.AssumirAsync(recepcao.Id, caso.Id, caso.Versao);
+        await ContatarAsync(caso);
         var volta = await VoltaAsync();
         await RegraAsync(30m);
         await comissao.ValidarAsync([volta.Id], gestora.Login);

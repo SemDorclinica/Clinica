@@ -957,6 +957,7 @@ public sealed class FilaTissService
                 : !string.Equals(convenioDaGuia, convenio, StringComparison.OrdinalIgnoreCase)
                     ? $"Esta guia é de outro convênio ({convenioDaGuia ?? "não identificado"}): um envio leva guias de um convênio só."
                 : codigo.GuiaAns is null ? "Confira a guia no padrão ANS antes de enviar: esta ainda não foi conferida."
+                : TissExportService.RecusaDoCodigoDaEletro(codigo) is { } codigoInvalido ? codigoInvalido
                 : emOutroEnvio is not null ? FraseDeOutroEnvio(emOutroEnvio)
                 : emDuvida && !declarada ? FilaTiss.RecusaSemConferenciaNoPortal
                 : null;

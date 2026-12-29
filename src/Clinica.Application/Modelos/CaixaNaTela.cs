@@ -17,6 +17,18 @@ public static class CaixaNaTela
         + "O resultado do mês não é o saldo da conta bancária — confira os créditos no extrato.";
 
     /// <summary>
+    /// O recorte do Caixa: o mês escolhido no seletor ou só HOJE (Gerente v2, a aba "Caixa do
+    /// dia"). O dia usa a MESMA data do caixa (<see cref="DataDoCaixa"/>) pelo mesmo filtro do
+    /// repositório — hoje é um período de um dia, não uma regra nova.
+    /// </summary>
+    public static PeriodoDoCaixa Periodo(DateOnly mes, bool soHoje, DateOnly hoje)
+    {
+        if (soHoje) return new PeriodoDoCaixa(hoje, hoje, true);
+        var inicio = new DateOnly(mes.Year, mes.Month, 1);
+        return new PeriodoDoCaixa(inicio, inicio.AddMonths(1).AddDays(-1), false);
+    }
+
+    /// <summary>
     /// A data que põe o lançamento no mês do Caixa — a MESMA do filtro do repositório e do
     /// Fluxo (<see cref="LancamentoDatado.DataDoFluxo"/>): realizado pelo pagamento, previsto
     /// pelo vencimento, cancelado pela competência. A linha mostrava a competência: o repasse
@@ -71,4 +83,24 @@ public static class CaixaNaTela
         if (l.DataPagamento is { } p) partes.Add($"pagamento {p.ToString("dd/MM/yyyy", PtBr)}");
         return string.Join(" · ", partes);
     }
+}
+
+/// <summary>O período que o Caixa soma e lista, e as palavras que mudam com ele.</summary>
+public sealed record PeriodoDoCaixa(DateOnly Inicio, DateOnly Fim, bool SoHoje)
+{
+    public string Titulo => SoHoje ? "Caixa de hoje" : "Caixa do mês";
+
+    public string Subtitulo => SoHoje
+        ? "O que entrou e saiu hoje: o realizado pela data do pagamento, o previsto pelo vencimento."
+        : CaixaNaTela.Subtitulo;
+
+    /// <summary>"do mês" ou "de hoje" — o fim do rótulo dos cartões ("Resultado do mês").</summary>
+    public string DoPeriodo => SoHoje ? "de hoje" : "do mês";
+
+    /// <summary>"no mês" ou "hoje" — o fim da nota dos cartões ("Despesas realizadas no mês").</summary>
+    public string NoPeriodo => SoHoje ? "hoje" : "no mês";
+
+    public string NomeDoCsv => SoHoje
+        ? $"caixa-{Inicio.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.csv"
+        : $"caixa-{Inicio.ToString("yyyy-MM", CultureInfo.InvariantCulture)}.csv";
 }

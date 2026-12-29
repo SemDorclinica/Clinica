@@ -2,6 +2,7 @@ using System.Globalization;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -32,6 +33,18 @@ public sealed record PermissaoNaTela(Permissao Valor, string Rotulo, string Expl
 
 /// <summary>As caixinhas de um ASSUNTO, na ordem em que o assunto aparece no enum.</summary>
 public sealed record GrupoDePermissoes(string Assunto, IReadOnlyList<PermissaoNaTela> Itens);
+
+/// <summary>
+/// Quanto de um ASSUNTO o padrão de um perfil alcança: <paramref name="Tem"/> das
+/// <paramref name="Total"/> permissões, e quais (<paramref name="Detalhe"/>, para a dica).
+/// </summary>
+public sealed record AlcanceDoPerfil(string Assunto, int Tem, int Total, string Detalhe)
+{
+    public string Rotulo => Tem == 0 ? "—" : Tem == Total ? "Tudo" : $"{Tem} de {Total}";
+}
+
+/// <summary>Uma linha do mapa "o que cada perfil pode": o perfil e o alcance dele em cada assunto.</summary>
+public sealed record PerfilNaTela(PerfilAcesso Perfil, string Nome, IReadOnlyList<AlcanceDoPerfil> Alcances);
 
 /// <summary>Um profissional no seletor de vínculo. <c>Id</c> nulo é "— nenhum —".</summary>
 public sealed record OpcaoDeVinculo(int? Id, string Nome, string? EspecialidadeCodigo);
@@ -127,9 +140,9 @@ public static class AcessosNaTela
     public static string Ajustes(int liberadas, int tiradas) => (liberadas, tiradas) switch
     {
         (0, 0) => "padrão do perfil",
-        (_, 0) => $"{liberadas} liberada(s) à mão",
-        (0, _) => $"{tiradas} tirada(s) à mão",
-        _ => $"{liberadas} liberada(s) · {tiradas} tirada(s) à mão"
+        (_, 0) => $"{Plural.Contar(liberadas, "liberada", "liberadas")} à mão",
+        (0, _) => $"{Plural.Contar(tiradas, "tirada", "tiradas")} à mão",
+        _ => $"{Plural.Contar(liberadas, "liberada", "liberadas")} · {Plural.Contar(tiradas, "tirada", "tiradas")} à mão"
     };
 
     public static ResumoDeAcessos Resumo(IReadOnlyCollection<UsuarioSistema> usuarios) => new(
@@ -160,6 +173,30 @@ public static class AcessosNaTela
             .GroupBy(x => x.Assunto)
             .Select(g => new GrupoDePermissoes(g.Key, g.Select(x => x.Item).ToList()))
             .ToList();
+
+    /// <summary>
+    /// "Quem pode o quê", por PERFIL: o padrão de cada um, assunto por assunto, na mesma
+    /// ordem e com os mesmos assuntos do formulário (<see cref="Grupos"/>). É o padrão — o
+    /// ajuste à mão de uma pessoa aparece na linha dela, não aqui.
+    /// </summary>
+    public static IReadOnlyList<PerfilNaTela> MapaDosPerfis()
+    {
+        var grupos = Grupos();
+        return Enum.GetValues<PerfilAcesso>()
+            .Select(perfil =>
+            {
+                var padrao = PerfisAcesso.Padrao(perfil);
+                return new PerfilNaTela(perfil, PerfisAcesso.Rotular(perfil), grupos
+                    .Select(g =>
+                    {
+                        var tem = g.Itens.Where(i => Tem(padrao, i.Valor)).Select(i => i.Rotulo).ToList();
+                        return new AlcanceDoPerfil(g.Assunto, tem.Count, g.Itens.Count,
+                            tem.Count == 0 ? "Nada deste assunto." : string.Join(" · ", tem));
+                    })
+                    .ToList());
+            })
+            .ToList();
+    }
 
     /// <summary>
     /// De onde veio a decisão — "isto é o padrão da função ou alguém mexeu?", a pergunta da
@@ -204,9 +241,9 @@ public static class AcessosNaTela
         return (liberadas, tiradas) switch
         {
             (0, 0) => $"Exatamente o padrão de {rotulo} — nada foi mexido à mão.",
-            (_, 0) => $"{liberadas} permissão(ões) LIBERADA(S) além do padrão de {rotulo}.",
-            (0, _) => $"{tiradas} permissão(ões) TIRADA(S) do padrão de {rotulo}.",
-            _ => $"{liberadas} liberada(s) e {tiradas} tirada(s) em relação ao padrão de {rotulo}."
+            (_, 0) => $"{Plural.Contar(liberadas, "permissão LIBERADA", "permissões LIBERADAS")} além do padrão de {rotulo}.",
+            (0, _) => $"{Plural.Contar(tiradas, "permissão TIRADA", "permissões TIRADAS")} do padrão de {rotulo}.",
+            _ => $"{Plural.Contar(liberadas, "liberada", "liberadas")} e {Plural.Contar(tiradas, "tirada", "tiradas")} em relação ao padrão de {rotulo}."
         };
     }
 

@@ -208,7 +208,7 @@ public class ImportacaoAnexosSmartClinicTests : IDisposable
 
         var trilha = await _db.Set<EventoAuditoria>().AsNoTracking().ToListAsync();
         trilha.Count(e => e.Acao == "AnexoFichaImportado").Should().Be(1, "uma linha por LOTE, não por arquivo");
-        trilha.Should().ContainSingle(e => e.Acao == "ImportacaoAnexosSmartClinic" && e.Detalhe!.Contains("3 importado(s)"));
+        trilha.Should().ContainSingle(e => e.Acao == "ImportacaoAnexosSmartClinic" && e.Detalhe!.Contains("3 importados"));
     }
 
     [Fact]

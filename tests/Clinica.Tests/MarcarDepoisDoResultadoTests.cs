@@ -124,6 +124,44 @@ public sealed class MarcarDepoisDoResultadoTests : IClassFixture<BancoDasTelas>,
         Assert.False(tela.Find("fieldset.ra-travado").HasAttribute("disabled"));
     }
 
+    /// <summary>
+    /// D60 e D61 (homologação 19/12/2026, F10.3): com o Marcar já aberto, o horário de hoje foi cancelado noutra
+    /// aba e a pessoa clicou numa vaga da Grade. A lista "Com horário hoje" seguia com o cancelado (a leitura da
+    /// abertura), e a linha "Para … com …" da vaga não aparecia.
+    /// </summary>
+    [Fact]
+    public void A_vaga_da_grade_com_o_Marcar_aberto_rele_a_lista_de_hoje_e_diz_de_que_vaga_se_trata()
+    {
+        var (prof, ana, _) = Semear("Hoje");
+        int horarioDeHoje;
+        using (var db = Db())
+        {
+            var a = new Agendamento { PacienteId = ana.Id, ProfissionalId = prof.Id, DataHora = DateTime.Today.AddHours(23).AddMinutes(30),
+                ModalidadePrevista = ModalidadeAtendimento.BsvApenas };
+            db.Add(a);
+            db.SaveChanges();
+            horarioDeHoje = a.Id;
+        }
+        var janelas = new JanelasDeTeste();
+        var sinal = new SinalDeVolta();
+        using var ctx = Contexto(janelas);
+        var tela = Abrir(ctx, sinal);
+        Esperar(() => tela.FindAll(".quem-linha").Any(l => l.TextContent.Contains(ana.Nome)));
+
+        using (var db = Db())
+        {
+            db.Agendamentos.Single(x => x.Id == horarioDeHoje).Status = StatusAgendamento.Cancelado;
+            db.SaveChanges();
+        }
+        var vaga = DiaDeAtendimento(263).AddHours(11);
+        janelas.Pedido = new PedidoDoAtendimento(vaga, prof.Id, null);
+        tela.InvokeAsync(sinal.Avisar);
+
+        Esperar(() => !tela.FindAll(".quem-linha").Any(l => l.TextContent.Contains(ana.Nome)));
+        Esperar(() => Texto(tela).Contains($"com {prof.NomeCurto}.") || Texto(tela).Contains($"com {prof.Nome}."));
+        Assert.Contains($"às {vaga:HH:mm}", Texto(tela));
+    }
+
     // ==================== ajudantes ====================
 
     private static IRenderedFragment Abrir(TestContext ctx, SinalDeVolta sinal)

@@ -93,7 +93,7 @@ public class TaxasEExtratoNaTelaTests : IDisposable
         var frase = TaxasEImpostosNaTela.OrigemDaCarga([T("IRRF", 1.5m, "UnimedPadrao")], 6m, Hoje);
 
         frase.Should().Contain("vale a alíquota única");
-        frase.Should().Contain("retenção(ões) de convênio");
+        frase.Should().Contain("1 retenção de convênio vigente vale só para");
         frase.Should().NotContain("desligada");
     }
 
@@ -260,7 +260,7 @@ public class TaxasEExtratoNaTelaTests : IDisposable
             [Item(9, 80m)], new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 14), "123");
 
         ExtratoDoBancoNaTela.Resumo(r).Should().Be(
-            "2 linha(s) no extrato · 1 já casam · 1 pedem atenção · 1 no sistema sem correspondência no banco · período de 01/09/2026 a 14/09/2026");
+            "2 linhas no extrato · 1 já casa · 1 pede atenção · 1 no sistema sem correspondência no banco · período de 01/09/2026 a 14/09/2026");
         ExtratoDoBancoNaTela.Resumo(new ResultadoConciliacao([], [], null, null, null))
             .Should().Contain("não tem nenhuma transação");
     }

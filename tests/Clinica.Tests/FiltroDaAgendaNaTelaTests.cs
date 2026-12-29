@@ -33,13 +33,13 @@ public class FiltroDaAgendaNaTelaTests
         Assert.Equal(1, r.Situacoes.Single(s => s.Chave == "pendente").Contagem);
         Assert.True(r.Situacoes.Single(s => s.Chave == "atendido").Marcada);
         Assert.Equal(1, r.Visiveis);
-        Assert.Equal("1 de 3 horário(s) com o filtro", r.Resumo);
+        Assert.Equal("1 de 3 horários com o filtro", r.Resumo);
     }
 
     [Fact]
     public void Sem_filtro_o_resumo_conta_o_periodo_e_sem_horario_nao_diz_nada()
     {
-        Assert.Equal("3 horário(s) no período", FiltroDaAgendaNaTela.Recortar(Itens, new()).Resumo);
+        Assert.Equal("3 horários no período", FiltroDaAgendaNaTela.Recortar(Itens, new()).Resumo);
         Assert.Equal(string.Empty, FiltroDaAgendaNaTela.Recortar([], new()).Resumo);
     }
 

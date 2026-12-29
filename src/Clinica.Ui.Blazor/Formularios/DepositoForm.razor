@@ -1,0 +1,65 @@
+@*
+  "Caiu": confirmar que o depósito da maquininha entrou (Contas a pagar/receber, dez/2026). A pergunta é uma só, em que
+  dia caiu; nasce no dia previsto, ou hoje quando o previsto ainda não chegou. Quem grava é o RecebiveisService, o mesmo
+  dos Recebíveis.
+*@
+@using Clinica.Application.Modelos
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="@($"Depósito da {Deposito.Adquirente}")" Subtitulo="@RecebiveisNaTela.DetalheDoEsperado(Deposito, Hoje)" Largura="pequeno" AoFechar="AoFechar">
+    <ChildContent>
+        <dl class="pares">
+            <dt>Vendas no cartão</dt><dd>@Formato.Dinheiro(Deposito.Bruto)</dd>
+            <dt>Taxa da maquininha</dt><dd>@Formato.Dinheiro(Deposito.Taxa)</dd>
+            <dt>Deve cair</dt><dd>@Formato.Dinheiro(Deposito.Liquido)</dd>
+        </dl>
+        <Campo Rotulo="Caiu em" Obrigatorio="true" Dica="O dia em que o dinheiro entrou, não o dia de hoje.">
+            <input type="date" class="campo" @bind="_dia" />
+        </Campo>
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" @onclick="ConfirmarAsync" disabled="@(_ocupado || !PodeEditar)"
+                title="@(PodeEditar ? null : "Seu acesso não permite confirmar depósito.")">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : $"Caiu {Formato.Dinheiro(Deposito.Liquido)}")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public DepositoEsperado Deposito { get; set; } = default!;
+    [Parameter] public EventCallback AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private DateOnly? _dia;
+    private string? _mensagem;
+    private bool _ocupado;
+
+    private static DateOnly Hoje => DateOnly.FromDateTime(DateTime.Today);
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+
+    protected override void OnInitialized() => _dia = Deposito.Previsao <= Hoje ? Deposito.Previsao : Hoje;
+
+    private async Task ConfirmarAsync()
+    {
+        if (_ocupado) return;
+        _mensagem = RecebiveisNaTela.ConferirDataDoCredito(_dia);
+        if (_mensagem is not null || _dia is not { } dia) return;
+        try
+        {
+            _ocupado = true;
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "confirmar depósito do cartão");
+            using var escopo = Escopos.CreateScope();
+            await escopo.ServiceProvider.GetRequiredService<RecebiveisService>()
+                .ConfirmarAsync(Deposito.LancamentoIds, dia, SessaoUsuario.Atual.Operador, parcelaIds: Deposito.ParcelaIds);
+            await AoConcluir.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — depósito não pôde ser confirmado", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _ocupado = false; }
+    }
+}

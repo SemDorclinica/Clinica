@@ -3407,6 +3407,114 @@ namespace Clinica.Infrastructure.Migrations
                     b.ToTable("FechamentosCaixa");
                 });
 
+            modelBuilder.Entity("Clinica.Domain.Entities.FechamentoDoMes", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("AReceber")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<decimal>("Entrou")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<DateTime>("FechadoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("FechadoPor")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<decimal>("Glosas")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<DateOnly>("Mes")
+                        .HasColumnType("date");
+
+                    b.Property<string>("MotivoReabertura")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Pendencias")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReabertoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("ReabertoPor")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<decimal>("Saiu")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<decimal>("TaxasDoCartao")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Mes")
+                        .IsUnique()
+                        .HasFilter("\"ReabertoEm\" IS NULL");
+
+                    b.ToTable("FechamentosDoMes");
+                });
+
+            modelBuilder.Entity("Clinica.Domain.Entities.GlosaDoConvenioNoMes", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ConvenioCodigo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("CriadaEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("CriadaPor")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTime?>("DesfeitaEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("DesfeitaPor")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateOnly>("Mes")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Mes");
+
+                    b.ToTable("GlosasDoConvenioNoMes");
+                });
+
             modelBuilder.Entity("Clinica.Domain.Entities.GuiaTissConsulta", b =>
                 {
                     b.Property<int>("CodigoId")
@@ -3995,6 +4103,58 @@ namespace Clinica.Infrastructure.Migrations
                     b.HasIndex("RepasseFechamentoId");
 
                     b.ToTable("ItensRepasse", (string)null);
+                });
+
+            modelBuilder.Entity("Clinica.Domain.Entities.ItemRepasseApurado", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AtendimentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Base")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<DateTime?>("CanceladoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Chave")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int?>("CodigoFaturamentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("DataAtendimento")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("LancamentoFinanceiroId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RepasseApuradoId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AtendimentoId");
+
+                    b.HasIndex("Chave")
+                        .IsUnique()
+                        .HasFilter("\"CanceladoEm\" IS NULL");
+
+                    b.HasIndex("RepasseApuradoId");
+
+                    b.ToTable("ItensRepasseApurado", (string)null);
                 });
 
             modelBuilder.Entity("Clinica.Domain.Entities.LancamentoFinanceiro", b =>
@@ -6744,6 +6904,10 @@ namespace Clinica.Infrastructure.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<string>("EspecialidadeCodigo")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<string>("ModalidadeCodigo")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -8929,6 +9093,17 @@ namespace Clinica.Infrastructure.Migrations
                     b.Navigation("Fechamento");
                 });
 
+            modelBuilder.Entity("Clinica.Domain.Entities.ItemRepasseApurado", b =>
+                {
+                    b.HasOne("Clinica.Domain.Entities.RepasseApurado", "Apuracao")
+                        .WithMany("Itens")
+                        .HasForeignKey("RepasseApuradoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Apuracao");
+                });
+
             modelBuilder.Entity("Clinica.Domain.Entities.LancamentoFinanceiro", b =>
                 {
                     b.HasOne("Clinica.Domain.Entities.Agendamento", "Agendamento")
@@ -9793,6 +9968,11 @@ namespace Clinica.Infrastructure.Migrations
             modelBuilder.Entity("Clinica.Domain.Entities.ProtocoloCorporal", b =>
                 {
                     b.Navigation("Pontos");
+                });
+
+            modelBuilder.Entity("Clinica.Domain.Entities.RepasseApurado", b =>
+                {
+                    b.Navigation("Itens");
                 });
 
             modelBuilder.Entity("Clinica.Domain.Entities.RepasseFechamento", b =>

@@ -1,5 +1,6 @@
 using Clinica.Domain;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -52,7 +53,7 @@ public sealed record StatusConsultaPaciente(
             : "Consulta vencida (sem data de vencimento) — renove antes de faturar.")
         : DiasParaVencer == 0
             ? $"A consulta vence hoje ({Vencimento:dd/MM/yyyy}) — dá para renovar agora."
-            : $"A consulta vence em {DiasParaVencer} dia(s) ({Vencimento:dd/MM/yyyy}) — dá para renovar agora.";
+            : $"A consulta vence em {Plural.Contar(DiasParaVencer ?? 0, "dia", "dias")} ({Vencimento:dd/MM/yyyy}) — dá para renovar agora.";
 
     /// <summary>Selo curto do cartão da agenda, onde não cabe a frase inteira.</summary>
     public string? SeloRenovacao => !ARenovar ? null : Vencida

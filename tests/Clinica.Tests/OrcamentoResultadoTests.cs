@@ -292,6 +292,20 @@ public class OrcamentoResultadoTests : IDisposable
             .WithMessage("*por que a contagem não bateu*");
     }
 
+    [Fact]
+    public async Task D25_contagem_que_bate_sem_motivo_nao_registra_nada_e_nao_e_recusada()
+    {
+        var itemId = await ItemAsync();
+        await _estoque.EntrarAsync(itemId, 40m, 1m, Hoje);
+
+        (await _estoque.ContagemBateAsync(itemId, 40m)).Should().BeTrue();
+        (await _estoque.ContagemBateAsync(itemId, 39m)).Should().BeFalse();
+        var movimento = await _estoque.AjustarInventarioAsync(itemId, 40m, "");
+
+        movimento.Should().BeNull();
+        (await _estoque.MovimentosAsync(itemId)).Should().ContainSingle();
+    }
+
     public void Dispose()
     {
         _db.Dispose();

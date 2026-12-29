@@ -1,7 +1,7 @@
 @*
   FICHA DO PACIENTE (out/2026: migrada da PacienteView/PacienteCapaView/AnamneseView WPF). Quatro
   abas: "Dados e alertas" (o cadastro de leitura e a LISTA DE PROBLEMAS), "Anamnese" (colher,
-  revisar com motivo opcional, versões guardadas), "Sessões e guias" (as sessões da agenda,
+  revisar com motivo opcional, versões guardadas), "Sessões" (as sessões da agenda,
   paginadas) e "Cadastro e convênio" (as abas administrativas — FichaAdministrativa). O que a
   seção afirma mora em FichaClinicaNaTela (Application, com teste).
 
@@ -17,7 +17,7 @@
     @if (VeProntuario)
     {
         <button type="button" role="tab" aria-selected="@Sel(1)" @onclick="() => _aba = 1">Anamnese</button>
-        <button type="button" role="tab" aria-selected="@Sel(2)" @onclick="() => _aba = 2">Sessões e guias</button>
+        <button type="button" role="tab" aria-selected="@Sel(2)" @onclick="() => _aba = 2">Sessões</button>
     }
     @if (Pode(Permissao.VerFichaPaciente))
     {

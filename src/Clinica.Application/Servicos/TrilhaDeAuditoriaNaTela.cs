@@ -118,8 +118,7 @@ public static class TrilhaDeAuditoriaNaTela
     public static ResumoDaTrilha Resumo(ResumoAuditoria r, int eventosLidos, int limite)
     {
         var noLimite = eventosLidos >= limite;
-        // O "o que fazer" mora no aviso logo abaixo; a frase só diz o que está na lista (antes as duas
-        // repetiam o mesmo pedido — homologação dez/2026).
+        // O "o que fazer" é da tela, na mesma faixa; a frase só diz o que está na lista (homologação dez/2026).
         var texto = r.Vazio
             ? "Nenhum evento no filtro atual."
             : noLimite
@@ -171,6 +170,8 @@ public static class TrilhaDeAuditoriaNaTela
         ["NaoConformidade"] = "Não conformidade",
         ["NaoConformidadeReaberta"] = "Não conformidade reaberta",
         ["GlosaRecuperada"] = "Glosa recuperada",
+        ["GlosaDoConvenioMarcada"] = "Glosa do convênio marcada",
+        ["GlosaDoConvenioDesfeita"] = "Glosa do convênio desfeita",
         ["GestaoWebEntrou"] = "Entrou na gestão web",
         ["GestaoWebSaiu"] = "Saiu da gestão web",
         ["TabletEntrada"] = "Entrou no portal do tablet",
@@ -190,6 +191,14 @@ public static class TrilhaDeAuditoriaNaTela
         ["impressao"] = "impressão", ["atualizacao"] = "atualização", ["criacao"] = "criação", ["gestao"] = "gestão",
         ["prescricao"] = "prescrição", ["evolucao"] = "evolução", ["avaliacao"] = "avaliação", ["clinico"] = "clínico",
         ["clinica"] = "clínica", ["historico"] = "histórico", ["medico"] = "médico", ["agendamento"] = "agendamento",
+        // D50 (homologação do PR 108): os códigos de ação que ainda saíam sem acento.
+        ["automatica"] = "automática", ["beneficiario"] = "beneficiário", ["comissao"] = "comissão", ["conclusao"] = "conclusão",
+        ["confirmacao"] = "confirmação", ["convenio"] = "convênio", ["convenios"] = "convênios", ["endereco"] = "endereço",
+        ["excluida"] = "excluída", ["excluido"] = "excluído", ["execucao"] = "execução", ["exigencia"] = "exigência",
+        ["homologacao"] = "homologação", ["horarios"] = "horários", ["infusao"] = "infusão", ["liberacao"] = "liberação",
+        ["orcamento"] = "orçamento", ["politica"] = "política", ["presenca"] = "presença", ["recepcao"] = "recepção",
+        ["recuperacao"] = "recuperação", ["remarcacao"] = "remarcação", ["remocao"] = "remoção", ["serie"] = "série",
+        ["substituido"] = "substituído", ["a1"] = "A1", ["crm"] = "CRM", ["pdf"] = "PDF", ["grd"] = "GRD",
     };
 
     /// <summary>

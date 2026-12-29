@@ -62,7 +62,11 @@
                dá; quem diz se é BOM é a frase de leitura abaixo, não a cor. *@
             <Kpi Rotulo="Completude do prontuário" Valor="@_n.Completude" Icone="documento">@Barra(_n.CompletudeFracao)@Delta(_n.VariacaoCompletude)</Kpi>
             <Kpi Rotulo="Evoluções escritas" Valor="@_n.Evolucoes" Icone="editar">@Delta(_n.VariacaoEvolucoes)</Kpi>
-            <Kpi Rotulo="Melhora média da dor (EVA)" Valor="@_n.MelhoraDor" Icone="tendencia-baixa">@Delta(_n.VariacaoMelhoraDor)</Kpi>
+            @* D180: a Psicologia não mede a dor pela EVA (TelaDoPacienteNaTela.UsaDorEMapaCorporal). *@
+            @if (TelaDoPacienteNaTela.UsaDorEMapaCorporal(SessaoUsuario.Atual.Perfil))
+            {
+                <Kpi Rotulo="Melhora média da dor (EVA)" Valor="@_n.MelhoraDor" Icone="tendencia-baixa">@Delta(_n.VariacaoMelhoraDor)</Kpi>
+            }
         </section>
 
         @if (_n.LeituraCompletude.Length > 0)

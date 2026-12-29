@@ -35,13 +35,22 @@ public sealed class PendenciaService
     {
         var abertos = await _repo.CodigosEmAbertoAsync(ct, pacienteId);
 
-        return abertos
-            .Where(c => c.EstaPendente(referencia))
+        return Pendentes(abertos, referencia)
             .Select(c => MapearPendencia(c, referencia))
             .OrderByDescending(p => p.DiasEmAtraso)
             .ThenBy(p => p.PacienteNome)
             .ToList();
     }
+
+    /// <summary>
+    /// A REGRA ÚNICA das guias a pedir (homologação do PR 108, D152): o código em aberto (sem baixa, nem
+    /// não aplicável, nem não conformidade) cuja data prevista chegou até <paramref name="ate"/>. Com
+    /// <c>ate</c> = hoje é exatamente a lista de Faturamento › Pendências e baixas, de todos os meses; a
+    /// Gestão › Pendências (Semana e Mês) só acrescenta, com a mesma regra, as de prazo futuro. A guia
+    /// resolvida (baixa ou não conformidade) sai de todas, e a não conformidade reaberta volta a todas.
+    /// </summary>
+    public static IEnumerable<CodigoFaturamento> Pendentes(IEnumerable<CodigoFaturamento> abertos, DateOnly ate)
+        => abertos.Where(c => c.EstaPendente(ate));
 
     /// <summary>
     /// Guias pendentes cujo PRAZO DE DECISÃO venceu: já se passaram <paramref name="prazoDias"/> dias

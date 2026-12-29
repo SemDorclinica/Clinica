@@ -1,0 +1,96 @@
+@using Clinica.Application.Modelos
+@* Quanto entra num mês, e de quem (dez/2026): o cartão da Visão geral e o topo da Previsão de recebimento são ESTE,
+   com o mesmo MesDaPrevisao, para o número nunca divergir. Não há saldo aqui: só o que entrou e o que deve entrar. *@
+<section class="cartao cartao-corpo quanto-entra" aria-label="@($"Quanto entra em {NomeDoMes}")">
+    <div class="quanto-rotulo">@(Passado ? "Quanto entrou" : "Quanto entra") em @NomeDoMes</div>
+    <div class="quanto-grande">@Formato.Dinheiro(Mes.Total)</div>
+    <div class="quanto-nota">
+        @if (Passado) { <text>mês fechado: tudo o que entrou</text> }
+        else if (Futuro) { <text>a entrar, pelo que já foi atendido ou tem vencimento</text> }
+        else { <text>já entrou <b>@Formato.Dinheiro(Mes.Entrou)</b> · a entrar até @Formato.DataCurta(RegraDaPrevisao.UltimoDia(Mes.Mes)) <b>@Formato.Dinheiro(Mes.AEntrar)</b></text> }
+    </div>
+    @if (Mes.Total > 0m)
+    {
+        <div class="quanto-barra" role="img" aria-label="@Descricao">
+            @foreach (var o in PrevisaoPorOrigemNaTela.Origens)
+            {
+                var parte = Mes.Parte(o);
+                if (parte.Entrou > 0m) { <span class="@Classe(o)" style="width:@Largura(parte.Entrou)"></span> }
+                if (parte.AEntrar > 0m) { <span class="@Classe(o) a-entrar" style="width:@Largura(parte.AEntrar)"></span> }
+            }
+        </div>
+    }
+    <div class="quanto-origens">
+        @foreach (var o in PrevisaoPorOrigemNaTela.Origens)
+        {
+            var parte = Mes.Parte(o);
+            <div class="quanto-origem" @key="o">
+                <div class="quanto-nome"><i class="@Classe(o)"></i>@PrevisaoPorOrigemNaTela.Nome(o)</div>
+                <div class="quanto-valor">@Formato.Dinheiro(parte.Total)</div>
+                <div class="quanto-nota">@Nota(o, parte)</div>
+            </div>
+        }
+    </div>
+    @if (!Passado && !Futuro && Mes.Total > 0m)
+    {
+        <div class="quanto-nota">Cor cheia: já entrou. Cor clara: a entrar.</div>
+    }
+    @if (Atrasado > 0m || Mes.ConvenioSemPrazo > 0m || Mes.AtendimentosSemPreco > 0)
+    {
+        <div class="quanto-aparte">
+            @if (Atrasado > 0m)
+            {
+                <div>Atrasado, fora da conta: <b>@Formato.Dinheiro(Atrasado)</b> @AcaoDoAtrasado</div>
+            }
+            @if (Mes.ConvenioSemPrazo > 0m)
+            {
+                <div>Convênio sem prazo cadastrado: <b>@Formato.Dinheiro(Mes.ConvenioSemPrazo)</b>, contado neste mês por suposição.
+                    @if (AoInformarPrazo.HasDelegate) { <button type="button" class="link" @onclick="AoInformarPrazo">Informar o prazo</button> }</div>
+            }
+            @if (Mes.AtendimentosSemPreco > 0)
+            {
+                <div>@(Mes.AtendimentosSemPreco == 1 ? "1 atendimento de convênio tem parte sem preço" : $"{Mes.AtendimentosSemPreco} atendimentos de convênio têm parte sem preço"): essa parte fica fora da soma.</div>
+            }
+        </div>
+    }
+    <Explica Texto="@NumerosDaDirecao.Previsao" />
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public MesDaPrevisao Mes { get; set; } = default!;
+    /// <summary>O mês de quem olha: diz se o mês do cartão já fechou ou ainda não começou.</summary>
+    [Parameter, EditorRequired] public DateOnly Hoje { get; set; }
+    /// <summary>O que venceu e não veio. Só faz sentido no mês de hoje: nos outros, passe zero.</summary>
+    [Parameter] public decimal Atrasado { get; set; }
+    [Parameter] public RenderFragment? AcaoDoAtrasado { get; set; }
+    [Parameter] public EventCallback AoInformarPrazo { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool Passado => Mes.Mes < RegraDaPrevisao.PrimeiroDia(Hoje);
+    private bool Futuro => Mes.Mes > RegraDaPrevisao.PrimeiroDia(Hoje);
+    private string NomeDoMes => Mes.Mes.Year == Hoje.Year ? Mes.Mes.ToString("MMMM", Formato.PtBr) : Mes.Mes.ToString("MMMM 'de' yyyy", Formato.PtBr);
+
+    private string Descricao => string.Join(". ", PrevisaoPorOrigemNaTela.Origens.Select(o =>
+        $"{PrevisaoPorOrigemNaTela.Nome(o)}: entrou {Formato.Dinheiro(Mes.Parte(o).Entrou)}, a entrar {Formato.Dinheiro(Mes.Parte(o).AEntrar)}"));
+
+    private string Largura(decimal valor)
+        => ((double)(valor / Mes.Total) * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    private string Nota(OrigemDoRecebimento o, ParteDaPrevisao p)
+    {
+        if (p.Total == 0m) return "nada neste mês";
+        if (Passado) return o == OrigemDoRecebimento.Cartao ? "depositado" : "entrou";
+        if (Futuro) return o == OrigemDoRecebimento.Cartao ? "a depositar" : "a entrar";
+        return o == OrigemDoRecebimento.Cartao
+            ? $"depositado {Formato.Dinheiro(p.Entrou)} · a depositar {Formato.Dinheiro(p.AEntrar)}"
+            : $"entrou {Formato.Dinheiro(p.Entrou)} · a entrar {Formato.Dinheiro(p.AEntrar)}";
+    }
+
+    private static string Classe(OrigemDoRecebimento o) => o switch
+    {
+        OrigemDoRecebimento.Particular => "origem-particular",
+        OrigemDoRecebimento.Cartao => "origem-cartao",
+        _ => "origem-convenio"
+    };
+}

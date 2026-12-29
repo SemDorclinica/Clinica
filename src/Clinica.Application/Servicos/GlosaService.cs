@@ -1,4 +1,5 @@
 using Clinica.Application.Abstracoes;
+using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
 
@@ -22,10 +23,36 @@ public sealed class GlosaService
     public Task<IReadOnlyList<CodigoFaturamento>> ListarAsync(bool somenteEmAberto, CancellationToken ct = default)
         => _repo.CodigosGlosadosAsync(somenteEmAberto, ct);
 
+    /// <summary>
+    /// D75: a glosa que a guia já tem em aberto (glosada ou reapresentada), numa frase para o formulário mostrar
+    /// antes de trocar; nulo quando a guia não tem glosa em aberto.
+    /// </summary>
+    public async Task<string?> GlosaEmAbertoAsync(int codigoId, CancellationToken ct = default)
+        => FraseDaGlosaEmAberto(await Obter(codigoId, ct));
+
+    public static string? FraseDaGlosaEmAberto(CodigoFaturamento c)
+    {
+        if (!c.GlosaEmAberto) return null;
+        var motivo = string.IsNullOrWhiteSpace(c.MotivoGlosaCodigo) ? "sem motivo da tabela" : $"motivo {c.MotivoGlosaCodigo.Trim()}";
+        var quando = c.DataGlosa is { } d ? $", registrada em {d:dd/MM/yyyy}" : "";
+        var estado = c.Glosa == StatusGlosa.Reapresentada ? " e já reapresentada" : "";
+        return $"Esta guia já tem uma glosa em aberto ({motivo}{quando}{estado}).";
+    }
+
+    /// <summary>
+    /// Registra a glosa da guia. D75: se a guia já tem glosa em aberto, só troca com <paramref name="trocarAGlosaEmAberto"/>
+    /// (a confirmação do formulário); sem ela, nada muda e a recusa diz qual glosa já existe.
+    /// </summary>
     public async Task RegistrarAsync(int codigoId, DateOnly dataGlosa, string? motivo,
-        string? motivoCodigo = null, string? operador = null, CancellationToken ct = default)
+        string? motivoCodigo = null, string? operador = null, CancellationToken ct = default, bool trocarAGlosaEmAberto = false)
     {
         var codigo = await Obter(codigoId, ct);
+        var anterior = FraseDaGlosaEmAberto(codigo);
+        if (anterior is not null && !trocarAGlosaEmAberto)
+            throw new InvalidOperationException($"{anterior} Para trocar por esta, confirme a troca no formulário; " +
+                                                "para acompanhar a que já existe, use Glosas e recursos.");
+        var motivoAnterior = codigo.MotivoGlosaCodigo;
+        var dataAnterior = codigo.DataGlosa;
         // B3/B10 (homologação 11/12/2026): a data vazia virava 01/01/0001 (prazo de recurso já
         // vencido) e 2030 dava 1271 dias para recorrer. A glosa chega depois da baixa e nunca no futuro.
         DatasDigitadas.Exigir(dataGlosa, "a data da glosa", DateOnly.FromDateTime(DateTime.Today),
@@ -41,7 +68,9 @@ public sealed class GlosaService
         await Auditar(codigo, operador, "Glosa",
             $"Glosa em {dataGlosa:dd/MM/yyyy}" +
             (string.IsNullOrWhiteSpace(motivoCodigo) ? "" : $", motivo ANS {motivoCodigo}") +
-            (string.IsNullOrWhiteSpace(motivo) ? "" : $" — {motivo}"), ct);
+            (string.IsNullOrWhiteSpace(motivo) ? "" : $" — {motivo}") +
+            (anterior is null ? "" : $"; trocou a glosa anterior ({(string.IsNullOrWhiteSpace(motivoAnterior) ? "sem motivo da tabela" : $"motivo {motivoAnterior}")}" +
+                                     (dataAnterior is { } da ? $", de {da:dd/MM/yyyy}" : "") + ")"), ct);
         await _repo.SalvarAsync(ct);
     }
 

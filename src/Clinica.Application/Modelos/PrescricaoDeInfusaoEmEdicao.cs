@@ -523,17 +523,23 @@ public sealed class PrescricaoDeInfusaoEmEdicao
 
         if (await GravarAsync() is null) return;
         // R2-D1 (homologação 11/12/2026): a frase citava um botão que não estava na tela.
-        Falar($"Rascunho salvo. Use {RotuloLiberacao} para enviar à sala.", false);
+        Falar(FraseDoRascunho(RotuloLiberacao), false);
     }
+
+    /// <summary>D106: a frase curta, sem repetir "enviar à sala" (o rótulo do botão já diz para onde vai).</summary>
+    public static string FraseDoRascunho(string rotuloLiberacao) => $"Rascunho salvo. Para enviar, use {rotuloLiberacao}.";
 
     /// <summary>
     /// Confere, pede confirmação se houver alergia, escolhe o certificado e assina — a ORDEM
     /// mora em <see cref="AssinaturaDaPrescricaoNaTela.LiberarDoEditorAsync"/>; aqui ficam as
     /// guardas e as frases do WPF.
     /// </summary>
+    /// <param name="semAssinaturaNesteAcesso">D101: a frase a dizer quando o seletor devolve nulo porque esta porta não
+    /// assina a infusão (a gestão web). Nulo = o Consultório: fechar o seletor é desistir, e sair calado é o certo.</param>
     public async Task AssinarAsync(
         Func<string, string, Task<bool>> confirmarPerigo,
-        Func<string, Task<Clinica.Application.Assinatura.CertificadoAssinatura?>> escolher)
+        Func<string, Task<Clinica.Application.Assinatura.CertificadoAssinatura?>> escolher,
+        string? semAssinaturaNesteAcesso = null)
     {
         if (!Exigir(Permissao.Prescrever, "assinar a prescrição de infusão")) return;
 
@@ -575,7 +581,10 @@ public sealed class PrescricaoDeInfusaoEmEdicao
                     Assinou = true;
                     Liberou = true;
                     break;
-                // Desistiu no seletor: sair calado é o certo.
+                // Desistiu no seletor: sair calado é o certo — menos quando a porta não assina (D101).
+                case DesfechoDaLiberacao.Desistiu when semAssinaturaNesteAcesso is not null:
+                    Falar(semAssinaturaNesteAcesso, true);
+                    break;
             }
         }
         catch (Exception ex)

@@ -17,7 +17,7 @@
     <Campo Rotulo="@InfertilidadeNaTela.Cabecalho(Particular)" Dica="@(Particular ? CasalNaTela.DicaDoParticular : InfertilidadeNaTela.Dica)">
         <select class="campo" value="@(Guia ?? string.Empty)" disabled="@Desabilitado"
                 @onchange="e => GuiaChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)">
-            <option value="">@(Particular ? "Escolha" : "Escolha a guia")</option>
+            <option value="">Escolha</option>
             @foreach (var o in InfertilidadeNaTela.Opcoes)
             {
                 <option value="@o.Codigo">@o.Nome</option>
@@ -33,7 +33,7 @@
     [Parameter] public bool Desabilitado { get; set; }
     /// <summary>
     /// A sessão é particular (dez/2026, desenho do casal v2.3): o seletor continua — é a classificação do relatório e
-    /// do repasse —, mas diz "classificar como" e que no particular não há guia de convênio.
+    /// do repasse —, e diz "classificar como", no particular e pelo plano (dez/2026).
     /// </summary>
     [Parameter] public bool Particular { get; set; }
 }

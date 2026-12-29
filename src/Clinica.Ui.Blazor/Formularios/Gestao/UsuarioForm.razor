@@ -28,6 +28,7 @@
 @namespace Clinica.Ui.Blazor.Formularios
 @using Clinica.Domain.Regras
 @inject IServiceScopeFactory Escopos
+@inject Dialogos Dialogos
 
 <Modal Titulo="@(Novo ? "Novo usuário" : "Editar usuário")"
        Subtitulo="Quem entra na suíte e o que pode fazer. Marque ou desmarque só as exceções ao padrão do perfil."
@@ -179,6 +180,8 @@
 @code {
     /// <summary>Zero = usuário novo.</summary>
     [Parameter] public int UsuarioId { get; set; }
+    /// <summary>Usuário novo para quem já está no cadastro de atendimento (Pessoas › Dar acesso): nasce com o vínculo, o nome e o CPF dele.</summary>
+    [Parameter] public int? ProfissionalInicial { get; set; }
     [Parameter] public EventCallback AoConcluir { get; set; }
     [Parameter] public EventCallback AoFechar { get; set; }
 
@@ -197,7 +200,8 @@
 
     private bool _carregando = true, _salvando, _lendoCpf;
     private string? _falhaAoAbrir, _mensagem, _erroCpf, _erroWhatsApp, _whatsapp;
-    private bool _aprovaLiberacao;
+    private bool _aprovaLiberacao, _aprovaOriginal;
+    private string? _whatsappOriginal;
 
     /// <summary>Descarta a leitura do CPF que chega fora de ordem (trocar o vínculo duas vezes rápido).</summary>
     private int _geracaoCpf;
@@ -231,6 +235,12 @@
             {
                 _vinculos = AcessosNaTela.Vinculos(profissionais, vinculadoAtual: null);
                 _marcadas = PerfisAcesso.Padrao(_perfil);
+                if (ProfissionalInicial is { } inicial && profissionais.FirstOrDefault(p => p.Id == inicial) is { } pessoa)
+                {
+                    _profissionalId = pessoa.Id;
+                    _nome = pessoa.Nome;
+                    _cpf = FormatarCpf(pessoa.Cpf);
+                }
                 return;
             }
 
@@ -246,7 +256,8 @@
             _marcadas = usuario.Efetivas;
             _cpf = FormatarCpf(profissionais.FirstOrDefault(p => p.Id == usuario.ProfissionalId)?.Cpf);
             _whatsapp = usuario.TelefoneWhatsApp is { Length: 13 } w ? Telefone.Formatar(w[2..]) : null;
-            _aprovaLiberacao = usuario.AprovaLiberacaoDeTrava;
+            _whatsappOriginal = _whatsapp;
+            _aprovaLiberacao = _aprovaOriginal = usuario.AprovaLiberacaoDeTrava;
             _carimbo = AcessoService.Carimbo(usuario);
         }
         catch (Exception ex)
@@ -341,6 +352,15 @@
         try
         {
             _salvando = true;
+            // O serviço só segura o ÚLTIMO gestor; havendo outro, a pessoa se trancaria fora sem perceber.
+            if (!Novo && UsuarioId == SessaoUsuario.Atual.UsuarioId
+                && AcessoService.FicaSemGestao(_perfil, extras, negadas, _ativo)
+                && !await Dialogos.ConfirmarAsync(_ativo ? "Tirar a sua própria gestão de acessos" : "Desativar o seu próprio acesso",
+                    (_ativo
+                        ? "Este é o SEU usuário. Depois de salvar, você não poderá mais cadastrar pessoas nem mudar permissões."
+                        : "Este é o SEU usuário. Depois de salvar, você não conseguirá mais entrar no sistema.")
+                    + " Só outra pessoa que gerencia acessos poderá desfazer.", perigoso: true, confirmar: "Salvar mesmo assim", voltar: "Voltar"))
+                return;
             // A segunda barreira, no instante do ato: quem mexe em permissão pode conceder a si mesmo.
             SessaoUsuario.Atual.Exigir(Permissao.GerenciarUsuarios, "cadastrar ou alterar um usuário");
 
@@ -351,27 +371,16 @@
             using var escopo = Escopos.CreateScope();
             var acesso = escopo.ServiceProvider.GetRequiredService<AcessoService>();
             var operador = SessaoUsuario.Atual.Operador;
-            if (Novo)
+            // Tudo numa transação: login criado sem as permissões tiradas à mão seria acesso indevido.
+            await acesso.SalvarCadastroAsync(new CadastroDeUsuario(UsuarioId, _nome!, _login!, _senha, _deveTrocar,
+                _perfil, _profissionalId, extras, negadas, _ativo)
             {
-                var novo = await acesso.CriarAsync(_nome!, _login!, _senha!, _perfil, _profissionalId, operador,
-                    _deveTrocar, ativo: _ativo);
-                if (extras != Permissao.Nenhuma || negadas != Permissao.Nenhuma)
-                    await acesso.AtualizarAsync(novo.Id, _nome!, _perfil, _profissionalId, extras, negadas, _ativo, operador);
-                await acesso.DefinirWhatsAppAsync(novo.Id, _whatsapp, operador);
-                await acesso.DefinirAprovacaoDeLiberacaoAsync(novo.Id, _aprovaLiberacao && _perfil == PerfilAcesso.Gerente, operador);
-            }
-            else
-            {
-                _carimbo = AcessoService.Carimbo(await acesso.AtualizarAsync(UsuarioId, _nome!, _perfil, _profissionalId,
-                    extras, negadas, _ativo, operador, carimboAoAbrir: _carimbo));
-                await acesso.DefinirWhatsAppAsync(UsuarioId, _whatsapp, operador);
-                // Saiu do perfil de gerente: a marca sai junto (quem não edita, PRESERVA — mas aqui a regra muda).
-                await acesso.DefinirAprovacaoDeLiberacaoAsync(UsuarioId, _aprovaLiberacao && _perfil == PerfilAcesso.Gerente, operador);
-                if (!string.IsNullOrEmpty(_senha))
-                    await acesso.DefinirSenhaAsync(UsuarioId, _senha, _deveTrocar, operador);
-                else if (_deveTrocar != _deveTrocarOriginal)
-                    await acesso.DefinirTrocaObrigatoriaAsync(UsuarioId, _deveTrocar, operador);
-            }
+                // O que esta tela não mudou não vai: outra aba pode ter mudado no meio.
+                WhatsApp = MudancasDaTela.Igual(_whatsapp, _whatsappOriginal) ? null : _whatsapp ?? string.Empty,
+                AprovaLiberacao = _aprovaLiberacao == _aprovaOriginal ? null : _aprovaLiberacao,
+                MudouTrocaObrigatoria = _deveTrocar != _deveTrocarOriginal,
+                CarimboAoAbrir = _carimbo
+            }, operador);
             _senha = _repeticao = null;
             await AoConcluir.InvokeAsync();
         }

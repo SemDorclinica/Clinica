@@ -76,6 +76,11 @@ repasse — **Financeiro → Repasses → Atendimentos por profissional** — em
 - **CSV**: duas colunas novas no FIM ("Tipo de atendimento", "Guia interna (infertilidade)") —
   a planilha de quem já usava as dez primeiras não desloca.
 - **PDF**: o procedimento leva a guia interna, e o cabeçalho traz as duas contagens.
+- **21/12/2026** (o dono: "Qualquer menção a guia não precisa"): o relatório abre pelo **Repasse** e
+  diz **classificação** no lugar de guia interna: o quadro é "Infertilidade por classificação", o
+  selo "Classificado como Geriatria", a coluna do CSV "Classificação (infertilidade)" (mesma posição),
+  o PDF "(classificado como Geriatria)", e a coluna "Guias" do CSV e do PDF virou "Itens". O campo do
+  banco (`InfertilidadeGuiaDe`) não muda.
 - O tipo é lido pelo CATÁLOGO: os tipos novos não estão no enum, e ler só o enum os deixaria fora
   do relatório em silêncio (era o que o relatório fazia até aqui).
 - 🛠️ Quem conta é `AtendimentosPorProfissionalService.ContarPorTipo` / `ContarPorGuiaInterna`,

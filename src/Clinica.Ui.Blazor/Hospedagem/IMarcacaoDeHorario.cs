@@ -1,7 +1,7 @@
 namespace Clinica.Ui.Blazor.Hospedagem;
 
 /// <summary>
-/// "Marcar horário" a partir de uma tela Blazor (out/2026, Acompanhamento de pacientes).
+/// "Marcar horário" a partir de uma tela Blazor (out/2026).
 ///
 /// Quem marca é a aba Marcar da RECEPÇÃO (o Novo atendimento, WPF), que esta biblioteca não
 /// enxerga — e não pode enxergar: `Clinica.Ui.Blazor` é `net8.0` puro e roda na prévia em

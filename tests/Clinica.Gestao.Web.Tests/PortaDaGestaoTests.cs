@@ -208,14 +208,18 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         // e o arranque é do arquivo da gestão (sem navegação aprimorada, que relia a página no voltar).
         Assert.Contains("id=\"components-reconnect-modal\"", html);
         Assert.Contains("Tentando reconectar", html);
+        // D110 e D144: o circuito que cai por ERRO avisa e oferece Recarregar (sem o elemento, a tela parava calada).
+        Assert.Contains("id=\"blazor-error-ui\"", html);
+        Assert.Contains("A tela parou por um erro", html);
+        Assert.Contains("id=\"erro-da-tela-recarregar\"", html);
         Assert.Contains("autostart=\"false\"", html);
-        Assert.Contains("src=\"inicio-da-gestao.js\"", html);
+        Assert.Contains("src=\"inicio-da-gestao.js?v=", html);
         Assert.Equal(HttpStatusCode.OK, (await Cliente().SendAsync(Pedido("/gestao/inicio-da-gestao.js", s, accept: "*/*"))).StatusCode);
     }
 
     [Theory]
-    [InlineData(PerfilAcesso.Profissional, "equipe", false, false)] // quem atende vai ao posto, não à gestão
-    [InlineData(PerfilAcesso.Enfermagem, "equipe", false, false)]
+    [InlineData(PerfilAcesso.Enfermagem, "equipe", false, false)]  // a enfermagem vai ao posto, não à gestão
+    [InlineData(PerfilAcesso.Profissional, "paciente", false, false)]   // médico, mas o tablet está com o paciente
     [InlineData(PerfilAcesso.Recepcao, "paciente", false, false)]   // recepção, mas o tablet está com o paciente
     [InlineData(PerfilAcesso.Gerente, "revogada", false, false)]  // saiu do portal
     [InlineData(PerfilAcesso.Gerente, "paciente", false, false)]  // tablet com o paciente
@@ -238,7 +242,7 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         var sessao = new SessaoDoPortalNaGestao(db, TimeProvider.System);
         Assert.NotNull(await sessao.ReconferirAsync(id, default));
         var u = db.Usuarios.Single(x => x.Id == db.SessoesTablet.Single(t => t.Id == id).UsuarioId);
-        u.Perfil = PerfilAcesso.Profissional;   // a direção trocou o perfil na tela de Acessos
+        u.Perfil = PerfilAcesso.Enfermagem;   // a direção trocou o perfil na tela de Acessos
         await db.SaveChangesAsync();
         Assert.Null(await sessao.ReconferirAsync(id, default));
     }
@@ -287,6 +291,81 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.False(await conexao.ReconferirAsync(portal, DateTimeOffset.UtcNow));
     }
 
+    /// <summary>
+    /// D17 (homologação do PR 108, #223): o Sair da gestão ficava em "Tentando reconectar…" com a ficha à vista.
+    /// No long polling (o túnel do D14), a sessão revogada dentro do circuito fazia a ida seguinte do Blazor voltar
+    /// 401 nesta porta, e o aviso de saída não chegava. Agora o navegador encerra a sessão por um pedido próprio e
+    /// vai ao login pela resposta; e a aba cuja conexão caiu pergunta se a sessão ainda vale.
+    /// </summary>
+    [Fact]
+    public async Task Sair_encerra_a_sessao_pelo_proprio_pedido_e_a_aba_caida_sabe_que_ela_acabou()
+    {
+        var s = await Sessao(PerfilAcesso.Recepcao);
+        var cliente = Cliente();
+        HttpRequestMessage Sair(string? origem)
+        {
+            var r = Pedido("/gestao/sair", s, origem, accept: "*/*");
+            r.Method = HttpMethod.Post;
+            r.Content = new StringContent("");
+            return r;
+        }
+        Task<HttpResponseMessage> Pergunta() => cliente.SendAsync(Pedido("/gestao/sessao", s, accept: "*/*"));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Pergunta()).StatusCode);
+        // Sem Origin, com "null" (o <form> sob o no-referrer) ou de outra origem: a porta recusa e a sessão continua.
+        foreach (var origem in new[] { null, "null", "https://atacante.invalid" })
+            Assert.Equal(HttpStatusCode.Forbidden, (await cliente.SendAsync(Sair(origem))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Pergunta()).StatusCode);
+
+        // O Sair do navegador (fetch, Origin da gestão): 204, a sessão revogada e a saída na auditoria.
+        Assert.Equal(HttpStatusCode.NoContent, (await cliente.SendAsync(Sair(Origem))).StatusCode);
+        using (var escopo = _fabrica.Services.CreateScope())
+        {
+            var db = escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+            Assert.Equal("revogada", db.SessoesTablet.Single(t => t.Id == ContratoTablet.Hash(s.Token)).Modo);
+            Assert.Single(db.Auditoria.Where(a => a.Acao == "GestaoWebSaiu"));
+        }
+        // A outra aba pergunta e ouve 401 (a sessão acabou); o segundo Sair também é 401, que o gestaoWeb.sair
+        // trata como saída feita; e a página leva ao login.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Pergunta()).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.SendAsync(Sair(Origem))).StatusCode);
+        var recarga = await cliente.SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.Redirect, recarga.StatusCode);
+        // D188: quem recarrega a aba logo depois do Sair em outra aba lê que a sessão foi encerrada.
+        Assert.Equal("/profissional/?gestao=encerrada", recarga.Headers.Location?.OriginalString);
+    }
+
+    /// <summary>
+    /// D188: só a sessão deste aparelho revogada há pouco diz "encerrada". Vencida, com o paciente, com a senha trocada,
+    /// revogada ontem, de outro aparelho ou de quem não tem a gestão: o convite para entrar, como antes (é ele que
+    /// permite ao portal dizer "Seu acesso não inclui a gestão").
+    /// </summary>
+    [Theory]
+    [InlineData("revogada agora", "encerrada")]
+    [InlineData("revogada ontem", "entrar")]
+    [InlineData("revogada, outro aparelho", "entrar")]
+    [InlineData("vencida", "entrar")]
+    [InlineData("paciente", "entrar")]
+    [InlineData("senha trocada", "entrar")]
+    [InlineData("sem a gestão", "entrar")]
+    public async Task O_login_diz_que_a_sessao_foi_encerrada_so_quando_foi(string caso, string destino)
+    {
+        long Ha(double minutos) => DateTimeOffset.UtcNow.AddMinutes(-minutos).ToUnixTimeMilliseconds();
+        var s = caso switch
+        {
+            "revogada ontem" => await Sessao(PerfilAcesso.Gerente, "revogada", Ha(24 * 60)),
+            "revogada agora" or "revogada, outro aparelho" => await Sessao(PerfilAcesso.Gerente, "revogada", Ha(1)),
+            "vencida" => await Sessao(PerfilAcesso.Gerente, expira: Ha(1)),
+            "paciente" => await Sessao(PerfilAcesso.Gerente, "paciente"),
+            "senha trocada" => await Sessao(PerfilAcesso.Gerente, senhaTrocada: true),
+            _ => await Sessao(PerfilAcesso.Enfermagem)
+        };
+        if (caso == "revogada, outro aparelho") s = (s.Token, "aparelho-alheio");
+        var r = await Cliente().SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        Assert.Equal("/profissional/?gestao=" + destino, r.Headers.Location?.OriginalString);
+    }
+
     [Fact]
     public async Task Cookie_do_aparelho_de_outra_pessoa_nao_abre_a_sessao()
     {
@@ -319,6 +398,72 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         Assert.NotEqual(HttpStatusCode.Unauthorized, r.StatusCode);
     }
 
+    // ---------- D73 (#248): a folha única e o cache dos arquivos ----------
+
+    [Fact]
+    public async Task A_folha_de_estilo_chega_inteira_num_arquivo_so_e_na_mesma_ordem()
+    {
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var r = await Cliente().SendAsync(Pedido("/gestao/css/clinica.css", s, accept: "text/css"));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal("text/css", r.Content.Headers.ContentType?.MediaType);
+        var folha = await r.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("@import url", folha);
+
+        // Cada arquivo importado está lá, inteiro, na ordem do clinica.css (a ordem decide quem vence), e o corpo dele por último.
+        var ativos = new Microsoft.Extensions.FileProviders.ManifestEmbeddedFileProvider(typeof(Clinica.Ui.Blazor.Hospedagem.IHostDaTela).Assembly, "Ativos");
+        string Ler(string caminho) { using var l = new StreamReader(ativos.GetFileInfo(caminho).CreateReadStream()); return l.ReadToEnd(); }
+        var importados = System.Text.RegularExpressions.Regex.Matches(Ler("css/clinica.css"), "@import url\\(\"([^\"]+)\"\\)")
+            .Select(m => m.Groups[1].Value.StartsWith("../") ? m.Groups[1].Value[3..] : "css/" + m.Groups[1].Value).ToList();
+        Assert.True(importados.Count > 90);
+        var ate = 0;
+        foreach (var caminho in importados)
+        {
+            var onde = folha.IndexOf(Ler(caminho), ate, StringComparison.Ordinal);
+            Assert.True(onde >= 0, $"{caminho} não está na folha única, ou está fora da ordem");
+            ate = onde;
+        }
+        Assert.True(folha.IndexOf("*,*::before,*::after{box-sizing:border-box}", ate, StringComparison.Ordinal) > ate);
+    }
+
+    [Fact]
+    public async Task O_arquivo_versionado_fica_no_navegador_e_a_pagina_nunca()
+    {
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var pagina = await Cliente().SendAsync(Pedido("/gestao/", s));
+        Assert.Contains("no-store", pagina.Headers.CacheControl!.ToString());
+        var html = await pagina.Content.ReadAsStringAsync();
+        var enderecos = System.Text.RegularExpressions.Regex.Matches(html, "(?:src|href)=\"([^\"]+\\.(?:css|js)[^\"]*)\"").Select(m => m.Groups[1].Value).ToList();
+        // Sem contar quantos são: script novo na página entra sozinho na conferência, e sem a versão ele para aqui.
+        Assert.Contains(enderecos, e => e.StartsWith(ArquivosDaGestao.FolhaDeEstilo + "?v=", StringComparison.Ordinal));
+        Assert.Contains(enderecos, e => e.StartsWith(ArquivosDaGestao.ScriptDoBlazor + "?v=", StringComparison.Ordinal));
+        foreach (var e in enderecos)
+        {
+            Assert.Matches("\\?v=[0-9a-f]{16}$", e);
+            var r = await Cliente().SendAsync(Pedido("/gestao/" + e, s, accept: "*/*"));
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            Assert.Equal(System.Net.Http.Headers.CacheControlHeaderValue.Parse(ArquivosDaGestao.CacheDoVersionado), r.Headers.CacheControl);
+            // A porta continua na frente, e a recusa não fica guardada.
+            var semSessao = await Cliente().SendAsync(Pedido("/gestao/" + e, null, accept: "*/*"));
+            Assert.Equal(HttpStatusCode.Unauthorized, semSessao.StatusCode);
+            Assert.Contains("no-store", semSessao.Headers.CacheControl!.ToString());
+        }
+    }
+
+    [Theory]
+    [InlineData("/gestao/css/clinica.css")]                      // sem versão
+    [InlineData("/gestao/css/clinica.css?v=0000000000000000")]   // a versão de antes da publicação
+    [InlineData("/gestao/nao-existe.js?v=0000000000000000")]
+    [InlineData("/gestao/?v=0000000000000000")]
+    [InlineData("/gestao/sessao?v=0000000000000000")]
+    public async Task O_que_nao_e_o_arquivo_desta_versao_continua_sem_ficar_guardado(string endereco)
+    {
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var r = await Cliente().SendAsync(Pedido(endereco, s, accept: "*/*"));
+        Assert.Contains("no-store", r.Headers.CacheControl!.ToString());
+        Assert.DoesNotContain("immutable", r.Headers.CacheControl!.ToString());
+    }
+
     [Fact]
     public async Task Tres_F5_no_minuto_nao_deixam_a_gestao_em_branco()
     {
@@ -333,6 +478,65 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         }
         var pagina = await cliente.SendAsync(Pedido("/gestao/", s));
         Assert.NotEqual(HttpStatusCode.TooManyRequests, pagina.StatusCode);
+    }
+
+    [Fact]
+    public async Task O_429_diz_quando_tentar_de_novo_e_mostra_a_pagina_em_portugues_que_volta_sozinha()
+    {
+        // D115 (homologação 19/12, F10.7): estourado o limite, o Chrome mostrava o "HTTP ERROR 429" cru, em inglês.
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var cliente = Cliente();
+        HttpResponseMessage r = null!;
+        for (var i = 0; i <= LimiteDaGestao.PorMinuto; i++)
+            r = await cliente.SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.TooManyRequests, r.StatusCode);
+        var espera = r.Headers.RetryAfter?.Delta;
+        Assert.NotNull(espera);
+        Assert.InRange(espera!.Value.TotalSeconds, 1, 60);
+        var html = await r.Content.ReadAsStringAsync();
+        Assert.Contains(LimiteDaGestao.TituloDaEspera, html);
+        Assert.Contains($"<meta http-equiv=\"refresh\" content=\"{(int)espera.Value.TotalSeconds}\" />", html);
+        Assert.Contains("lang=\"pt-BR\"", html);
+
+        // Quem não é página (o envio de um formulário, por exemplo) recebe o Retry-After e a frase curta.
+        var post = new HttpRequestMessage(HttpMethod.Post, "/gestao/sair");
+        post.Headers.Add("Accept", "*/*");
+        post.Headers.Add("Origin", Origem);
+        var recusa = await cliente.SendAsync(post);
+        Assert.Equal(HttpStatusCode.TooManyRequests, recusa.StatusCode);
+        Assert.NotNull(recusa.Headers.RetryAfter);
+        Assert.Contains("Tente de novo", await recusa.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task O_vaivem_do_circuito_aberto_nao_gasta_o_limite_das_paginas()
+    {
+        // D115: no long polling (o túnel do D14), cada tecla vira duas ou três idas ao /_blazor?id=…; no balde
+        // de 300 por minuto, uma pessoa digitando estourava o limite e o 429 derrubava o circuito.
+        var s = await Sessao(PerfilAcesso.Gerente);
+        var cliente = Cliente();
+        for (var i = 0; i < LimiteDaGestao.PorMinuto + 30; i++)
+        {
+            var ida = await cliente.SendAsync(Pedido($"/gestao/_blazor?id=conexao-{i % 3}", s, origem: Origem, accept: "*/*"));
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, ida.StatusCode);
+        }
+        var pagina = await cliente.SendAsync(Pedido("/gestao/", s));
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, pagina.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/_blazor", "?id=abc", true)]
+    [InlineData("/_blazor", "", false)]
+    [InlineData("/_blazor/negotiate", "?negotiateVersion=1", false)]
+    [InlineData("/_blazor/initializers", "", false)]
+    [InlineData("/", "?id=abc", false)]
+    public void So_o_vaivem_do_circuito_aberto_vai_ao_balde_do_circuito(string caminho, string consulta, bool doCircuito)
+    {
+        var ctx = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        ctx.Request.Method = "POST";
+        ctx.Request.Path = caminho;
+        ctx.Request.QueryString = new Microsoft.AspNetCore.Http.QueryString(consulta);
+        Assert.Equal(doCircuito, LimiteDaGestao.TransporteDoCircuito(ctx));
     }
 
     [Theory]
@@ -417,5 +621,110 @@ public sealed class PortaDaGestaoTests : IAsyncLifetime
         await db.SaveChangesAsync();
         Assert.NotNull(await exige.ReconferirAsync(id, default));    // ativou: entra
     }
-}
 
+    // ── Quanto dura o login (dez/2026) — docs/gestao-web.md. ──────────────────────────────────────────────
+
+    private static long EmHoras(double horas) => DateTimeOffset.UtcNow.AddHours(horas).ToUnixTimeMilliseconds();
+
+    private async Task<SessaoTablet> NoBanco(string token)
+    {
+        using var escopo = _fabrica.Services.CreateScope();
+        return await escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>().SessoesTablet.AsNoTracking()
+            .SingleAsync(x => x.Id == ContratoTablet.Hash(token));
+    }
+
+    /// <summary>A mesma gestão, com o endereço (ou a configuração) trocado, sobre o mesmo banco de teste.</summary>
+    private WebApplicationFactory<Program> Gestao(string origem, string? dias = null) => _fabrica.WithWebHostBuilder(b =>
+    {
+        b.UseSetting("Gestao:Origem", origem);
+        if (dias is not null) b.UseSetting(DuracaoDaSessao.ChaveDias, dias);
+    });
+
+    private static HttpClient Cliente(WebApplicationFactory<Program> f)
+        => f.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = false, BaseAddress = new Uri("https://localhost") });
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("30")] // configurada por engano na produção: o endereço decide, e a chave é ignorada
+    public async Task Na_producao_a_sessao_continua_de_2_horas_sem_renovar(string? dias)
+    {
+        var expira = EmHoras(0.5);
+        var s = await Sessao(PerfilAcesso.Gerente, expira: expira);
+        await using var f = Gestao(Origem, dias);
+        var r = await Cliente(f).SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.DoesNotContain(r.Headers.TryGetValues("Set-Cookie", out var c) ? c : [], x => x.StartsWith(CookiesDoPortal.Sessao + "="));
+        Assert.Equal(expira, (await NoBanco(s.Token)).ExpiraEm);
+    }
+
+    /// <summary>A sessão aberta na versão anterior (2 h fixas) e ainda viva também é prolongada ao abrir a página.</summary>
+    [Fact]
+    public async Task Na_homologacao_abrir_a_gestao_renova_o_banco_e_o_cookie()
+    {
+        var s = await Sessao(PerfilAcesso.Gerente, expira: EmHoras(0.5));
+        await using var f = Gestao("https://homologacao.exemplo.invalid");
+
+        // Arquivo não reenvia cookie; a página, sim: o MESMO token, com as opções do login.
+        var arquivo = await Cliente(f).SendAsync(Pedido("/gestao/inicio-da-gestao.js", s, accept: "*/*"));
+        Assert.False(arquivo.Headers.Contains("Set-Cookie"));
+        var r = await Cliente(f).SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var cookie = Assert.Single(r.Headers.GetValues("Set-Cookie"), x => x.StartsWith(CookiesDoPortal.Sessao + "="));
+        Assert.StartsWith($"{CookiesDoPortal.Sessao}={s.Token};", cookie);
+        foreach (var opcao in new[] { "path=/", "secure", "httponly", "samesite=strict" })
+            Assert.Contains("; " + opcao, cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("domain=", cookie, StringComparison.OrdinalIgnoreCase);
+        var segundos = long.Parse(System.Text.RegularExpressions.Regex.Match(cookie, "max-age=([0-9]+)").Groups[1].Value);
+        Assert.InRange(segundos, 30 * 86400 - 120, 30 * 86400);
+
+        // O uso seguinte não grava de novo: menos de uma hora foi consumida.
+        var renovada = (await NoBanco(s.Token)).ExpiraEm;
+        Assert.InRange(renovada, EmHoras(30 * 24 - 1), EmHoras(30 * 24));
+        await Cliente(f).SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(renovada, (await NoBanco(s.Token)).ExpiraEm);
+    }
+
+    [Theory]
+    [InlineData("vencida")]
+    [InlineData("revogada")]
+    [InlineData("paciente")]
+    [InlineData("desativado")]
+    [InlineData("senha")]
+    public async Task Na_homologacao_a_sessao_que_acabou_nao_ressuscita(string caso)
+    {
+        var expira = EmHoras(caso == "vencida" ? -0.1 : 0.5);
+        var s = await Sessao(PerfilAcesso.Gerente, caso is "revogada" or "paciente" ? caso : "equipe", expira, senhaTrocada: caso == "senha");
+        if (caso == "desativado")
+        {
+            using var escopo = _fabrica.Services.CreateScope();
+            var db = escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+            (await db.Usuarios.SingleAsync(u => "aparelho-" + u.Login == s.Aparelho)).Ativo = false;
+            await db.SaveChangesAsync();
+        }
+        await using var f = Gestao("https://homologacao.exemplo.invalid");
+        var r = await Cliente(f).SendAsync(Pedido("/gestao/", s));
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        Assert.False(r.Headers.Contains("Set-Cookie"));
+        Assert.Equal(expira, (await NoBanco(s.Token)).ExpiraEm);
+    }
+
+    /// <summary>A tela aberta o dia inteiro, sem recarregar: cada atividade da conexão Blazor também renova.</summary>
+    [Fact]
+    public async Task A_atividade_da_conexao_renova_e_o_Sair_continua_encerrando()
+    {
+        var s = await Sessao(PerfilAcesso.Gerente, expira: EmHoras(0.5));
+        var id = ContratoTablet.Hash(s.Token);
+        using var escopo = _fabrica.Services.CreateScope();
+        var db = escopo.ServiceProvider.GetRequiredService<ClinicaDbContext>();
+        var portal = new SessaoDoPortalNaGestao(db, TimeProvider.System, null, DuracaoDaSessao.Do(true, null));
+        var conexao = new SessaoDaConexao();
+        conexao.Iniciar(new(id, await db.Usuarios.SingleAsync(u => "aparelho-" + u.Login == s.Aparelho), EmHoras(0.5)), DateTimeOffset.UtcNow);
+        Assert.True(await conexao.ReconferirAsync(portal, DateTimeOffset.UtcNow));
+        Assert.True((await NoBanco(s.Token)).ExpiraEm > EmHoras(29 * 24));
+
+        await portal.RevogarAsync(id, default);
+        Assert.False(await conexao.ReconferirAsync(portal, DateTimeOffset.UtcNow));
+        Assert.Equal("revogada", (await NoBanco(s.Token)).Modo);
+        Assert.True((await NoBanco(s.Token)).ExpiraEm <= EmHoras(0));
+    }
+}

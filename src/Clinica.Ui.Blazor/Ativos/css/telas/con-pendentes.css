@@ -2,5 +2,6 @@
    Uma superfície, a lista inteira: as linhas se separam por um filete, não por um cartão cada. */
 .con-pendentes .cp-busca{flex:1 1 240px;max-width:420px}
 .con-pendentes .cp-combo{width:auto;min-width:220px;max-width:280px}
-.con-pendentes .cp-col-atraso{width:140px}
+/* D228 (homologação do PR 112): no cartão do celular a célula ocupa a linha; com a largura da coluna o selo partia. */
+@media (min-width:641px){.con-pendentes .cp-col-atraso{width:calc(var(--space-12) * 3)}}
 .con-pendentes .cp-col-atraso .selo{margin:0}

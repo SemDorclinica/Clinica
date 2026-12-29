@@ -41,9 +41,18 @@ public class RegraRepasse
     /// <summary>
     /// Restringe a regra a um tipo de guia (nov/2026): a mesma operadora paga a consulta e a
     /// sessão de acupuntura por valores diferentes, e o repasse acompanha. Null = todos.
-    /// Só vale no repasse por guia recebida (<see cref="RepasseFechamento"/>).
+    /// Vale item a item no Repasse do mês: o tipo do código do atendimento de convênio.
     /// </summary>
     public TipoCodigo? TipoGuia { get; set; }
+
+    /// <summary>
+    /// Restringe a regra à consulta de UMA especialidade, pelo código do catálogo (dez/2026, pedido do dono:
+    /// "quando é consulta por especialidade, não está tendo o seletor da especialidade"). Null = qualquer uma.
+    /// Só alcança consulta (<see cref="TipoCodigo.Consulta"/> e <see cref="TipoCodigo.ConsultaEspecialidade"/>):
+    /// a especialidade é a do código de faturamento (a da rotação da Petrobras, a da consulta avulsa) e, sem
+    /// ela, a da consulta no atendimento. A escolha mora em <c>RegraDoRepasse.EscolherRegra</c>.
+    /// </summary>
+    public string? EspecialidadeCodigo { get; set; }
 
     public DateOnly? VigenteDe { get; set; }
 
@@ -76,9 +85,17 @@ public class RegraRepasse
         : string.Format(PtBr, "{0:C} por {1}", ValorPorAtendimento,
             TipoGuia is { } tipo ? Unidade(tipo) : "atendimento");
 
-    /// <summary>"consulta", "acupuntura", "BSV" — o tipo de guia no meio da frase (nov/2026).</summary>
-    private static string Unidade(TipoCodigo tipo)
+    /// <summary>
+    /// "consulta", "acupuntura", "BSV" — o tipo de guia no meio da frase (nov/2026); com especialidade,
+    /// "consulta de psiquiatria" (dez/2026), que é como o demonstrativo explica o valor diferente.
+    /// </summary>
+    private string Unidade(TipoCodigo tipo)
     {
+        if (!string.IsNullOrWhiteSpace(EspecialidadeCodigo))
+        {
+            var nome = Clinica.Domain.Regras.CatalogoEspecialidades.Nome(EspecialidadeCodigo.Trim());
+            return "consulta de " + (nome.Length < 2 || char.IsUpper(nome[1]) ? nome : char.ToLower(nome[0], PtBr) + nome[1..]);
+        }
         var rotulo = RotulosEnum.De(tipo);
         // Sigla fica como está ("BSV"); palavra vai para minúscula ("consulta").
         return rotulo.Length > 1 && char.IsUpper(rotulo[1]) ? rotulo : char.ToLower(rotulo[0], PtBr) + rotulo[1..];
@@ -131,6 +148,70 @@ public class RepasseApurado
 
     public bool Cancelado => CanceladoEm is not null;
 
+    /// <summary>
+    /// O que esta apuração pagou, item a item (D94, dez/2026): cada código de convênio e cada
+    /// pagamento particular. Apuração antiga, de antes da tabela, não tem itens: ela cobre as
+    /// sessões de <see cref="Inicio"/> a <see cref="Fim"/> e os pagamentos até o <see cref="CriadoEm"/>.
+    /// </summary>
+    public List<ItemRepasseApurado> Itens { get; set; } = [];
+
     /// <summary>O período informado encosta no desta apuração?</summary>
     public bool Sobrepoe(DateOnly inicio, DateOnly fim) => inicio <= Fim && fim >= Inicio;
+}
+
+/// <summary>
+/// Uma linha do que a apuração do mês pagou (D94, dez/2026), no molde do <see cref="ItemRepasse"/>.
+///
+/// Existe para o mesmo dinheiro não entrar em dois repasses: a sessão particular paga DEPOIS da
+/// apuração do mês dela entra no primeiro mês aberto, e cancelar e refazer uma apuração não pode
+/// pagá-la de novo. A trava é do BANCO: <see cref="Chave"/> tem índice único entre as linhas vivas.
+/// </summary>
+public class ItemRepasseApurado
+{
+    /// <summary>Prefixo da chave de um código de convênio: <c>C:{codigoFaturamentoId}</c>.</summary>
+    public const string PrefixoCodigo = "C:";
+
+    /// <summary>Prefixo da chave de um pagamento (receita realizada): <c>P:{lancamentoFinanceiroId}</c>.</summary>
+    public const string PrefixoPagamento = "P:";
+
+    /// <summary>
+    /// Prefixo da chave da sessão de pacote paga pelo valor fixo da regra, que não tem pagamento
+    /// próprio (o dinheiro mora no pacote): <c>S:{atendimentoId}</c>.
+    /// </summary>
+    public const string PrefixoSessao = "S:";
+
+    public int Id { get; set; }
+
+    public int RepasseApuradoId { get; set; }
+    public RepasseApurado? Apuracao { get; set; }
+
+    public int AtendimentoId { get; set; }
+
+    public DateOnly DataAtendimento { get; set; }
+
+    /// <summary>O que está sendo pago, com índice único entre as linhas vivas (ver os prefixos).</summary>
+    public string Chave { get; set; } = string.Empty;
+
+    public int? CodigoFaturamentoId { get; set; }
+
+    /// <summary>A receita REALIZADA que prova o pagamento particular.</summary>
+    public int? LancamentoFinanceiroId { get; set; }
+
+    /// <summary>Quanto conta para a regra: o preço de tabela do código ou o que o pagamento trouxe.</summary>
+    public decimal Base { get; set; }
+
+    /// <summary>Repasse desta linha.</summary>
+    public decimal Valor { get; set; }
+
+    /// <summary>
+    /// Cópia do <see cref="RepasseApurado.CanceladoEm"/>: o índice único filtrado só enxerga colunas
+    /// da própria tabela. Cancelar a apuração preenche as duas, no mesmo SaveChanges.
+    /// </summary>
+    public DateTime? CanceladoEm { get; set; }
+
+    public static string ChaveDoCodigo(int codigoFaturamentoId) => $"{PrefixoCodigo}{codigoFaturamentoId}";
+
+    public static string ChaveDoPagamento(int lancamentoFinanceiroId) => $"{PrefixoPagamento}{lancamentoFinanceiroId}";
+
+    public static string ChaveDaSessao(int atendimentoId) => $"{PrefixoSessao}{atendimentoId}";
 }

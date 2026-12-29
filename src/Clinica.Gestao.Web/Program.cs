@@ -52,6 +52,12 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 64 * 1024);
 
 builder.Services.AddClinica(conexao);
 builder.Services.AddSingleton(TimeProvider.System);
+// D177: a homologação se reconhece pelo endereço público, a mesma regra da faixa da moldura; nela, nada vai ao paciente.
+var homologacao = Clinica.Application.Servicos.AmbienteDoServidor.EhHomologacao(origemUri.Host);
+builder.Services.AddSingleton(new Clinica.Application.Servicos.AmbienteDoServidor(homologacao));
+// 2 h fixas; só na homologação a sessão da equipe é longa e renovada pelo uso (a mesma regra da API do portal).
+var duracao = DuracaoDaSessao.Do(homologacao, cfg.GetValue<int?>(DuracaoDaSessao.ChaveDias));
+builder.Services.AddSingleton(duracao);
 builder.Services.AddScoped<SessaoDoPortalNaGestao>();
 // Desligada por padrão: o gerente entra só com a senha até ativar o segundo fator no portal.
 // Ligue (Gestao__ExigirSegundoFator=true) para a gestão abrir só para quem já ativou.
@@ -67,13 +73,15 @@ builder.Services.AddScoped<PedidoDaTelaDoPaciente>();
 builder.Services.AddScoped<PedidoDaFichaDoBalcao>();
 builder.Services.AddScoped<PedidoDeDocumento>();
 builder.Services.AddScoped<PedidoDeConversaNoCrm>();
-builder.Services.AddScoped<PedidoDoAcompanhamento>();
+builder.Services.AddScoped<PedidoDeAcao>();
 builder.Services.AddTelasBlazor();
 // Assinatura digital (nov/2026, autorização do dono — docs/safeid-congelado.md): as MESMAS rotas do Consultório,
 // pelo navegador (wwwroot/assinatura-na-gestao.js). O motor não muda.
 builder.Services.AddScoped<IAssinaturaNaTela, AssinaturaNaGestao>();
 
 builder.Services.AddSingleton(CatalogoDaGestao.Embutido());
+// O catálogo do Gerente v2 (#15): a moldura só o usa para quem a chave GerenteV2Navegacao alcança.
+builder.Services.AddSingleton(new CatalogoDaGestaoV2(CatalogoDaGestao.EmbutidoV2()));
 // Convênios, modalidades e especialidades em memória: nos apps quem carrega é a abertura; aqui,
 // este serviço — na subida e de novo a cada poucos minutos (o processo vive semanas).
 builder.Services.AddHostedService<CatalogosDaGestao>();
@@ -121,18 +129,25 @@ builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
     // Arquivo estático fora do balde: senão o 3º F5 do minuto (≈100 arquivos cada) deixava a tela em branco (429).
-    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => LimiteDaGestao.ArquivoEstatico(ctx)
-        ? RateLimitPartition.GetNoLimiter("gestao:estatico")
-        : RateLimitPartition.GetFixedWindowLimiter(
-            "gestao:" + OrigemDaRequisicao.Obter(ctx, socketPrivado: !string.IsNullOrWhiteSpace(socket)),
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = LimiteDaGestao.PorMinuto, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // D115: o vaivém do circuito aberto tem balde próprio, e o 429 diz quando tentar de novo, em português.
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+        LimiteDaGestao.Particao(ctx, OrigemDaRequisicao.Obter(ctx, socketPrivado: !string.IsNullOrWhiteSpace(socket))));
+    o.OnRejected = LimiteDaGestao.ResponderRecusaAsync;
 });
 
 // Nunca registrar corpo, cookie ou exceção com dado de saúde.
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Critical);
 
+// Os arquivos de estilo e script, com a folha única e a versão no endereço (D73, #248).
+builder.Services.AddSingleton(sp => new ArquivosDaGestao(
+    new ManifestEmbeddedFileProvider(typeof(IHostDaTela).Assembly, "Ativos"),
+    sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
+
 var app = builder.Build();
+var arquivos = app.Services.GetRequiredService<ArquivosDaGestao>();
+// Junta a folha já na subida: um @import sem arquivo impede o serviço de subir, em vez de abrir a tela sem estilo.
+arquivos.Endereco(ArquivosDaGestao.FolhaDeEstilo);
 
 app.UsePathBase("/gestao");
 // Só /gestao é deste processo: o túnel encaminha só esse caminho, e qualquer outro recebe 404 —
@@ -188,16 +203,28 @@ app.Use(async (ctx, next) =>
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
     catch (Exception e) when (e is System.Security.Cryptography.CryptographicException or FormatException) { }
-    var valida = await ctx.RequestServices.GetRequiredService<SessaoDoPortalNaGestao>()
-        .ConferirAsync(ctx.Request.Cookies[CookiesDoPortal.Sessao], dispositivo, ctx.RequestAborted);
+    var portal = ctx.RequestServices.GetRequiredService<SessaoDoPortalNaGestao>();
+    var token = ctx.Request.Cookies[CookiesDoPortal.Sessao];
+    var valida = await portal.ConferirAsync(token, dispositivo, ctx.RequestAborted);
     if (valida is null)
     {
+        // Recarregou a página logo depois do Sair em outra aba (D188): o login diz que a sessão foi encerrada.
         if (HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers.Accept.ToString().Contains("text/html"))
-            ctx.Response.Redirect(Clinica.Gestao.Web.Componentes.RaizDaGestao.DestinoSemSessao);
+            ctx.Response.Redirect(await portal.EncerradaHaPoucoAsync(token, dispositivo, ctx.RequestAborted)
+                ? Clinica.Gestao.Web.Componentes.RaizDaGestao.DestinoAoEncerrar
+                : Clinica.Gestao.Web.Componentes.RaizDaGestao.DestinoSemSessao);
         else
             ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return;
     }
+    // A sessão renovada no banco (homologação) leva o cookie junto, ao abrir a página: o MESMO token, com as opções
+    // que a API usa no login. Os arquivos e o vaivém do circuito não reenviam cookie.
+    if (duracao.RenovaComUso && HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Headers.Accept.ToString().Contains("text/html"))
+        ctx.Response.Cookies.Append(CookiesDoPortal.Sessao, ctx.Request.Cookies[CookiesDoPortal.Sessao]!, new CookieOptions
+        {
+            HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/",
+            MaxAge = TimeSpan.FromMilliseconds(valida.ExpiraEm - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+        });
     ctx.Items[GestaoNaRequisicao.Chave] = valida;
     await next();
 });
@@ -209,10 +236,45 @@ app.Use(async (ctx, next) =>
     await EnderecoDesconhecido.ResponderAsync(ctx, ctx.RequestServices.GetRequiredService<CatalogoDaGestao>());
 });
 
+// D73: o arquivo pedido com a versão de agora fica guardado no navegador; todo o resto segue no-store. Vem
+// depois da porta (o 401 nunca é guardado) e decide na saída, porque o Blazor escreve o cabeçalho do script dele.
+app.Use(async (ctx, next) =>
+{
+    if (arquivos.Versionado(ctx.Request))
+        ctx.Response.OnStarting(() =>
+        {
+            if (ctx.Response.StatusCode is StatusCodes.Status200OK or StatusCodes.Status206PartialContent or StatusCodes.Status304NotModified)
+                ctx.Response.Headers.CacheControl = ArquivosDaGestao.CacheDoVersionado;
+            return Task.CompletedTask;
+        });
+    await next();
+});
+
 // As telas: os MESMOS arquivos embutidos que o BlazorWebView dos apps serve; e o script da gestão.
-app.UseStaticFiles(new StaticFileOptions { FileProvider = new ManifestEmbeddedFileProvider(typeof(IHostDaTela).Assembly, "Ativos") });
+app.UseStaticFiles(new StaticFileOptions { FileProvider = arquivos.Telas });
 app.UseStaticFiles();
 app.UseAntiforgery();
+
+// D17 (homologação do PR 108, #223): o Sair e a pergunta "a sessão ainda vale?" vão por HTTP, fora do circuito.
+// Com o túnel que recusa o WebSocket (D14), o Blazor cai no long polling e cada ida dele passa pela porta:
+// revogada a sessão DENTRO do circuito, a ida seguinte já voltava 401, o aviso de saída não chegava e a aba
+// ficava em "Tentando reconectar…" com a tela à vista. Aqui quem leva ao login é a resposta do próprio pedido
+// (gestaoWeb.sair). Os dois passam pela porta: sem sessão, 401; o POST, só com a Origin da própria gestão (o
+// fetch a manda; um <form> sob o no-referrer manda "null").
+app.MapPost("/sair", async (HttpContext ctx, SessaoDoPortalNaGestao portal) =>
+{
+    var valida = (SessaoDoPortalNaGestao.Valida)ctx.Items[GestaoNaRequisicao.Chave]!;
+    try { await portal.RevogarAsync(valida.SessaoId, ctx.RequestAborted); }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+        // A sessão continua valendo: o navegador diz que não saiu (RaizDaGestao.FraseSairFalhou), não fecha calado.
+        Clinica.Application.Diagnostico.Registrar("Gestão web — Sair não conseguiu encerrar a sessão", ex);
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+    return Results.NoContent();
+});
+app.MapGet("/sessao", () => Results.NoContent());
+
 app.MapRazorComponents<Clinica.Gestao.Web.Componentes.App>().AddInteractiveServerRenderMode();
 app.Run();
 return 0;

@@ -225,14 +225,10 @@ recepção) e as rotas `/api/link` não existem.
 A IA continua morando só no CRM (VPS 2); **a chave nunca vem às máquinas da clínica**. O que liga
 os dois lados são três tabelas, lidas e gravadas pela ponte (migration `SemDorNosApps`, aditiva):
 
-1. **Chat dos apps.** Quando as regras (`SistemaEquipeRegras`) não entendem a pergunta feita ao
-   Sistema SemDor — ou ao @SemDor num canal — e o CRM leu a fila há menos de 2 min
-   (`SemDorNoCrm.PerguntasLidasEm`), a pergunta entra em `PerguntasAoSemDor` e a resposta imediata
-   diz que o @SemDor está relendo. O CRM lê a fila a cada 5 s (`GET /crm/v1/staff/questions`),
-   reescreve com a IA e devolve (`POST /crm/v1/staff/questions/answer`); a ponte responde pela
-   **mesma** `SistemaEquipeService`, com as permissões de quem perguntou, começando por
-   *Entendi como "agenda de amanhã"*. Sem pergunta conhecida, ou depois de 2 min, vai a ajuda de
-   sempre (`PerguntasAoSemDorService.VencerAsync`). Sem o CRM passando, nada muda: a ajuda sai na hora.
+1. **Chat dos apps — SEM IA (17/12/2026, #15).** A releitura de perguntas pelo CRM saiu: a pergunta
+   que as regras (`SistemaEquipeRegras`) não entendem recebe a ajuda de sempre, na hora. As rotas
+   `/crm/v1/staff/questions*` foram removidas da ponte; a tabela `PerguntasAoSemDor` fica, sem uso
+   (nada se apaga). O que segue valendo no chat é a pessoa falando com a pessoa e os cartões por regra.
 2. **Sino da Recepção.** O CRM manda a cada minuto a lista dos avisos "Atenção"
    (`ReceptionNotices.DoSemDor`: sintoma grave, reação ao tratamento, reclamação, sem resposta) para
    `AvisosDoSemDor` (`POST /crm/v1/semdor/alerts`). O sino da Recepção e do Gerente mostra a seção

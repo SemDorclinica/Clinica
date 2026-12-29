@@ -83,6 +83,13 @@ public sealed partial class ContasService
     }
 
     /// <summary>
+    /// QUANTAS contas de <see cref="VencidasAsync"/> há de cada tipo, contadas no banco (o contador da
+    /// barra do Gerente v2 só precisa do número; a lista traz cada conta com a ficha do paciente).
+    /// </summary>
+    public Task<IReadOnlyDictionary<TipoLancamento, int>> ContarVencidasAsync(DateOnly hoje, CancellationToken ct = default)
+        => _repo.ContasVencidasPorTipoAsync(hoje, ct);
+
+    /// <summary>
     /// Totais do que vence até <paramref name="ate"/>, separando o que já passou do prazo
     /// do que ainda vai vencer. Soma em memória porque o SQLite dos testes não traduz
     /// <c>Sum</c> sobre <c>decimal</c> — mesma razão já registrada no estoque e no caixa.
@@ -95,6 +102,14 @@ public sealed partial class ContasService
     }
 
     /// <summary>Totais sobre a mesma leitura da tela, antes de aplicar seu filtro de tipo.</summary>
+    /// <summary>
+    /// As contas em aberto que vencem até <paramref name="ate"/> (inclusive). Quem não tem vencimento
+    /// fica de fora: sem data não cabe em janela nenhuma. O vencido também entra aqui, e o
+    /// <see cref="Resumir"/> separa: a janela de "a vencer" só soma o que ainda não passou do prazo.
+    /// </summary>
+    public static IReadOnlyList<LancamentoFinanceiro> Ate(IReadOnlyList<LancamentoFinanceiro> abertas, DateOnly ate)
+        => abertas.Where(l => l.DataVencimento is { } v && v <= ate).ToList();
+
     public static ResumoContas Resumir(IReadOnlyList<LancamentoFinanceiro> abertas, DateOnly hoje)
     {
         decimal Somar(TipoLancamento tipo, bool vencido) => abertas
@@ -282,6 +297,8 @@ public sealed partial class ContasService
                 "Só conta em aberto pode ser reagendada — a data em que uma conta já paga "
                 + "venceu é fato, e reescrevê-la apagaria o atraso que de fato houve.");
 
+        // Homologação 21/12/2026: nenhum vencimento novo com o campo apagado (01/01/0001) — a mesma recusa do D134.
+        Domain.Regras.DatasDigitadas.Exigir(novoVencimento, "o novo vencimento", DateOnly.FromDateTime(DateTime.Today), aceitaFuturo: true);
         var antes = conta.DataVencimento;
         conta.DataVencimento = novoVencimento;
 
@@ -473,7 +490,7 @@ public sealed partial class ContasService
             await _repo.RegistrarAuditoriaAsync(new EventoAuditoria
             {
                 Acao = "ContasRecorrentesGeradas",
-                Detalhe = $"{geradas} conta(s) prevista(s) até {ate:dd/MM/yyyy}",
+                Detalhe = $"{(geradas == 1 ? "1 conta prevista" : $"{geradas} contas previstas")} até {ate:dd/MM/yyyy}",
                 Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador
             }, ct);
             await _repo.SalvarAsync(ct);

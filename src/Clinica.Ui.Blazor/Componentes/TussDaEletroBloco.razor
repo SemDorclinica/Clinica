@@ -1,0 +1,87 @@
+@*
+  CÓDIGO TUSS DA ELETROACUPUNTURA (21/12/2026): um bloco das Configurações, com o Salvar dele. Morava no fim da Tabela de
+  preço por convênio, que a nova Gestão trocou por Preços e prazos. Continua sendo a única porta desse código (D36).
+*@
+@inherits TelaBase
+
+<section class="cfg-bloco" hidden="@(!Visivel)" aria-label="Código TUSS da eletroacupuntura">
+    <header class="cfg-bloco-info">
+        <h3>Código TUSS da eletroacupuntura</h3>
+        <p>A eletro tem código próprio, diferente do da acupuntura. Confira com a operadora antes de informar. Enquanto estiver vazio, a eletro fica sem código para o convênio.</p>
+        @if (_carregou) { <Selo Tom="@(_gravado is null ? "aviso" : "sucesso")">@(_gravado is null ? "Não informado" : "Informado")</Selo> }
+    </header>
+    <div class="cfg-bloco-campos">
+        <div class="cfg-linha-curta">
+            <Campo Rotulo="TUSS da eletroacupuntura" Dica="8 números. Vazio volta a “não informado”.">
+                <input class="campo" maxlength="8" inputmode="numeric" aria-label="Código TUSS da eletroacupuntura"
+                       disabled="@(!PodeEditar || !_carregou || _salvando)" @bind="_texto" @bind:event="oninput" />
+            </Campo>
+        </div>
+    </div>
+    <footer class="cfg-bloco-rodape">
+        <Aviso Tom="erro" Texto="@_erro" />
+        <div class="cfg-acoes">
+            @if (_falhouLeitura)
+            {
+                <button type="button" class="botao" @onclick="CarregarAsync"><Icone Nome="atualizar" />Tentar de novo</button>
+            }
+            <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(!PodeEditar || !_carregou || _salvando)"
+                    title="@(PodeEditar ? null : "Seu acesso não permite alterar o código.")">
+                <Icone Nome="check" />@(_salvando ? "Salvando…" : "Salvar código da eletro")
+            </button>
+        </div>
+    </footer>
+</section>
+
+@code {
+    /// <summary>A busca das Configurações esconde o bloco sem perder o que foi digitado.</summary>
+    [Parameter] public bool Visivel { get; set; } = true;
+
+    private string? _texto, _gravado, _erro;
+    private bool _carregou, _falhouLeitura, _salvando;
+
+    private static bool PodeEditar => Pode(Permissao.EditarFinanceiro);
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        try
+        {
+            using var escopo = Escopo();
+            var lido = await escopo.ServiceProvider.GetRequiredService<ParametrosService>().ObterTussDaEletroAsync();
+            if (Descartada) return;
+            _texto = _gravado = lido;
+            _carregou = true;
+            _falhouLeitura = false;
+            _erro = null;
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — TUSS da eletroacupuntura não pôde ser lido", ex);
+            _falhouLeitura = true;
+            _erro = $"O código não pôde ser lido. {FalhaNaTela.Frase(ex)}";
+        }
+    }
+
+    private async Task SalvarAsync()
+    {
+        if (_salvando || !_carregou || !Exigir(Permissao.EditarFinanceiro, "alterar o código TUSS da eletroacupuntura")) return;
+        _erro = null;
+        _salvando = true;
+        try
+        {
+            var texto = _texto?.Trim();
+            using var escopo = Escopo();
+            await escopo.ServiceProvider.GetRequiredService<ParametrosService>().SalvarTussDaEletroAsync(texto);
+            _texto = _gravado = string.IsNullOrEmpty(texto) ? null : texto;
+            Notificacoes.Sucesso(_gravado is null ? "Código TUSS da eletroacupuntura voltou a \"não informado\"." : "Código TUSS da eletroacupuntura gravado.");
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — TUSS da eletroacupuntura não pôde ser gravado", ex);
+            _erro = FalhaNaTela.Frase(ex);
+        }
+        finally { _salvando = false; }
+    }
+}

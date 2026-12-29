@@ -28,7 +28,7 @@ public class MinhaSemanaNaTelaTests
     {
         var c = MinhaSemanaNaTela.Cabecalhos(Semana(S(1, Segunda, 8, 1), S(2, Segunda, 9, 2)), Segunda.AddDays(2));
         Assert.Equal(7, c.Count);
-        Assert.Equal(("Segunda", "12/10", "2 sessão(ões)"), (c[0].Titulo, c[0].Subtitulo, c[0].Resumo));
+        Assert.Equal(("Segunda", "12/10", "2 sessões"), (c[0].Titulo, c[0].Subtitulo, c[0].Resumo));
         Assert.Equal("—", c[1].Resumo);
         Assert.True(c[2].EhHoje);
         Assert.Equal("Domingo", c[6].Titulo);
@@ -51,7 +51,7 @@ public class MinhaSemanaNaTelaTests
     public void O_resumo_conta_pessoas_e_o_dia_mais_cheio()
     {
         var semana = Semana(S(1, Segunda, 8, 1), S(2, Segunda.AddDays(1), 8, 1), S(3, Segunda.AddDays(1), 9, 2));
-        Assert.Equal("3 sessão(ões) · 2 paciente(s) · dia mais cheio: terça (2)", MinhaSemanaNaTela.Resumo(semana));
+        Assert.Equal("3 sessões · 2 pacientes · dia mais cheio: terça (2)", MinhaSemanaNaTela.Resumo(semana));
         Assert.Equal("Nenhum horário marcado nesta semana.", MinhaSemanaNaTela.Resumo(Semana()));
     }
 

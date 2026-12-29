@@ -1,6 +1,25 @@
 /* configuracoes: Configurações da clínica (Gerente) e os formulários de termos e de campos — tokens apenas. */
-.cfg-abas{flex-wrap:wrap;padding:0 var(--space-4)}
-.cfg-abas button{display:inline-flex;align-items:center;gap:6px}
+/* Página única (21/12/2026): o índice à esquerda, fixo, e as seções em sequência; no estreito o índice vira uma
+   fileira que rola de lado, presa no topo. */
+.cfg-pagina{display:grid;grid-template-columns:220px minmax(0,1fr);gap:var(--space-6);align-items:start}
+.cfg-indice{position:sticky;top:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);min-width:0;z-index:2}
+.cfg-indice nav{display:flex;flex-direction:column;gap:2px}
+.cfg-indice nav button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:36px;padding:var(--space-2) var(--space-3);
+  border:0;border-left:3px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--texto-secundario);
+  font:inherit;font-size:var(--text-table-size);text-align:left;cursor:pointer}
+.cfg-indice nav button:hover{background:var(--superficie-hover);color:var(--texto-primario)}
+.cfg-indice nav button:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.cfg-indice nav button[aria-current="true"]{border-left-color:var(--acento);background:var(--acento-suave);color:var(--texto-primario);font-weight:600}
+.cfg-secoes{display:flex;flex-direction:column;gap:var(--space-6);min-width:0}
+.cfg-secao{scroll-margin-top:var(--space-4)}
+.cfg-secao[hidden],.cfg-bloco[hidden]{display:none}
+.cfg-secao-titulo{margin:0;padding:var(--space-4) var(--space-6);border-bottom:1px solid var(--borda);font-size:var(--text-h3-size);font-weight:600;line-height:1.3}
+.cfg-secao-titulo:focus{outline:none}
+/* O catálogo TISS embutido: cada lista rola na própria caixa, para a página não virar uma tabela sem fim. */
+.fat-cfg-embutida > div{border-top:1px solid var(--borda)}
+.fat-cfg-embutida .tabela-rolagem{max-height:420px;overflow:auto}
+.fat-cfg-embutida .fat-cfg-topo h2{font-size:var(--text-h3-size)}
+.cfg-tiss-rodape{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4) var(--space-6);border-top:1px solid var(--borda)}
 .cfg-aba-pendente{width:7px;height:7px;border-radius:50%;background:var(--aviso);flex:none}
 .cfg-fieldset{border:0;margin:0;padding:0;min-width:0}
 
@@ -10,13 +29,13 @@
   padding:var(--space-6);border-top:1px solid var(--borda)}
 .cfg-bloco:first-child{border-top:0}
 .cfg-bloco-info{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2)}
-.cfg-bloco-info h2{margin:0;font-size:var(--text-h3-size);font-weight:600;color:var(--texto-primario);line-height:1.3}
+.cfg-bloco-info h3{margin:0;font-size:var(--text-h3-size);font-weight:600;color:var(--texto-primario);line-height:1.3}
 .cfg-bloco-info p{margin:0;color:var(--texto-secundario);font-size:var(--text-small-size);line-height:1.5}
 .cfg-bloco-campos{display:flex;flex-direction:column;gap:var(--space-6);min-width:0;max-width:760px}
 .cfg-bloco-rodape{grid-column:2;display:flex;flex-direction:column;gap:var(--space-3);max-width:760px;
   padding-top:var(--space-4);border-top:1px dashed var(--borda)}
 .cfg-grupo{display:flex;flex-direction:column;gap:var(--space-3);min-width:0}
-.cfg-grupo > h3{margin:0;font-size:var(--text-table-size);font-weight:700;text-transform:uppercase;
+.cfg-grupo > h4{margin:0;font-size:var(--text-table-size);font-weight:700;text-transform:uppercase;
   letter-spacing:var(--text-secao-tracking);color:var(--texto-secundario)}
 .cfg-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .cfg-acoes-sep{width:1px;align-self:stretch;background:var(--borda);margin:0 var(--space-2)}
@@ -43,6 +62,20 @@
   .cfg-bloco{grid-template-columns:1fr;gap:var(--space-4)}
   .cfg-bloco-rodape{grid-column:1}
   .cfg-bloco-info p{max-width:760px}
+}
+
+@media (max-width:1000px){
+  .cfg-pagina{grid-template-columns:minmax(0,1fr);gap:var(--space-4)}
+  .cfg-indice{top:0;padding:var(--space-2) 0;background:var(--fundo)}
+  .cfg-indice nav{flex-direction:row;overflow-x:auto;gap:var(--space-2);padding-bottom:2px}
+  .cfg-indice nav button{flex:none;min-height:40px;border:1px solid var(--borda);background:var(--superficie);white-space:nowrap}
+  .cfg-indice nav button[aria-current="true"]{border-color:var(--acento)}
+  .cfg-secao{scroll-margin-top:112px}
+}
+@media (max-width:640px){
+  .cfg-bloco,.cfg-secao-titulo,.cfg-tiss-rodape{padding-left:var(--space-4);padding-right:var(--space-4)}
+  .fat-cfg-embutida .tabela-rolagem{max-height:none}
+  .cfg-pasta,.cfg-exemplo-url{grid-template-columns:minmax(0,1fr)}
 }
 
 /* Formulários (Campos do prontuário, Termos do procedimento) */

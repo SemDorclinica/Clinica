@@ -29,22 +29,40 @@ public sealed class ProjecaoDeCaixaService
 
         var contas = await new ContasService(_repo).EmAbertoAsync(ate, null, ct);
 
-        // As ocorrências que o molde promete dentro do horizonte e que ainda não viraram
-        // lançamento. As que já viraram (inclusive canceladas e pagas) estão nas contas — ou
-        // não vão acontecer —, e contá-las de novo dobraria o aluguel.
-        var recorrentes = await _repo.RecorrentesAsync(somenteAtivas: true, ct);
-        var candidatas = recorrentes
-            .SelectMany(r => r.VencimentosAte(ate).Where(v => v >= hoje).Select(v => (Molde: r, Vencimento: v)))
-            .ToList();
-        var existentes = candidatas.Count == 0
-            ? new HashSet<string>()
-            : (await _repo.OrigensRecorrenciaExistentesAsync(
-                candidatas.Select(c => c.Molde.OrigemDe(c.Vencimento)).Distinct().ToList(), ct)).ToHashSet();
-        var fixas = candidatas.Where(c => !existentes.Contains(c.Molde.OrigemDe(c.Vencimento))).ToList();
+        var fixas = await FixasPorVirAsync(hoje, ate, ct);
 
         var depositos = await new RecebiveisService(_repo).EsperadosAsync(ate, ct);
         var semData = await _repo.PrevistosSemVencimentoAsync(ct);
 
         return DinheiroNaTela.Projetar(hoje, dias, contas, fixas, depositos, semData);
+    }
+
+    /// <summary>
+    /// As contas fixas que ainda vão nascer de <paramref name="hoje"/> até <paramref name="ate"/>. Público porque a
+    /// Gestão (<see cref="ResumoDoDinheiro"/>) conta a MESMA promessa do molde.
+    /// </summary>
+    public async Task<IReadOnlyList<(Clinica.Domain.Entities.LancamentoRecorrente Molde, DateOnly Vencimento)>> FixasPorVirAsync(
+        DateOnly hoje, DateOnly ate, CancellationToken ct = default)
+        => await FixasNaoGeradasAsync(_repo, hoje, ate, ct);
+
+    /// <summary>
+    /// As contas fixas que o molde promete entre <paramref name="hoje"/> e <paramref name="ate"/> e que ainda não viraram
+    /// lançamento. A previsão de recebimento usa a mesma leitura (<see cref="LeituraDaPrevisaoService"/>).
+    /// </summary>
+    public static async Task<List<(Domain.Entities.LancamentoRecorrente Molde, DateOnly Vencimento)>> FixasNaoGeradasAsync(
+        IClinicaRepositorio repo, DateOnly hoje, DateOnly ate, CancellationToken ct = default)
+    {
+        // As ocorrências que o molde promete dentro do horizonte e que ainda não viraram
+        // lançamento. As que já viraram (inclusive canceladas e pagas) estão nas contas — ou
+        // não vão acontecer —, e contá-las de novo dobraria o aluguel.
+        var recorrentes = await repo.RecorrentesAsync(somenteAtivas: true, ct);
+        var candidatas = recorrentes
+            .SelectMany(r => r.VencimentosAte(ate).Where(v => v >= hoje).Select(v => (Molde: r, Vencimento: v)))
+            .ToList();
+        var existentes = candidatas.Count == 0
+            ? new HashSet<string>()
+            : (await repo.OrigensRecorrenciaExistentesAsync(
+                candidatas.Select(c => c.Molde.OrigemDe(c.Vencimento)).Distinct().ToList(), ct)).ToHashSet();
+        return candidatas.Where(c => !existentes.Contains(c.Molde.OrigemDe(c.Vencimento))).ToList();
     }
 }

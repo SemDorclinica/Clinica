@@ -11,7 +11,7 @@ namespace Clinica.Ui.Blazor.Telas;
 /// "Bruna está respondendo esta conversa", põe o selo na linha e barra na entrada TODO caminho que iria ao paciente — texto,
 /// áudio, anexo, modelo, endereço/contato/serviço, reação, "enviar mais tarde", reenviar e "Enviar estes horários". A nota
 /// interna continua. Nenhum botão fura a trava: ela solta sozinha (15 min sem atividade de quem a tem) ou no Resolver dela.
-/// Vale igual na aba, na gaveta da Agenda do dia e na Fila 360 — as três são esta tela.
+/// Vale igual na aba e na gaveta da Agenda do dia — as duas são esta tela.
 /// </summary>
 public partial class ConversasDoWhatsApp
 {

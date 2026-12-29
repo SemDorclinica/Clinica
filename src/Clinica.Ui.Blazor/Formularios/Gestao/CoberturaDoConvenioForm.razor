@@ -16,7 +16,7 @@
 
 <Modal Titulo="O que a clínica atende por convênio"
        Subtitulo="Restringe a MARCAÇÃO pelo plano. Particular nunca é barrado, e quem já está na agenda fica como está."
-       Largura="grande" AoFechar="AoFechar">
+       Largura="grande" AoFechar="AoFechar" Alterado="@NaoGravado">
     <ChildContent>
         @if (_carregando)
         {
@@ -101,6 +101,13 @@
     private readonly HashSet<string> _marcadas = new(StringComparer.OrdinalIgnoreCase);
 
     private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.GerenciarUsuarios);
+
+    /// <summary>
+    /// O convênio à vista tem marcação não gravada: só aí o × e o Esc perguntam antes de fechar. Trocar o convênio na
+    /// lista só mostra outro; o Salvar grava e o formulário segue aberto.
+    /// </summary>
+    private bool NaoGravado => !_carregando && _falhaAoAbrir is null && _convenio.Length > 0
+        && AlteracoesDosFormulariosDaClinica.CoberturaAlterada(_bloqueadas, _marcadas, _intervalo, _todas.GetValueOrDefault(_convenio));
 
     private string ResumoDoConvenio => _todas.TryGetValue(_convenio, out var c)
         ? CoberturaDoConvenioNaTela.Resumo(c)

@@ -20,7 +20,7 @@
 @inject IServiceScopeFactory Escopos
 
 <Modal Titulo="@(PrecoId == 0 ? "Preço do particular" : "Editar preço do particular")"
-       Subtitulo="Quanto a clínica cobra do paciente PARTICULAR por esta sessão. É PROPOSTA: o Finalizar da Recepção e a Conciliação do Financeiro preenchem o valor com ele, e quem está no balcão pode dar desconto no clique."
+       Subtitulo="Quanto a clínica cobra do paciente PARTICULAR por esta sessão. É uma proposta: ao receber a sessão, o valor já vem preenchido com ele, e quem está no balcão pode dar desconto na hora."
        Largura="medio" AoFechar="AoFechar">
     <ChildContent>
         @if (_carregando)
@@ -84,7 +84,7 @@
             </div>
             <p class="campo-dica">Reajuste entra como uma linha NOVA, com a data em que passou a valer. A sessão de março continua sendo proposta pelo valor de março, e o que já foi lançado no caixa nunca muda.</p>
 
-            <label class="alternar"><input type="checkbox" @bind="_ativo" /> Ativo (o Finalizar e a Conciliação só propõem preço ativo)</label>
+            <label class="alternar"><input type="checkbox" @bind="_ativo" /> Ativo (só preço ativo é proposto ao receber a sessão)</label>
 
             <Aviso Tom="erro" Texto="@_mensagem" />
         }

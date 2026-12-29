@@ -29,6 +29,29 @@ public sealed class EmitenteDoDocumentoTests : IDisposable
         EmitenteDoDocumento.FaltaNoCadastro(TipoDocumentoClinico.ReceituarioControleEspecial, antigo).Should().Contain("o conselho (CRM)").And.Contain("a UF");
     }
 
+    /// <summary>
+    /// D174 (F10.12): laudo sem A1 e com o SafeID desligado — "Emitir e assinar" ficava ligado, gastava o número e mandava
+    /// assinar depois. Sem nenhum meio, o botão desliga com a frase; com um meio, liga; sem a leitura, o seletor decide.
+    /// </summary>
+    [Fact]
+    public void Sem_A1_nem_SafeID_o_Emitir_e_assinar_desliga_com_a_frase()
+    {
+        var agora = new DateTime(2026, 12, 19, 10, 0, 0);
+        var voce = EmitenteDoDocumento.Assinante(Medica(), 1);
+
+        EmitenteDoDocumento.RecusaDeAssinarAgora(voce, EmitenteDoDocumento.Meios(null, false, agora))
+            .Should().Be(EmitenteDoDocumento.SemMeioDeAssinar);
+        EmitenteDoDocumento.RecusaDeAssinarAgora(voce, EmitenteDoDocumento.Meios(agora.AddDays(-1), false, agora))
+            .Should().Be(EmitenteDoDocumento.SemMeioDeAssinar, "A1 vencido não assina");
+        EmitenteDoDocumento.RecusaDeAssinarAgora(voce, EmitenteDoDocumento.Meios(agora.AddYears(1), false, agora)).Should().BeNull();
+        EmitenteDoDocumento.RecusaDeAssinarAgora(voce, EmitenteDoDocumento.Meios(null, true, agora)).Should().BeNull();
+        EmitenteDoDocumento.RecusaDeAssinarAgora(voce, null).Should().BeNull("sem a leitura dos meios, o seletor decide");
+
+        var outro = EmitenteDoDocumento.Assinante(Medica(), 2);
+        EmitenteDoDocumento.RecusaDeAssinarAgora(outro, EmitenteDoDocumento.Meios(agora.AddYears(1), true, agora))
+            .Should().Be(outro.Frase, "só o emitente assina");
+    }
+
     [Fact]
     public void So_a_direcao_ou_quem_nao_tem_profissional_ligado_troca_o_emitente()
     {

@@ -265,7 +265,7 @@ public sealed class TissSulAmericaTests : IDisposable
         glosada.ValorGlosa.Should().Be(139.00m);
         glosada.ValorLiberado.Should().Be(0.00m);
         glosada.Glosas.Should().Equal(("1001", "NUMERO DA CARTEIRA INVALIDO"));
-        lida.Resumo.Should().Contain("2 guia(s)").And.Contain("1 com glosa");
+        lida.Resumo.Should().Contain("2 guias").And.Contain("1 com glosa");
     }
 
     [Fact]

@@ -141,6 +141,93 @@ public sealed class FinalizarDoMedicoGerenteTests : IClassFixture<BancoDasTelas>
             Clinica.Ui.Blazor.Componentes.SecoesDoPaciente.FolhaDoAtendimento.FraseSemProfissional);
     }
 
+    // D161 (F11.4): no PRÓPRIO horário o médico-gerente é o médico — o "Salvar sessão" grava, conclui e gera as
+    // guias, como o Salvar do Profissional. No horário de OUTRO profissional ele continua só gravando.
+    [Fact(Timeout = 120_000)]
+    public async Task D161_medico_gerente_no_proprio_horario_salvar_conclui_e_no_de_outro_so_grava()
+    {
+        var (paciente, agendamento, profissionalId) = Semear();
+        new SessaoUsuario().Entrar(Usuario(PerfilAcesso.Gerente, profissionalId));
+        using (var ctx = Contexto())
+        {
+            var tela = Abrir(ctx, paciente, agendamento);
+            // Homologação 20/12: no próprio horário fica UM botão — o "Salvar sessão" fazia o mesmo e saiu.
+            tela.WaitForAssertion(() => Assert.True(Botao(tela, "Salvar e finalizar") is { } b && !b.HasAttribute("disabled")), Prazo);
+            Assert.Null(Botao(tela, "Salvar sessão"));
+            await DigitarAsync(tela, "Sessão do próprio médico-gerente.");
+            Botao(tela, "Salvar e finalizar")!.Click();
+            tela.WaitForAssertion(() => Assert.Contains("Sessão salva e concluída", tela.Markup), Prazo);
+        }
+        using (var db = Db())
+            Assert.NotNull(db.Agendamentos.AsNoTracking().Single(a => a.Id == agendamento.Id).FimAtendimentoEm);
+
+        var (paciente2, agendamento2, _) = Semear();
+        new SessaoUsuario().Entrar(Usuario(PerfilAcesso.Gerente, OutroProfissional()));
+        using (var ctx = Contexto())
+        {
+            var tela = Abrir(ctx, paciente2, agendamento2);
+            tela.WaitForAssertion(() => Assert.True(Botao(tela, "Salvar sessão") is { } b && !b.HasAttribute("disabled")), Prazo);
+            await DigitarAsync(tela, "Complemento da direção, sem concluir.");
+            Botao(tela, "Salvar sessão")!.Click();
+            tela.WaitForAssertion(() => Assert.Contains("Sessão registrada no prontuário.", tela.Markup), Prazo);
+            Assert.DoesNotContain("Sessão salva e concluída", tela.Markup);
+        }
+        using (var db = Db())
+            Assert.Null(db.Agendamentos.AsNoTracking().Single(a => a.Id == agendamento2.Id).FimAtendimentoEm);
+
+        Assert.True(FinalizacaoDaSessao.SalvarConclui(PerfilAcesso.Profissional, 3, 2));
+        Assert.True(FinalizacaoDaSessao.SalvarConclui(PerfilAcesso.Gerente, 2, 2));
+        Assert.False(FinalizacaoDaSessao.SalvarConclui(PerfilAcesso.Gerente, 3, 2));
+        Assert.False(FinalizacaoDaSessao.SalvarConclui(PerfilAcesso.Gerente, null, null));
+    }
+
+    // D170 (F11.4): o clique duplo no "Salvar e finalizar" concluía uma vez, mas o 2º clique (que chega depois de o
+    // botão sumir) trocava "Sessão concluída" por "Não há atendimento em curso para finalizar.".
+    [Fact(Timeout = 120_000)]
+    public async Task D170_segundo_clique_depois_de_concluir_nao_vira_erro_e_nao_conclui_de_novo()
+    {
+        var (paciente, agendamento, profissionalId) = Semear();
+        new SessaoUsuario().Entrar(Usuario(PerfilAcesso.Gerente, profissionalId));
+        using var ctx = Contexto();
+        var tela = Abrir(ctx, paciente, agendamento);
+
+        tela.WaitForAssertion(() => Assert.True(Botao(tela, "Salvar e finalizar") is { } b && !b.HasAttribute("disabled")), Prazo);
+        await DigitarAsync(tela, "Sessão do clique duplo.");
+        Botao(tela, "Salvar e finalizar")!.Click();
+        tela.WaitForAssertion(() => Assert.Contains("Sessão concluída", tela.Markup), Prazo);
+
+        // O 2º clique, já com a sessão concluída neste circuito. O Blazor Server ainda entrega o evento ao botão que
+        // sumiu até o navegador confirmar o desenho que o tirou: é o handler sendo chamado de novo, e a tela redesenha.
+        await tela.InvokeAsync(() => tela.Instance.FinalizarSessaoAsync());
+        tela.Render();
+        Assert.Contains("Sessão concluída", tela.Markup);
+        Assert.DoesNotContain(FinalizacaoDaSessao.SemAtendimento, tela.Markup);
+        using var db = Db();
+        Assert.Single(db.Atendimentos.AsNoTracking().Where(a => a.PacienteId == paciente.Id));
+    }
+
+    // D170: durante a conclusão o botão de finalizar da SEÇÃO também fica desligado (a ocupação era só a da seção,
+    // e quem conclui é a tela): com a pergunta do gerente aberta, um 2º clique não tem onde cair.
+    [Fact(Timeout = 120_000)]
+    public async Task D170_botao_concluir_da_secao_fica_desligado_durante_a_conclusao()
+    {
+        var (paciente, agendamento, _) = Semear();
+        new SessaoUsuario().Entrar(Usuario(PerfilAcesso.Gerente, profissionalId: OutroProfissional()));
+        using var ctx = Contexto();
+        var tela = Abrir(ctx, paciente, agendamento);
+        var dialogos = ctx.Services.GetRequiredService<Dialogos>();
+
+        // O da seção (embaixo da folha), não o do cabeçalho: o do cabeçalho já ficava desligado.
+        AngleSharp.Dom.IElement? DaSecao() => tela.FindAll(".at-folha-pagina button").FirstOrDefault(b => b.TextContent.Trim() == "Concluir sessão");
+        tela.WaitForAssertion(() => Assert.True(DaSecao() is { } b && !b.HasAttribute("disabled")), Prazo);
+        DaSecao()!.Click();
+        tela.WaitForAssertion(() => Assert.NotNull(dialogos.Atual), Prazo);
+        tela.WaitForAssertion(() => Assert.True(DaSecao()!.HasAttribute("disabled")), Prazo);
+
+        await tela.InvokeAsync(() => dialogos.Responder(dialogos.Atual!, false));
+        tela.WaitForAssertion(() => Assert.True(DaSecao() is { } b && !b.HasAttribute("disabled")), Prazo);
+    }
+
     private int OutroProfissional()
     {
         using var db = Db();

@@ -3,10 +3,7 @@
 .rec-lancamentos .rec-lanc-periodo label{display:inline-flex;align-items:center;gap:var(--space-2);font-weight:600;
   font-size:var(--text-small-size);color:var(--texto-secundario)}
 .rec-lancamentos .rec-lanc-periodo .campo{width:auto;min-width:148px}
-.rec-lancamentos .rec-lanc-alternar{height:36px}
 .rec-lancamentos .rec-lanc-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.rec-lancamentos .rec-lanc-aviso{color:var(--aviso-texto);font-weight:600}
-.rec-lancamentos tr.rec-lanc-pendente td:first-child{box-shadow:inset 3px 0 0 var(--aviso)}
 .rec-lancamentos .rec-lanc-convenio{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;vertical-align:bottom}
 .rec-lancamentos td .selo{max-width:100%}
@@ -34,8 +31,8 @@
 /* Celular: a margem lateral do segmentado entra na conta da largura (senão estoura 2 × 16 px em 360). */
 @media (max-width:640px){
   .rec-lancamentos .rec-lanc-vista{max-width:calc(100% - 2 * var(--space-4))}
-  /* O período (de/até) quebra em duas linhas e o campo de data encolhe, em vez de empurrar a tela. */
+  /* O período fica com uma data por linha (D229, homologação do PR 112): lado a lado, "Até" e o ano saíam cortados. */
   .rec-lancamentos .rec-lanc-periodo{display:flex;flex-wrap:wrap;max-width:100%}
-  .rec-lancamentos .rec-lanc-periodo label{flex:1 1 140px;min-width:0}
+  .rec-lancamentos .rec-lanc-periodo label{flex:1 1 100%;min-width:0}
   .rec-lancamentos .rec-lanc-periodo .campo{min-width:0;flex:1}
 }

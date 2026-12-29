@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Clinica.Application.Tablet;
+using Clinica.Domain.Entities;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -200,6 +201,40 @@ public sealed class SegundoFatorHttpTests
             (st, j) = await Post(c, "/api/entrar", new { login = "medica.demo", senha = "errada" });
             Assert.Equal(HttpStatusCode.Unauthorized, st);
             Assert.DoesNotContain("provisória", (string?)j?["erro"] ?? "");
+        }
+        finally { Directory.Delete(pasta, true); }
+    }
+    /// <summary>
+    /// D22 (homologação 18/12/2026, caso E3): o Financeiro, com a senha CERTA, recebia "usuário ou senha
+    /// não conferem" porque o perfil não tem porta no portal. Agora a resposta diz onde ele trabalha e não
+    /// abre sessão; a senha errada do mesmo usuário continua sem revelar nada.
+    /// </summary>
+    [Fact]
+    public async Task Perfil_sem_porta_no_portal_com_a_senha_certa_diz_onde_trabalhar_e_nao_abre_sessao()
+    {
+        var pasta = Path.Combine(Path.GetTempPath(), "clinica-2fa-semporta-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(pasta);
+        await File.WriteAllTextAsync(Path.Combine(pasta, "index.html"), "<!doctype html><title>Dados fictícios</title>");
+        await using var f = Fabrica(pasta);
+        try
+        {
+            var c = await Cliente(f);
+            using (var scope = f.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<Clinica.Infrastructure.ClinicaDbContext>();
+                var u = db.Usuarios.Single(x => x.Login == "medica.demo");
+                u.Perfil = PerfilAcesso.Financeiro;
+                u.PermissoesExtras = Permissao.Nenhuma;
+                u.ProfissionalId = null;
+                await db.SaveChangesAsync();
+            }
+            var (st, j) = await Post(c, "/api/entrar", new { login = "medica.demo", senha = Senha });
+            Assert.Equal(HttpStatusCode.Forbidden, st);
+            Assert.Equal(AcessoAoPortal.SemPortaNoPortal, (string?)j!["erro"]);
+            Assert.Equal("entrada", (string?)JsonNode.Parse(await c.GetStringAsync("/api/sessao"))!["modo"]);
+            (st, j) = await Post(c, "/api/entrar", new { login = "medica.demo", senha = "errada" });
+            Assert.Equal(HttpStatusCode.Unauthorized, st);
+            Assert.DoesNotContain("Senha certa", (string?)j?["erro"] ?? "");
         }
         finally { Directory.Delete(pasta, true); }
     }

@@ -20,7 +20,7 @@
 @inject Dialogos Dialogos
 
 <Modal Titulo="@($"Sessões do pacote — {Titulo}")" Largura="grande" AoFechar="Fechar"
-       Subtitulo="Devolver uma sessão é CANCELAR COM MOTIVO, nunca apagar: o consumo continua no histórico, marcado. Apagar a linha devolveria “o paciente diz que sobrou uma sessão” à palavra de um contra a do outro.">
+       Subtitulo="@PacotesNaTela.SubtituloDasSessoes">
     <ChildContent>
         @if (_carregando && _dados is null)
         {

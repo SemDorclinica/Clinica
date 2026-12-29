@@ -34,12 +34,38 @@
 5. Os "pedidos entre telas" (abrir a ficha de um paciente em outra tela) são singleton no app;
    na gestão são **por conexão**, para o pedido de uma pessoa nunca aparecer na tela de outra.
 
+## Quanto dura o login
+
+| ambiente | duração | renova com o uso? |
+| --- | --- | --- |
+| **Produção** (e tudo que não é homologação) | 2 horas, contadas do login | não |
+| **Homologação** | 30 dias sem uso | sim |
+
+Pedido do dono (dez/2026): na homologação, não ter de entrar de novo a cada teste nem a cada versão
+publicada. Só a duração muda: a senha continua obrigatória, e o Cloudflare Access não faz parte disto.
+
+- **Onde mora:** `DuracaoDaSessao` (Infrastructure/Tablet), a mesma regra na API do portal e na gestão. A API se
+  reconhece por `Portal__Homologacao=true`; a gestão, pelo endereço `homologacao.` da `Gestao__Origem`. Fora
+  disso, 2 h, mesmo que alguém configure os dias.
+- **Ajuste (opcional):** `Portal__SessaoDias` nos dois `.env` da homologação (1 a 90; `0` volta às 2 h).
+- **O que renova:** abrir o portal (`/api/sessao`), abrir ou recarregar a gestão e cada atividade da tela
+  aberta. O banco é gravado no máximo uma vez por hora de uso; o cookie acompanha a validade do banco.
+- **Publicar versão não derruba ninguém:** a sessão está no banco e as chaves dos cookies, no disco
+  (`Portal__DiretorioChaves`). A sessão aberta antes desta mudança é prolongada no primeiro uso, se ainda valer.
+- **O que continua encerrando na hora:** Sair, outra pessoa entrar no mesmo navegador, trocar a senha, desativar ou
+  travar o usuário, tirar o perfil. Sessão encerrada ou vencida não volta.
+- **O que nunca fica longo:** a sessão na mão do paciente (no máximo 2 h) e a do link do WhatsApp. A trava clínica
+  do posto (15 min sem toque, `AtividadeClinicaEm`) também não mudou.
+
+**UX:** quem testa abre o endereço e continua de onde estava. **DX:** uma classe com a regra, os dois processos a
+leem. **CX:** na produção, onde há dado de paciente, nada muda; na homologação só há dados fictícios.
+
 ## Endurecimento
 
 | Camada | O que está no código |
 |---|---|
 | Entrada | **segundo fator opcional, com convite a cada login** até a pessoa ativar (decisão da direção, ver abaixo); TOTP pessoal (RFC 6238, um uso por código), 10 falhas (código ou recuperação) travam; limite por aparelho/origem; entrada pendente em cookie cifrado de 5 min; confiança no aparelho por pessoa, presa à versão da senha |
-| Navegador | CSP sem origem externa e sem script em linha; `frame-ancestors 'none'`; HSTS; `nosniff`; `no-store`; COOP/CORP same-origin; **nenhum CORS** (nem cabeçalho `Access-Control-*`) |
+| Navegador | CSP sem origem externa e sem script em linha; `frame-ancestors 'none'`; HSTS; `nosniff`; `no-store` em tudo, menos nos arquivos de estilo e script pedidos com a versão de agora (ver "A folha de estilo e os scripts"); COOP/CORP same-origin; **nenhum CORS** (nem cabeçalho `Access-Control-*`) |
 | WebSocket | o `/_blazor` só é aceito com `Origin` = `Gestao:Origem` (contra sequestro de WebSocket entre sites); mensagem de entrada limitada a 64 KB; arquivos sobem e descem por stream |
 | Servidor | só `/gestao` (o resto é 404); socket Unix que só o cloudflared alcança; systemd com usuário próprio, sem saída de rede, memória no teto; limite de 300 req/min por origem |
 | Banco | papel `clinica-gestao` só com DML (sem DDL, sem migration, dono de nada); auditoria só-acréscimo; **raízes do prontuário sem DELETE** para este papel (`deploy/gestao/papel-gestao.sql`); o papel do portal (`clinica-tablet`) recebe o mínimo nas tabelas novas |
@@ -51,6 +77,26 @@ uma política por linha repetiria, no banco, a régua que a aplicação já apli
 banco foi aplicada em nível de papel: privilégio mínimo por serviço, nada de DDL, auditoria
 só-acréscimo e as raízes do prontuário sem DELETE para o papel web. Se um dia existir dado por
 profissional que o gerente NÃO deva ver, aí uma política RLS por `ProfissionalId` passa a valer.
+
+## A folha de estilo e os scripts (D73, #248, dez/2026)
+
+Na homologação, a gestão abriu uma vez com a moldura sem desenho: logo gigante, menu e Sair em texto puro, até
+alguém recarregar. O `clinica.css` puxava mais de cem arquivos por `@import`, cada um era um pedido `no-store`
+pelo túnel, com uma ida ao banco na porta da sessão, e bastava um deles falhar.
+
+- **Um arquivo só.** `ArquivosDaGestao` junta os `@import` na subida, na mesma ordem. Um `@import` sem arquivo, ou
+  escrito fora do padrão `@import url("…");` no começo da linha, impede o serviço de subir, com o nome dele no erro.
+- **Endereço com a versão do conteúdo** (`css/clinica.css?v=…`): só ele sai com `private, max-age=31536000,
+  immutable`. Mudou o arquivo, muda o endereço. A versão velha, o arquivo sem versão, a página e qualquer
+  resposta com dado seguem `no-store`. Os scripts que uma tela importa sozinha (`./js/…`) também seguem.
+- **A porta continua na frente**: sem sessão, o arquivo é 401 e a recusa não fica guardada. Arquivo novo na
+  página entra por `@Arquivos.Endereco("…")`.
+- **Se a folha não chegar**, `inicio-da-gestao.js` pede de novo, até três vezes.
+
+**UX:** a tela abre sempre com o desenho certo, e a segunda abertura não baixa estilo nem script de novo. **DX:** nada
+muda para quem escreve a tela (um `.css` por tela, com o `@import` no `clinica.css`); os apps do computador continuam
+lendo os arquivos separados. **CX:** menos idas ao banco por abertura, e ninguém da clínica precisa saber que
+recarregar resolvia.
 
 ## O que fica de fora, e a tela diz
 

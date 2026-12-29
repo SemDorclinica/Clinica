@@ -6,6 +6,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Infrastructure;
 
@@ -460,7 +461,7 @@ public sealed class BackupService
             Operador = string.IsNullOrWhiteSpace(operador) ? "?" : operador,
             Acao = "BaseRestaurada",
             Detalhe = $"Backup de {arquivo.Manifesto.GeradoEm:dd/MM/yyyy HH:mm} — "
-                      + $"{tabelasFeitas} tabela(s), {linhasFeitas} linha(s)."
+                      + $"{Plural.Contar(tabelasFeitas, "tabela", "tabelas")}, {Plural.Contar(linhasFeitas, "linha", "linhas")}."
         });
         await _db.SaveChangesAsync(ct);
 
@@ -490,7 +491,7 @@ public sealed class BackupService
             var total = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct) ?? 0L);
             if (total > 0)
                 throw new InvalidOperationException(
-                    $"A base não está vazia ({tabela} tem {total} registro(s)). "
+                    $"A base não está vazia ({tabela} tem {total} {(total == 1 ? "registro" : "registros")}). "
                     + "Restaurar por cima misturaria os dados sem volta — "
                     + "esvazie a base antes de restaurar.");
         }

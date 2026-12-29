@@ -12,6 +12,28 @@ namespace Clinica.Application.Modelos;
 public static class PoliticaRegistroPendente
 {
     public static readonly DateOnly DataInicio = new(2026, 9, 27);
+
+    /// <summary>
+    /// A EVOLUÇÃO PENDENTE, numa regra só (dez/2026, pedido do dono: "o paciente chegou, mas o médico não
+    /// evoluiu; no dia seguinte o sistema pede para ele evoluir"). A sessão pede evolução quando, desde o
+    /// <see cref="DataInicio"/>, não tem evolução escrita e:
+    /// <list type="bullet">
+    ///   <item>está <b>Realizada</b> — inclusive a concluída sozinha pela regra do profissional
+    ///   (<c>ConcluidoAutomaticamenteEm</c>): o automático conta o valor, mas o prontuário continua faltando;</item>
+    ///   <item>ou o paciente <b>chegou</b> (<c>ChegadaEm</c>) e o horário ficou Agendado, num dia ANTERIOR a hoje.
+    ///   No dia de hoje, chegou e ainda não tem evolução é o paciente na sala, não uma pendência.</item>
+    /// </list>
+    /// Cancelado, falta e substituído não entram. O estorno solta o horário (volta a Agendado e apaga a
+    /// chegada), então o estornado também não entra. Quem lê "sem evolução" (Meu dia, Minha semana, Sessões sem
+    /// evolução, o posto web) passa por aqui.
+    /// </summary>
+    public static bool Pendente(StatusAgendamento status, DateTime dataHora, DateTime? chegadaEm, bool temEvolucao, DateOnly hoje)
+    {
+        var dia = DateOnly.FromDateTime(dataHora);
+        if (temEvolucao || dia < DataInicio) return false;
+        return status == StatusAgendamento.Realizado
+               || status == StatusAgendamento.Agendado && chegadaEm is not null && dia < hoje;
+    }
 }
 
 /// <summary>
@@ -108,18 +130,19 @@ public sealed record SessaoDoDia(
     public bool EvolucaoEscrita => EvolucaoId is not null;
 
     /// <summary>
-    /// O horário já aconteceu, é a partir do início do controle e continua sem evolução
-    /// escrita — a pendência do consultório. O corte preserva o histórico anterior sem
-    /// transformá-lo em cobrança recorrente. Cancelado e falta não entram.
-    /// A sessão concluída pela regra do profissional (nov/2026, quem não usa o sistema) também não:
-    /// foi o sistema que a concluiu, ninguém esqueceu de escrever — cobrar a médica por isso seria
-    /// cobrar o que a direção decidiu não exigir dela.
+    /// O dia de referência da pendência: um horário que ficou "chegou" e Agendado só vira pendência depois
+    /// que o dia dele passa. A leitura do serviço informa; quem constrói sem informar usa o dia da clínica.
+    /// </summary>
+    public DateOnly Hoje { get; init; } = DateOnly.FromDateTime(Clinica.Application.Servicos.HoraDaClinica.Agora());
+
+    /// <summary>
+    /// A sessão aconteceu e continua sem evolução escrita: a pendência do consultório, pela regra única
+    /// <see cref="PoliticaRegistroPendente.Pendente"/>. Desde dez/2026 a concluída sozinha pela regra do
+    /// profissional ENTRA (o automático conta o valor, o prontuário continua faltando), e o paciente que
+    /// chegou num dia anterior e ficou Agendado também.
     /// </summary>
     public bool RegistroPendente
-        => Status == StatusAgendamento.Realizado
-           && DateOnly.FromDateTime(DataHora) >= PoliticaRegistroPendente.DataInicio
-           && EvolucaoId is null
-           && ConcluidoAutomaticamenteEm is null;
+        => PoliticaRegistroPendente.Pendente(Status, DataHora, ChegadaEm, EvolucaoId is not null, Hoje);
 }
 
 /// <summary>
@@ -216,6 +239,12 @@ public sealed record RegistroPendente(
     /// dizer (e filtrar) de quem é cada dívida.
     /// </summary>
     public string? Profissional { get; init; }
+
+    /// <summary>O paciente chegou e o horário ficou Agendado: salvar a evolução também conclui a sessão.</summary>
+    public bool SemConclusao { get; init; }
+
+    /// <summary>Concluída sozinha pela regra do profissional: o valor já conta, falta só o prontuário.</summary>
+    public bool ConcluidaPeloSistema { get; init; }
 
     /// <summary>Há quantos dias a sessão aconteceu.</summary>
     public int DiasEmAberto(DateOnly hoje)

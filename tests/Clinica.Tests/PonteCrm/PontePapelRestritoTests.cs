@@ -242,9 +242,9 @@ public sealed class PontePapelRestritoTests : IDisposable
         await Negado(() => ponte!.Database.ExecuteSqlRawAsync("UPDATE \"BilhetesEntradaCrm\" SET \"VenceEm\" = now()"));
     }
 
-    // O @SemDor com IA nos apps (Clinica#307): ler a fila (pulso), responder a releitura no chat e
-    // substituir a lista de avisos — e nada além: a pergunta não se apaga pela ponte.
-    [Fact] public async Task SemDor_nos_apps_fila_e_avisos()
+    // O @SemDor nos apps (Clinica#307, sem IA): a ponte substitui a lista de avisos — e nada além: a
+    // pergunta antiga não se apaga pela ponte.
+    [Fact] public async Task SemDor_nos_apps_avisos()
     {
         await Horario(0, DateTime.Today.AddHours(10));
         var ana = new UsuarioSistema { Login = "ana-semdor", Nome = "Ana", Perfil = PerfilAcesso.Recepcao };
@@ -254,11 +254,7 @@ public sealed class PontePapelRestritoTests : IDisposable
             Texto = "qual a senha do wifi", CriadaEm = DateTime.Now, Situacao = SemDorNosAppsRegras.Aguardando });
         await admin.SaveChangesAsync();
 
-        var bridge = new ClinicSemDorBridge(ponte!, new PerguntasAoSemDorService(ponte!));
-        var fila = await bridge.Questions(default);
-        Assert.Single(fila);
-        Assert.Equal("answered", (await bridge.Answer(new(fila[0].Id, "agenda de hoje"), default)).Status);
-        Assert.Contains(await admin.MensagensEquipe.AsNoTracking().Select(m => m.Texto).ToListAsync(), t => t.StartsWith("Entendi como"));
+        var bridge = new ClinicSemDorBridge(ponte!);
 
         var agora = DateTimeOffset.UtcNow;
         await bridge.Alerts(new(agora.AddSeconds(-1), [new("semdor:a1", "Maria", "Sintoma grave", agora, "https://crm.exemplo/#inbox/c1")]), default);

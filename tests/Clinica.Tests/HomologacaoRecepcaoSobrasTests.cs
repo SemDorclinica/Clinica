@@ -93,26 +93,13 @@ public sealed class HomologacaoRecepcaoSobrasTests : IDisposable
     }
 
     [Fact]
-    public void R18_A2_o_selo_do_pacote_no_fim_e_da_guia_pendente_falam_em_proximo_contato()
+    public void R18_A2_o_selo_do_pacote_no_fim_fala_em_proximo_contato()
     {
         var selos = SelosDaFila.Montar(EtapaFila.Aguardando, termoPendente: false, termoAConferir: false,
-            guiaPendente: true, sessoesUsadas: 9, sessoesContratadas: 10, atrasoMinutos: null, encerradoEm: null);
+            sessoesUsadas: 9, sessoesContratadas: 10, atrasoMinutos: null, encerradoEm: null);
 
-        selos.Select(s => s.Dica).Should().Contain(d => d.Contains("peça o documento ao paciente no próximo contato"))
-            .And.Contain(d => d.Contains("combine a próxima compra com o paciente no próximo contato"))
+        selos.Select(s => s.Dica).Should().Contain(d => d.Contains("combine a próxima compra com o paciente no próximo contato"))
             .And.NotContain(d => d.Contains("aqui"));
-    }
-
-    [Fact]
-    public void R18_A2_o_aviso_de_guias_pendentes_do_marcar_fala_em_proximo_contato()
-    {
-        var pendente = new PendenciaCodigo(1, 1, "Paciente fictício", default, default, OrdemCodigo.Segundo,
-            new DateOnly(2026, 12, 1), default, 10, default, null);
-
-        var aviso = AtendimentoDoBalcaoNaTela.AvisoPendencias([pendente], naoConformidades: 0);
-
-        aviso.Should().Contain("peça o documento ao paciente no próximo contato")
-            .And.Contain("2ª guia de").And.NotContain("agora");
     }
 
     // ───────────── 2. Pacote: o mesmo teto de valor do catálogo ─────────────
@@ -175,7 +162,7 @@ public sealed class HomologacaoRecepcaoSobrasTests : IDisposable
         FechamentoSessaoNaTela.TituloDosAvisosDe(ehParticular: true).Should().NotContainEquivalentOf("guia");
         FechamentoSessaoNaTela.MensagemDosAvisos(r, ehParticular: true).Should()
             .StartWith("O atendimento particular foi concluído, MAS:").And.NotContainEquivalentOf("guia existe");
-        FechamentoSessaoNaTela.MensagemDosAvisos(r).Should().StartWith("O atendimento foi concluído e a guia existe, MAS:");
+        FechamentoSessaoNaTela.MensagemDosAvisos(r).Should().StartWith("O atendimento foi concluído e está registrado, MAS:");
     }
 
     // ───────────── 5. O botão do Marcar diz o ano ─────────────
@@ -186,7 +173,7 @@ public sealed class HomologacaoRecepcaoSobrasTests : IDisposable
         var quando = AtendimentoDoBalcaoNaTela.QuandoPorExtenso(new DateOnly(2020, 1, 1), "14:30");
         quando.Should().Be("qua, 01/01/2020 às 14:30");
         AtendimentoDoBalcaoNaTela.QuandoPorExtenso(new DateOnly(2026, 12, 29), null).Should().Be("ter, 29/12/2026");
-        AtendimentoDoBalcaoNaTela.RotuloDoBotao(true, false, 0, quando, null).Should().Be("Marcar qua, 01/01/2020 às 14:30");
+        AtendimentoDoBalcaoNaTela.RotuloDoBotao(true, quando, null).Should().Be("Marcar qua, 01/01/2020 às 14:30");
     }
 
     // ───────────── 7. A recusa aparece onde a pessoa está olhando ─────────────

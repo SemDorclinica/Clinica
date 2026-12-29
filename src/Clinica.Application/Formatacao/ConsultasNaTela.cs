@@ -95,10 +95,10 @@ public static class ConsultasNaTela
         => total == 0
             ? "Nenhum paciente de convênio com consulta renovável."
             : filtroAtivo
-                ? $"{mostradas} de {total} paciente(s) no filtro · {precisamRenovar} precisam renovar no total."
+                ? $"{mostradas} de {Plural.Contar(total, "paciente", "pacientes")} no filtro · {precisamRenovar} {Plural.Palavra(precisamRenovar, "precisa", "precisam")} renovar no total."
                 : precisamRenovar == 0
-                    ? $"{total} paciente(s) — nenhum precisa renovar hoje."
-                    : $"{precisamRenovar} de {total} paciente(s) precisam renovar a consulta.";
+                    ? $"{Plural.Contar(total, "paciente", "pacientes")} — nenhum precisa renovar hoje."
+                    : $"{precisamRenovar} de {Plural.Contar(total, "paciente", "pacientes")} {Plural.Palavra(precisamRenovar, "precisa", "precisam")} renovar a consulta.";
 
     /// <summary>"Nenhum paciente com consulta" e "nenhum bate com o filtro" são respostas diferentes (parcela 25).</summary>
     public static string VazioDescricao(bool filtroAtivo) => filtroAtivo

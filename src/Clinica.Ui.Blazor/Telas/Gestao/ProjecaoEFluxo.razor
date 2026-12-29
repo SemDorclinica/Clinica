@@ -1,0 +1,31 @@
+@*
+  PROJEÇÃO (Gerente v2, Resultados e projeções, #108 etapa B item 3). Uma porta só para "como fica o
+  caixa": por semana, nos próximos 90 dias (CaixaDosProximosDias), ou mês a mês, com o que já entrou e
+  saiu (FluxoDeCaixa). As duas telas são as de sempre, com os mesmos serviços; esta só decide qual está
+  à vista. A chave "fluxo-caixa" abre aqui, já no mês a mês (FluxoNaProjecao).
+*@
+@namespace Clinica.Ui.Blazor.Telas
+@inherits TelaBase
+
+@if (_mesAMes)
+{
+    <FluxoDeCaixa Alternador="Alternador" />
+}
+else
+{
+    <CaixaDosProximosDias Alternador="Alternador" />
+}
+
+@code {
+    /// <summary>Abre no mês a mês (a chave antiga do Fluxo de caixa).</summary>
+    [Parameter] public bool MesAMes { get; set; }
+
+    private bool _mesAMes;
+
+    protected override void OnInitialized() => _mesAMes = MesAMes;
+
+    private RenderFragment Alternador => @<div class="segmentado" role="group" aria-label="Visão da projeção">
+        <button type="button" aria-pressed="@(!_mesAMes ? "true" : "false")" @onclick="() => _mesAMes = false">Próximos 90 dias</button>
+        <button type="button" aria-pressed="@(_mesAMes ? "true" : "false")" @onclick="() => _mesAMes = true">Mês a mês</button>
+    </div>;
+}

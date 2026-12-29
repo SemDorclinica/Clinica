@@ -1,4 +1,5 @@
 using Clinica.Domain.Entities;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -139,19 +140,19 @@ public static class ConferenciaSmartClinic
         {
             var motivos = new List<string>();
             if (a.SemPaciente > 0)
-                motivos.Add($"{a.SemPaciente} registro(s) de paciente que não entrou (veja as fichas de fora)");
+                motivos.Add($"{Plural.Contar(a.SemPaciente, "registro", "registros")} de paciente que não entrou (veja as fichas de fora)");
             if (a.Novos > 0)
-                motivos.Add($"{a.Novos} registro(s) ainda não gravado(s) — importe de novo");
+                motivos.Add($"{Plural.Contar(a.Novos, "registro ainda não gravado", "registros ainda não gravados")} — importe de novo");
             itens.Add(new ItemConferencia(a.Rotulo, a.Registros, a.JaImportados, motivos, a.Vazios));
         }
 
         var ag = releitura.Agenda;
         var motivosAgenda = new List<string>();
         if (ag.FuturosNovos > 0)
-            motivosAgenda.Add($"{ag.FuturosNovos} horário(s) futuro(s) ainda não gravado(s) — importe de novo");
+            motivosAgenda.Add($"{Plural.Contar(ag.FuturosNovos, "horário futuro ainda não gravado", "horários futuros ainda não gravados")} — importe de novo");
         var semFicha = ag.Futuros - ag.FuturosJaImportados - ag.FuturosNovos;
         if (semFicha > 0)
-            motivosAgenda.Add($"{semFicha} horário(s) de paciente que não entrou (veja as fichas de fora)");
+            motivosAgenda.Add($"{Plural.Contar(semFicha, "horário", "horários")} de paciente que não entrou (veja as fichas de fora)");
         itens.Add(new ItemConferencia("Agenda — horários de hoje em diante", ag.Futuros, ag.FuturosJaImportados, motivosAgenda, 0));
         itens.Add(new ItemConferencia("Agenda — visitas passadas (nas observações das fichas)",
             ag.Passados, ag.Passados, [], 0));

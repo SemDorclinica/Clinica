@@ -31,8 +31,8 @@ public class MedicamentosNaTelaTests
     [Fact]
     public void Resumo_diz_quando_a_lista_esta_cortada_e_quando_esta_filtrada()
     {
-        Assert.Equal("12 cadastro(s).", MedicamentosNaTela.Resumo(12, 12, false));
-        Assert.Equal("3 de 12 cadastro(s) batem com a busca.", MedicamentosNaTela.Resumo(3, 12, true));
+        Assert.Equal("12 cadastros.", MedicamentosNaTela.Resumo(12, 12, false));
+        Assert.Equal("3 de 12 cadastros batem com a busca.", MedicamentosNaTela.Resumo(3, 12, true));
         Assert.Contains("exibindo os primeiros 250", MedicamentosNaTela.Resumo(400, 400, false));
     }
 

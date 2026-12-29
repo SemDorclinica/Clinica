@@ -73,8 +73,8 @@ public static class FormaDeAtendimentoNaTela
         => !particular
             ? string.Empty
             : paciente.ConvenioADefinir
-                ? "Sem guia: a cobrança é no caixa, e a sessão entra nos relatórios como particular."
-                : $"Sem guia do {paciente.ConvenioNome}: a cobrança é no caixa, e a sessão entra nos "
+                ? "A cobrança é no caixa, e a sessão entra nos relatórios como particular."
+                : $"O {paciente.ConvenioNome} não é cobrado: a cobrança é no caixa, e a sessão entra nos "
                   + "relatórios como particular. O convênio da ficha não muda.";
 
     /// <summary>

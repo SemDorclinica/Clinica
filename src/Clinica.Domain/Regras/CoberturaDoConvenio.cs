@@ -83,7 +83,7 @@ public static class CoberturaDoConvenioRegra
             .FirstOrDefault();
         if (conflito is not { } outra) return null;
 
-        return $"Pelo {plano} é uma consulta de {especialidadeNome} a cada {cobertura.IntervaloDias} dia(s), e o paciente "
+        return $"Pelo {plano} é uma consulta de {especialidadeNome} a cada {(cobertura.IntervaloDias == 1 ? "dia" : $"{cobertura.IntervaloDias} dias")}, e o paciente "
                + $"já tem uma em {outra:dd/MM/yyyy}. Marque a partir de {outra.AddDays(cobertura.IntervaloDias):dd/MM/yyyy}"
                + " — ou como PARTICULAR. Consulta de outra especialidade pode ser na mesma semana.";
     }

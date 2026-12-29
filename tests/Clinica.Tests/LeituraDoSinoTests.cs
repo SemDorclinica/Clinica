@@ -84,6 +84,47 @@ public sealed class LeituraDoSinoTests : IDisposable
     }
 
     [Fact]
+    public void A_chave_ainda_ativa_nao_cai_do_teto_quando_volta_a_ser_vista()
+    {
+        // Dez/2026, "o sino sempre está com notificação": a espera aberta há dias entrava no começo do
+        // conjunto e, com o dia girando chaves (cada mensagem do WhatsApp), saía pelo teto e voltava a contar.
+        var espera = "wa-espera:c1:1";
+        var m = MarcasDoSino.Vazias.Ver([espera]);
+        for (var lote = 0; lote < 3; lote++)
+            m = m.Ver(Enumerable.Range(lote * 400, 400).Select(LeituraDoSino.ChavePedido).Append(espera));
+        m.Visto(espera).Should().BeTrue("abrir o sino com ela à vista a renova");
+        m.NaoVistas([espera]).Should().Be(0);
+        m.Vistas.Should().HaveCount(MarcasDoSino.Teto);
+    }
+
+    [Fact]
+    public void Unir_nao_desfaz_o_visto_nem_o_lido_de_nenhum_dos_lados()
+    {
+        var aqui = MarcasDoSino.Vazias.Ver([NaoVem]).Ler(Pedido);
+        var banco = MarcasDoSino.Vazias.Ver([SemResposta]);
+        var m = banco.Unir(aqui);
+        m.Visto(NaoVem).Should().BeTrue();
+        m.Visto(SemResposta).Should().BeTrue();
+        m.Lido(Pedido).Should().BeTrue();
+        m.NaoVistas([NaoVem, SemResposta, Pedido]).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Gravar_o_que_a_maquina_sabe_nao_perde_o_visto_de_outra_gravacao()
+    {
+        // Abrir o sino (visto do NaoVem) enquanto a lista de pedidos estreia: a gravação da estreia lia o banco
+        // ANTES do visto chegar e escrevia por cima — o NaoVem voltava a contar. Agora cada gravação leva tudo.
+        var servico = new LeituraDoSinoService(_repo);
+        var daMaquina = MarcasDoSino.Vazias.Ver([NaoVem]).LerTodas([Pedido]);
+        await servico.UnirAsync(5, MarcasDoSino.Vazias.LerTodas([Pedido]));
+        var volta = await servico.UnirAsync(5, daMaquina);
+        volta.Visto(NaoVem).Should().BeTrue();
+        volta.Lido(Pedido).Should().BeTrue();
+        var gravado = await new LeituraDoSinoService(_repo).ObterAsync(5);
+        gravado!.NaoVistas([NaoVem, Pedido]).Should().Be(0);
+    }
+
+    [Fact]
     public async Task Primeiro_uso_nao_tem_marcas_e_o_gravado_volta_por_usuario()
     {
         var servico = new LeituraDoSinoService(_repo);

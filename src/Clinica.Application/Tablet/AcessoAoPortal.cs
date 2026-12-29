@@ -21,6 +21,15 @@ public static class AcessoAoPortal
     /// </summary>
     public const string SenhaProvisoria =
         "Senha certa, mas ela é provisória e precisa ser trocada antes de entrar no portal. Entre uma vez no programa da clínica no computador para escolher a sua senha, ou peça à direção para, em Acessos › Editar, desmarcar \"Exigir troca de senha no próximo acesso\".";
+
+    /// <summary>
+    /// A resposta do login quando a senha confere mas o perfil não tem porta no portal (D22,
+    /// homologação 18/12/2026): o Financeiro, ou quem atende sem o cadastro que o posto pede, ouvia
+    /// "senha não confere" e achava que tinha errado. Como na <see cref="SenhaProvisoria"/>, a resposta
+    /// diz onde a pessoa trabalha; não abre sessão nenhuma.
+    /// </summary>
+    public const string SemPortaNoPortal =
+        "Senha certa, mas o seu acesso não abre nenhuma tela no portal. Use o programa da clínica no computador, ou peça à direção para conferir o seu perfil em Acessos › Editar.";
     public const string Gestao = "gestao";
 
     /// <summary>
@@ -49,14 +58,25 @@ public static class AcessoAoPortal
     /// <summary>
     /// A gestão por perfil (dez/2026, pedido do dono: "liberar o acesso da recepção no portal").
     /// O Gerente vê tudo e abre na Mesa da direção; a Recepção vê o menu do app Recepção e abre
-    /// na Agenda do dia. Os demais perfis não entram (nulo): o posto é o lugar deles.
+    /// na Agenda do dia. Profissional e Psicologia entram DE PROPÓSITO, também na produção, para
+    /// atender à distância (decisão da direção de 19/12/2026): veem a área Clínico, como no app
+    /// Consultório, e abrem no Hoje. Os demais perfis não entram (nulo): o posto é o lugar deles.
     /// </summary>
     public static GestaoDoPerfil? NaGestao(PerfilAcesso perfil) => perfil switch
     {
         PerfilAcesso.Gerente => new GestaoDoPerfil(null, null),
         PerfilAcesso.Recepcao => new GestaoDoPerfil(AreaDaRecepcao, AgendaDoDia),
+        // Quem atende abre a web como abriria o app Consultório (área Clínico), no "Hoje" — na homologação e na
+        // produção, para atender à distância (decisão de 19/12/2026).
+        PerfilAcesso.Profissional or PerfilAcesso.Psicologia => new GestaoDoPerfil(AreaDoConsultorio, MeuDiaDoConsultorio),
         _ => null,
     };
+
+    /// <summary>A área da gestão que é o menu do app Consultório (o rótulo que o catálogo gerado dá ao módulo).</summary>
+    public const string AreaDoConsultorio = "Clínico";
+
+    /// <summary>Clínico › Minha agenda › Hoje, a primeira tela de quem atende.</summary>
+    public const string MeuDiaDoConsultorio = "consultorio-meu-dia";
 
     /// <summary>Colher assinatura de paciente no tablet (a coleta dos termos).</summary>
     public static bool PodeColher(UsuarioSistema u) => u.Ativo && !u.DeveTrocarSenha

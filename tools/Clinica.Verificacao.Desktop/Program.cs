@@ -105,7 +105,7 @@ internal static partial class Program
             var s = new ServiceCollection(); s.AddClinica("Host=127.0.0.1;Port=1;Database=never_used");
             s.AddScoped<ClinicaDbContext>(_ => new ClinicaDbContext(options));
             s.AddSingleton<SessaoUsuario>(); s.AddSingleton<SnackbarService>();
-            s.AddSingleton<ISnackbarService>(sp => sp.GetRequiredService<SnackbarService>()); s.AddSingleton<IDialogoService,DialogoService>();
+            s.AddSingleton<ISnackbarService>(sp => sp.GetRequiredService<SnackbarService>());
             foreach(var modulo in modulos) modulo.Registrar(s);
             // O provedor vive até o FIM da verificação, como vive o app inteiro na clínica: o
             // navegador de uma janela já fechada ainda pode se ligar à página depois, e descartar o
@@ -119,9 +119,8 @@ internal static partial class Program
             var visiveis = shell.Grupos.SelectMany(g => g.Itens).ToList();
             if (nome.StartsWith("Faturamento"))
             {
-                Conferir(visiveis.Count == 2 && visiveis.Any(i => i.Chave == ChavesSuite.FaturamentoTiss)
-                    && visiveis.Any(i => i.Chave == ChavesSuite.RetornoPacientes),
-                    $"{nome}: guias e acompanhamento compartilhado no menu");
+                Conferir(visiveis.Count == 1 && visiveis.Any(i => i.Chave == ChavesSuite.FaturamentoTiss),
+                    $"{nome}: só as guias no menu");
                 Conferir(shell.TituloTela == "Faturamento de guias" && shell.TelaAtual is Clinica.Desktop.Shell.Componentes.TelaComAbas,
                     $"{nome}: abertura direta no faturamento");
                 var composta = (Clinica.Desktop.Shell.Componentes.TelaComAbas)shell.TelaAtual!;

@@ -147,7 +147,7 @@ public sealed partial class PrescricaoInternaService
             Operador = usuario.Login, Acao = "InfusaoExternaRegistrada",
             Detalhe = $"{p.Numero}: execução registrada; responsável {dados.MedicoId}; " + (semAssinatura ? "salva sem assinatura digital; aguarda avaliação médica." : "aguarda assinaturas.")
                 + (anterior is null ? "" : $" Retifica a folha devolvida {anterior.Numero}.")
-                + " A sessão e as guias não foram alteradas."
+                + " A sessão e o registro do atendimento não foram alterados."
         }, ct);
         await _repo.SalvarAsync(ct);
         return p;

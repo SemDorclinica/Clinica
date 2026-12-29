@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -135,11 +136,11 @@ public static class ConferenciaAnexosSmartClinic
     {
         var motivos = new List<string>();
         if (releitura.Novos > 0)
-            motivos.Add($"{releitura.Novos} arquivo(s) ainda não gravado(s) — importe de novo");
+            motivos.Add($"{Plural.Contar(releitura.Novos, "arquivo ainda não gravado", "arquivos ainda não gravados")} — importe de novo");
         foreach (var l in releitura.Linhas.Where(l => l.EhProblema).Take(30))
             motivos.Add($"linha {l.Numero} ({l.Paciente}, {l.Titulo}): {l.Detalhe}");
         if (releitura.Problemas > 30)
-            motivos.Add($"… e mais {releitura.Problemas - 30} linha(s) de fora (veja a prévia)");
+            motivos.Add($"… e mais {Plural.Contar(releitura.Problemas - 30, "linha", "linhas")} de fora (veja a prévia)");
 
         return
         [

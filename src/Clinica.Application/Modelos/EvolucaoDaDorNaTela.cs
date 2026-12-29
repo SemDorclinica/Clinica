@@ -1,5 +1,6 @@
 using System.Globalization;
 using Clinica.Application.Servicos;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -42,17 +43,17 @@ public sealed record EvolucaoDaDorNaTela(
         {
             var resumo = dor.SessoesRegistradas == 0
                 ? "Nenhuma sessão registrada no prontuário ainda."
-                : $"{dor.SessoesRegistradas} sessão(ões) registradas e nenhuma com o par EVA "
+                : $"{Plural.Contar(dor.SessoesRegistradas, "sessão registrada", "sessões registradas")} e nenhuma com o par EVA "
                   + "(antes e depois). Sem o par não há curva: uma medida solta não diz se a dor melhorou.";
             return new("—", "—", "—", "—", resumo, string.Empty, false, false, linhas, antes, depois);
         }
 
-        var ganho = dor.GanhoAcumulado is { } g ? (g >= 0 ? $"−{g} pontos" : $"+{-g} pontos") : "—";
+        var ganho = dor.GanhoAcumulado is { } g ? (g >= 0 ? $"−{Plural.Contar(g, "ponto", "pontos")}" : $"+{Plural.Contar(-g, "ponto", "pontos")}") : "—";
         var (tendencia, preocupa) = LerTendencia(dor);
         return new(
             $"{dor.DorInicial}/10", $"{dor.DorAtual}/10", ganho,
             $"{dor.AlivioMedioPorSessao.ToString("0.#", PtBr)} por sessão",
-            $"{dor.SessoesComMedida} de {dor.SessoesRegistradas} sessão(ões) com EVA medida.",
+            $"{dor.SessoesComMedida} de {Plural.Contar(dor.SessoesRegistradas, "sessão", "sessões")} com EVA medida.",
             tendencia, preocupa, true, linhas, antes, depois);
     }
 
@@ -71,11 +72,11 @@ public sealed record EvolucaoDaDorNaTela(
         var frase = variacao switch
         {
             > 0 => $"Nas últimas {SessoesParaTendencia} sessões a dor de CHEGADA caiu "
-                   + $"{variacao} ponto(s) — o alívio está se sustentando entre as sessões.",
+                   + $"{Plural.Contar(variacao, "ponto", "pontos")} — o alívio está se sustentando entre as sessões.",
             0 => $"Nas últimas {SessoesParaTendencia} sessões a dor de CHEGADA não mudou: "
                  + "a sessão alivia, e o alívio não chega à seguinte. Vale revisar a conduta.",
             _ => $"Nas últimas {SessoesParaTendencia} sessões a dor de CHEGADA subiu "
-                 + $"{-variacao} ponto(s). Vale revisar a conduta e investigar o que mudou."
+                 + $"{Plural.Contar(-variacao, "ponto", "pontos")}. Vale revisar a conduta e investigar o que mudou."
         };
         return (frase, variacao <= 0);
     }

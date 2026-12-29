@@ -7,12 +7,10 @@
 @if (Catalogo is null)
 {
     <Campo Rotulo="Maquininha / adquirente">
-        <input class="campo" maxlength="60" value="@Adquirente" disabled="@Desabilitado"
-               @oninput="e => MudarAdquirenteAsync(e.Value)" />
+        <input class="campo" maxlength="60" @bind:get="Adquirente" @bind:set="TrocarAdquirenteAsync" @bind:event="oninput" disabled="@Desabilitado" />
     </Campo>
     <Campo Rotulo="Bandeira">
-        <input class="campo" maxlength="40" value="@Bandeira" disabled="@Desabilitado"
-               @oninput="e => BandeiraChanged.InvokeAsync(MaquininhasNaTela.Escolha(e.Value))" />
+        <input class="campo" maxlength="40" @bind:get="Bandeira" @bind:set="TrocarBandeiraAsync" @bind:event="oninput" disabled="@Desabilitado" />
     </Campo>
 }
 else
@@ -50,6 +48,10 @@ else
     [Parameter] public string? Bandeira { get; set; }
     [Parameter] public EventCallback<string?> BandeiraChanged { get; set; }
     [Parameter] public bool Desabilitado { get; set; }
+
+    // D15: os campos de texto ligados por @bind:get/@bind:set; o select continua mandando o ChangeEventArgs.Value.
+    private Task TrocarAdquirenteAsync(string? valor) => MudarAdquirenteAsync(valor);
+    private Task TrocarBandeiraAsync(string? valor) => BandeiraChanged.InvokeAsync(MaquininhasNaTela.Escolha(valor));
 
     private async Task MudarAdquirenteAsync(object? valor)
     {

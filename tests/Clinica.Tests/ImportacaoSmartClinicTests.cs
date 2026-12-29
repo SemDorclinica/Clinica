@@ -455,7 +455,7 @@ public class ImportacaoSmartClinicTests : IDisposable
         posOpItem.NoArquivo.Should().Be(5);
         posOpItem.NoSistema.Should().Be(2, "po1 e po2");
         posOpItem.NaoContam.Should().Be(1, "po3 é vazio");
-        posOpItem.ForaComMotivo.Should().ContainSingle(m => m.Contains("2 registro(s) de paciente que não entrou"),
+        posOpItem.ForaComMotivo.Should().ContainSingle(m => m.Contains("2 registros de paciente que não entrou"),
             "po4 (p9 não existe) e po6 (p7 tem CPF inválido)");
 
         var futuros = itens.Single(i => i.Rotulo.Contains("hoje em diante"));

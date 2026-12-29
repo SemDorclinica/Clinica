@@ -13,7 +13,7 @@
     <ChildContent>
         <div class="campos">
             <Campo Rotulo="Telefone" Obrigatorio="true">
-                <input class="campo" inputmode="tel" maxlength="20" placeholder="(22) 9…" value="@_telefone" @oninput="TrocarTelefoneAsync" />
+                <input class="campo" inputmode="tel" maxlength="20" placeholder="(22) 9…" @bind:get="_telefone" @bind:set="TrocarTelefoneAsync" @bind:event="oninput" />
             </Campo>
             <Campo Rotulo="Nome">
                 <input class="campo" maxlength="80" placeholder="Como a pessoa se chama" @bind="_nome" @bind:event="oninput" />
@@ -83,15 +83,16 @@
         _nome = NomeInicial;
         if (!string.IsNullOrWhiteSpace(TelefoneInicial))
         {
-            await TrocarTelefoneAsync(new ChangeEventArgs { Value = Clinica.Domain.Telefone.Formatar(TelefoneInicial) });
+            await TrocarTelefoneAsync(Clinica.Domain.Telefone.Formatar(TelefoneInicial));
             if (FichaInicial is { } id && _fichas.Any(f => f.Id == id)) _ficha = id;
         }
         if (_caixa is null) _erro = "O CRM não tem caixa de saída do WhatsApp ligada. Fale com a direção.";
     }
 
-    private async Task TrocarTelefoneAsync(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private async Task TrocarTelefoneAsync(string? telefone)
     {
-        _telefone = e.Value?.ToString() ?? "";
+        _telefone = telefone ?? "";
         var g = ++_geracao;
         if (WhatsAppDaRecepcaoService.ContatoParaOCrm(_telefone) is null) { _fichas = []; _ficha = null; return; }
         try

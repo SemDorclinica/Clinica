@@ -4,6 +4,7 @@ using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Crm.Bridge;
 
@@ -81,7 +82,7 @@ public sealed class ClinicRelationshipBridge(ClinicaDbContext db, ConsultaServic
             var first = firstBsv[pid]; bsvDone.Add(pid);
             var bsvCount = sessions.Count(s => s.PacienteId == pid && Bsv(s.Modalidade));
             var nextBsv = future.TryGetValue(pid, out var f) ? f.FirstOrDefault(a => Bsv(a.ModalidadePrevista)) : null;
-            Add("new-bsv", pid, first, today.DayNumber - first.DayNumber, $"Começou o BSV em {first:dd/MM/yyyy} · {bsvCount} sessão(ões) de BSV",
+            Add("new-bsv", pid, first, today.DayNumber - first.DayNumber, $"Começou o BSV em {first:dd/MM/yyyy} · {Plural.Contar(bsvCount, "sessão", "sessões")} de BSV",
                 nextBsv is null ? "Sem próxima sessão de BSV marcada" : "Próxima sessão de BSV marcada", nextBsv is null ? null : Offset(nextBsv.DataHora));
         }
         foreach (var c in cases.Where(c => !bsvDone.Contains(c.PacienteId) && !sessions.Any(s => s.PacienteId == c.PacienteId && Bsv(s.Modalidade) && s.Data >= DateOnly.FromDateTime(c.ReferenciaEm))))

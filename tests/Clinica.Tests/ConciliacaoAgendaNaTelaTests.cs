@@ -9,7 +9,7 @@ namespace Clinica.Tests;
 /// <summary>
 /// O que o formulário "Conferir atendimentos" (Blazor, out/2026) afirma e decide — migrado do
 /// <c>ConciliacaoAgendaViewModel</c> WPF. A guarda que vale pela tela inteira é a do meio:
-/// com sessão no dia, LANÇAR fica apagado (seria um segundo jogo de guias) e ENCERRAR acende.
+/// com sessão no dia, LANÇAR fica apagado (registraria a sessão em dobro) e ENCERRAR acende.
 /// </summary>
 public class ConciliacaoAgendaNaTelaTests
 {
@@ -29,7 +29,7 @@ public class ConciliacaoAgendaNaTelaTests
 
         ConciliacaoAgendaNaTela.PodeLancar(sem, resolvida: false).Should().BeTrue();
         ConciliacaoAgendaNaTela.PodeSubstituir(sem, resolvida: false).Should().BeFalse();
-        ConciliacaoAgendaNaTela.PodeLancar(com, resolvida: false).Should().BeFalse("lançar criaria um segundo jogo de guias");
+        ConciliacaoAgendaNaTela.PodeLancar(com, resolvida: false).Should().BeFalse("lançar registraria a mesma sessão em dobro");
         ConciliacaoAgendaNaTela.PodeSubstituir(com, resolvida: false).Should().BeTrue();
 
         ConciliacaoAgendaNaTela.PodeLancar(sem, resolvida: true).Should().BeFalse();
@@ -68,8 +68,8 @@ public class ConciliacaoAgendaNaTelaTests
         var c = new ConciliacaoDaAgenda([Parado(), Parado(Sessao("1"))],
             [new HorarioOrfao(3, "Ana", Quando, null, 4)], vazia.Desde, vazia.Ate);
         ConciliacaoAgendaNaTela.Resumo(c).Should().Be(
-            "2 horário(s) parado(s) — 1 com sessão já lançada no dia, 1 sem sessão nenhuma."
-            + " E 1 horário(s) marcado(s) como realizados SEM atendimento.");
+            "2 horários parados — 1 com sessão já lançada no dia, 1 sem sessão nenhuma."
+            + " E 1 horário marcado como realizado SEM atendimento.");
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public class ConciliacaoAgendaNaTelaTests
         ConciliacaoAgendaNaTela.SessaoEscolhida(h, null).Should().BeNull("cancelar a pergunta não escolhe nada");
         ConciliacaoAgendaNaTela.NumeroQueNaoExiste(h, "999")
             .Should().Be("\"999\" não é o número de nenhuma das sessões do dia (2026/0012 ou A-7).");
-        ConciliacaoAgendaNaTela.PerguntaQualSessao(h).Should().Contain("• nº 2026/0012 · Acupuntura · 1 guia")
+        ConciliacaoAgendaNaTela.PerguntaQualSessao(h).Should().Contain("• nº 2026/0012 · Acupuntura")
             .And.EndWith("Digite o número da sessão (2026/0012 ou A-7):");
     }
 
@@ -96,7 +96,7 @@ public class ConciliacaoAgendaNaTelaTests
     public void As_recusas_escritas_dizem_a_saida()
     {
         ConciliacaoAgendaNaTela.JaTemSessao(Parado(Sessao("1")))
-            .Should().Be("Severino da Silva JÁ tem sessão lançada em 03/09/2026. Lançar de novo criaria um segundo jogo de guias para a mesma sessão.");
+            .Should().Be("Severino da Silva JÁ tem sessão lançada em 03/09/2026. Lançar de novo registraria a mesma sessão em dobro.");
         ConciliacaoAgendaNaTela.SemSessao(Parado())
             .Should().Contain("falta ou lançar retroativo");
         ConciliacaoAgendaNaTela.ConvenioADefinirSemPonte("Fulano está com o convênio A DEFINIR.")
@@ -107,13 +107,13 @@ public class ConciliacaoAgendaNaTelaTests
     public void O_desfecho_leva_os_avisos_do_servico_junto()
     {
         ConciliacaoAgendaNaTela.DesfechoFalta([]).Should().Be("Falta registrada.");
-        ConciliacaoAgendaNaTela.DesfechoFalta(["A guia 123 já foi baixada no portal."])
-            .Should().Be("Falta registrada. A guia 123 já foi baixada no portal.");
+        ConciliacaoAgendaNaTela.DesfechoFalta(["Avise o Faturamento."])
+            .Should().Be("Falta registrada. Avise o Faturamento.");
 
         var at = new Atendimento { Numero = "2026/0044" };
         at.Codigos.Add(new CodigoFaturamento());
         at.Codigos.Add(new CodigoFaturamento());
-        ConciliacaoAgendaNaTela.DesfechoLancamento(at, []).Should().Be("Atendimento nº 2026/0044 lançado com 2 código(s).");
+        ConciliacaoAgendaNaTela.DesfechoLancamento(at, []).Should().Be("Atendimento nº 2026/0044 lançado com 2 códigos.");
         ConciliacaoAgendaNaTela.DesfechoSubstituicao(Sessao("2026/0012"), ["Guia suspensa."])
             .Should().Be("Horário encerrado pela sessão nº 2026/0012. Guia suspensa.");
     }
@@ -131,6 +131,6 @@ public class ConciliacaoAgendaNaTelaTests
         ConciliacaoAgendaNaTela.FaltaEPerigosa(Parado()).Should().BeFalse();
         ConciliacaoAgendaNaTela.PerguntaLancar(h).Should().Contain("DIA DO HORÁRIO, não de hoje");
         ConciliacaoAgendaNaTela.PerguntaSubstituir(h, h.SessoesDoDia[0])
-            .Should().Contain("nº 2026/0012 · Acupuntura · 1 guia").And.Contain("sem contar como cancelamento nem como falta");
+            .Should().Contain("nº 2026/0012 · Acupuntura").And.Contain("sem contar como cancelamento nem como falta");
     }
 }

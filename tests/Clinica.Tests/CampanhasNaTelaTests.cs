@@ -107,9 +107,9 @@ public class CampanhasNaTelaTests
     public void A_rodada_conta_quem_ficou_de_fora_e_por_que()
     {
         CampanhasNaTela.ResultadoDaRodada(new ResultadoCampanha(TipoContato.Nps, 4, 1, 2, 3))
-            .Should().Be("Pesquisa de satisfação (NPS): 4 gerado(s) · 1 já existia(m) · 2 sem consentimento de comunicação (LGPD) · 3 sem telefone no cadastro.");
+            .Should().Be("Pesquisa de satisfação (NPS): 4 gerados · 1 já existia · 2 sem consentimento de comunicação (LGPD) · 3 sem telefone no cadastro.");
         CampanhasNaTela.ResultadoDaRodada(new ResultadoCampanha(TipoContato.Nps, 0, 0, 0, 0))
-            .Should().Be("Pesquisa de satisfação (NPS): 0 gerado(s).");
+            .Should().Be("Pesquisa de satisfação (NPS): 0 gerados.");
     }
 
     [Theory]

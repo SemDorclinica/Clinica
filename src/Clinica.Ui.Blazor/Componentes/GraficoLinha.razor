@@ -67,6 +67,7 @@
 
     private bool _comValor;
     private double _min, _max;
+    private bool _soZero;
 
     protected override void OnParametersSet()
     {
@@ -74,12 +75,13 @@
         _comValor = valores.Count > 0;
         if (!_comValor) return;
         _max = valores.Max();
+        _soZero = _max <= 0 && valores.Min() >= 0;
         _min = ComecaDoZero ? Math.Min(0, valores.Min()) : valores.Min();
         // Série achatada: a linha vai no meio, a leitura honesta de "não variou".
         if (_max - _min <= 0) _max = _min + (Math.Abs(_max) > 0 ? Math.Abs(_max) : 1);
     }
 
-    private IEnumerable<double> Marcas => _min < 0 ? [_min, 0, _max] : [_min, _max];
+    private IEnumerable<double> Marcas => _soZero ? [0d] : _min < 0 ? [_min, 0, _max] : [_min, _max];
 
     private double X(int i)
         => Pontos.Count > 1 ? Esq + i * (Largura - Esq - Dir) / (Pontos.Count - 1) : Esq + (Largura - Esq - Dir) / 2;

@@ -167,13 +167,6 @@ public enum ImpedimentoElegibilidade
     PacienteEmDebito,
 
     /// <summary>
-    /// Guia deste paciente glosada pelo convênio e ainda em aberto (parcela 27). Vem do
-    /// Faturamento. Glosa por assinatura ou documento faltando se resolve com o paciente
-    /// presente; descobri-la depois custa o recurso inteiro.
-    /// </summary>
-    GuiaGlosada,
-
-    /// <summary>
     /// O pacote de sessões do paciente acabou ou venceu (parcela 48). Vem do Financeiro.
     ///
     /// É o par comercial da cota do convênio, e o mesmo tipo de prejuízo pelo avesso: a

@@ -278,7 +278,7 @@ public class BackupServiceTests : IDisposable
             .SingleAsync(e => e.Acao == "BaseRestaurada");
 
         evento.Operador.Should().Be("suporte");
-        evento.Detalhe.Should().Contain("linha(s)");
+        evento.Detalhe.Should().MatchRegex(@"\d tabelas?, [\d.]+ linhas?\.");
     }
 
     /// <summary>

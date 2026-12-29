@@ -25,6 +25,45 @@ public abstract class TelaBase : ComponentBase, IDisposable
     /// <summary>O aviso de "voltou à aba", vindo da Raiz (nulo na prévia).</summary>
     [CascadingParameter] protected SinalDeVolta? Sinal { get; set; }
 
+    /// <summary>Só para o que é do NAVEGADOR (o pedido de ação); serviço da Application continua vindo do <see cref="Escopo"/>.</summary>
+    [Inject] protected IServiceProvider ProvedorDaTela { get; set; } = default!;
+
+    /// <summary>As ações do Ctrl K que esta tela abre (ids de <c>NavegacaoGerenteV2.Acoes</c>). O padrão é nenhuma.</summary>
+    protected virtual string[] AcoesDaTela => [];
+
+    /// <summary>
+    /// Uma das <see cref="AcoesDaTela"/> foi escolhida no Ctrl K: faça aqui o MESMO que o botão faz, com as duas barreiras.
+    /// </summary>
+    protected virtual Task AoPedirAcaoAsync(string acao) => Task.CompletedTask;
+
+    private PedidoDeAcao? _pedidoDeAcao;
+
+    // A tela continua montada quando sai de vista. Fora de vista ela não atende o Ctrl K: duas telas podem ter a mesma
+    // ação (Estoque e Movimentos), e a escondida abriria o formulário onde ninguém vê.
+    private bool _foraDeVista;
+
+    private async Task AtenderPedidoDeAcaoAsync()
+    {
+        if (AcoesDaTela.Length == 0 || Descartada || _foraDeVista) return;
+        if (_pedidoDeAcao is null)
+        {
+            _pedidoDeAcao = ProvedorDaTela.GetService<PedidoDeAcao>();
+            if (_pedidoDeAcao is null) return;
+            _pedidoDeAcao.Mudou += AoMudarPedidoDeAcao;
+        }
+        if (_pedidoDeAcao.Consumir(AcoesDaTela) is { } acao)
+        {
+            await AoPedirAcaoAsync(acao);
+            StateHasChanged();
+        }
+    }
+
+    private void AoMudarPedidoDeAcao() => _ = InvokeAsync(async () =>
+    {
+        try { await AtenderPedidoDeAcaoAsync(); }
+        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — ação do Ctrl K ({GetType().Name})", ex); }
+    });
+
     private bool _escutando;
 
     public override async Task SetParametersAsync(ParameterView parameters)
@@ -41,13 +80,18 @@ public abstract class TelaBase : ComponentBase, IDisposable
             Sinal.Saiu += AoSaida;
             Sinal.Atalho += AoAtalhoDoTeclado;
         }
+        if (_pedidoDeAcao is null) await AtenderPedidoDeAcaoAsync();
     }
 
-    private void AoSaida() => _ = InvokeAsync(async () =>
+    private void AoSaida()
     {
-        try { await AoSairAsync(); }
-        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — saída de vista ({GetType().Name})", ex); }
-    });
+        _foraDeVista = true; // já, e não na fila do InvokeAsync: o pedido do Ctrl K chega logo depois da troca de tela
+        _ = InvokeAsync(async () =>
+        {
+            try { await AoSairAsync(); }
+            catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — saída de vista ({GetType().Name})", ex); }
+        });
+    }
 
     /// <summary>
     /// A tela saiu de vista (continua montada). Desligue aqui o que corre sozinho — relógio,
@@ -55,11 +99,15 @@ public abstract class TelaBase : ComponentBase, IDisposable
     /// </summary>
     protected virtual Task AoSairAsync() => Task.CompletedTask;
 
-    private void AoSinal() => _ = InvokeAsync(async () =>
+    private void AoSinal()
     {
-        try { await AoVoltarAsync(); StateHasChanged(); }
-        catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — releitura ao voltar ({GetType().Name})", ex); }
-    });
+        _foraDeVista = false;
+        _ = InvokeAsync(async () =>
+        {
+            try { await AoVoltarAsync(); await AtenderPedidoDeAcaoAsync(); StateHasChanged(); }
+            catch (Exception ex) { Clinica.Application.Diagnostico.Registrar($"Blazor — releitura ao voltar ({GetType().Name})", ex); }
+        });
+    }
 
     private Task AoAtalhoDoTeclado(AtalhoDeTela atalho) => InvokeAsync(async () =>
     {
@@ -141,6 +189,7 @@ public abstract class TelaBase : ComponentBase, IDisposable
     public virtual void Dispose()
     {
         Descartada = true;
+        if (_pedidoDeAcao is not null) _pedidoDeAcao.Mudou -= AoMudarPedidoDeAcao;
         if (_escutando && Sinal is not null)
         {
             Sinal.Voltou -= AoSinal;

@@ -1,0 +1,81 @@
+@*
+  O PRAZO DE PAGAMENTO de um convênio (21/12/2026, nova Gestão): abre do cabeçalho da coluna em Preços e prazos. É o mesmo
+  parâmetro de sempre (ParametrosService.DefinirPrazoDePagamentoAsync), que dá o "vence em" do a receber e da previsão.
+*@
+@using Clinica.Application.Modelos
+@inject IServiceScopeFactory Escopos
+
+<Modal Titulo="@($"Prazo · {Nome}")" Subtitulo="Em quantos dias o convênio costuma pagar" Largura="pequeno" AoFechar="AoFechar">
+    <ChildContent>
+        <div class="campos">
+            <Campo Rotulo="Paga em (dias)" Dica="Em branco, o prazo fica em aberto.">
+                <input class="campo" type="number" min="1" max="365" inputmode="numeric" aria-label="Prazo em dias" @bind="_dias" disabled="@(!PodeEditar)" />
+            </Campo>
+            <Campo Rotulo="Contados a partir de">
+                <select class="campo" aria-label="Contados a partir de" value="@_referencia" @onchange="@(e => _referencia = e.Value?.ToString() ?? _referencia)" disabled="@(!PodeEditar)">
+                    @foreach (var r in Referencias)
+                    {
+                        <option value="@r.Codigo" selected="@(r.Codigo == _referencia)">@r.Nome</option>
+                    }
+                </select>
+            </Campo>
+        </div>
+        <p class="campo-dica">Muda a data prevista do que ainda não foi pago. O que já entrou não muda.</p>
+        <Aviso Tom="erro" Texto="@_mensagem" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="botao" @onclick="AoFechar">Cancelar</button>
+        <button type="button" class="botao primario" @onclick="SalvarAsync" disabled="@(_ocupado || !PodeEditar)" title="@(PodeEditar ? null : "Seu acesso não permite alterar o prazo.")">
+            <Icone Nome="check" />@(_ocupado ? "Gravando…" : "Salvar prazo")
+        </button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string Codigo { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Nome { get; set; } = string.Empty;
+    [Parameter] public PrazoDePagamento? Atual { get; set; }
+    [Parameter] public EventCallback AoConcluir { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private static readonly (string Codigo, string Nome)[] Referencias =
+        [("Atendimento", "Data do atendimento"), ("EnvioDoLote", "Envio da cobrança"), ("Competencia", "Fim do mês do atendimento")];
+
+    private string? _dias, _mensagem;
+    private string _referencia = "Atendimento";
+    private bool _ocupado;
+
+    private static bool PodeEditar => SessaoUsuario.Atual.Pode(Permissao.EditarFinanceiro);
+
+    protected override void OnInitialized()
+    {
+        _dias = Atual?.Dias.ToString(CultureInfo.InvariantCulture);
+        _referencia = Atual?.Referencia ?? "Atendimento";
+    }
+
+    private async Task SalvarAsync()
+    {
+        if (_ocupado) return;
+        _mensagem = null;
+        int? dias = null;
+        if (!string.IsNullOrWhiteSpace(_dias))
+        {
+            if (!int.TryParse(_dias.Trim(), out var n) || n is < 1 or > 365) { _mensagem = "Informe o prazo em dias, de 1 a 365."; return; }
+            dias = n;
+        }
+        try
+        {
+            _ocupado = true;
+            SessaoUsuario.Atual.Exigir(Permissao.EditarFinanceiro, "alterar o prazo de pagamento");
+            using var escopo = Escopos.CreateScope();
+            await escopo.ServiceProvider.GetRequiredService<ParametrosService>().DefinirPrazoDePagamentoAsync(Codigo, dias, _referencia);
+            await AoConcluir.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Clinica.Application.Diagnostico.Registrar("Blazor — prazo do convênio não pôde ser gravado", ex);
+            _mensagem = FalhaNaTela.Frase(ex);
+        }
+        finally { _ocupado = false; }
+    }
+}

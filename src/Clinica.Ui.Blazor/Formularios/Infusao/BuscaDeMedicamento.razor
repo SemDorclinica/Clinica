@@ -5,7 +5,7 @@
   quem começa pelo que foi digitado antes); escolher escreve o Texto da sugestão.
 *@
 <div class="busca-medicamento">
-    <input class="campo" value="@Texto" @oninput="DigitouAsync" @onfocus="() => _aberto = true" @onblur="FecharDepois"
+    <input class="campo" @bind:get="Texto" @bind:set="DigitouAsync" @bind:event="oninput" @onfocus="() => _aberto = true" @onblur="FecharDepois"
            maxlength="300" aria-label="Medicamento" placeholder="Medicamento"
            title="Digite 2 letras. Selecione uma sugestão ou escreva livremente. Dose e preparo são informados pelo prescritor." />
     @if (_aberto && _sugestoes.Count > 0)
@@ -27,9 +27,10 @@
     private IReadOnlyList<MedicamentoSugerido> _sugestoes = [];
     private bool _aberto;
 
-    private async Task DigitouAsync(ChangeEventArgs e)
+    // D15: ligado por @bind:get/@bind:set, o Blazor confere o campo com o navegador a cada tecla (nada de letra perdida).
+    private async Task DigitouAsync(string? digitado)
     {
-        var texto = e.Value?.ToString() ?? string.Empty;
+        var texto = digitado ?? string.Empty;
         _sugestoes = BuscaMedicamentos.Buscar(Catalogo, texto);
         _aberto = true;
         await TextoChanged.InvokeAsync(texto);

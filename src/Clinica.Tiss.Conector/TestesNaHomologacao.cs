@@ -4,6 +4,7 @@ using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Tiss.Conector;
 
@@ -157,6 +158,8 @@ public sealed class TestesNaHomologacao(
                         return Recusado($"Um lote leva um tipo de guia só (regra do padrão): a guia {id} é {FilaTiss.NomeDoModelo(modelo)}. Teste-a noutro lote.");
                     if (GuiaAnsNaBaixa.FaltaConfirmacao(d.Operadora, ans) is { } falta)
                         return Recusado($"A guia {id}: {falta}");
+                    if (TissExportService.RecusaDoCodigoDaEletro(codigo) is { } codigoInvalido)
+                        return Recusado($"A guia {id}: {codigoInvalido}");
                     // Número próprio do teste ("H" + guia + hora): nunca o mesmo de um envio de produção.
                     elementos.Add(TissExportService.GuiaConferida(codigo, $"H{id}T{carimbo}", d.Operadora.NumeroDaOperadoraNaConsulta));
                 }
@@ -176,7 +179,7 @@ public sealed class TestesNaHomologacao(
         catch (ArgumentException ex) { return Recusado("Lote recusado antes do envio: " + ex.Message); }
 
         var bruta = await Enviar(d, envelope, soapAction, ct);
-        var linhas = Cabecalho($"lote de {elementos.Count} guia(s){(exemplo is null ? "" : " (fictícia)")}", d, d.Remetente.VersaoTiss);
+        var linhas = Cabecalho($"lote de {Plural.Contar(elementos.Count, "guia", "guias")}{(exemplo is null ? "" : " (fictícia)")}", d, d.Remetente.VersaoTiss);
         string desfecho;
         string? protocolo = null;
         if (bruta.Corpo is null) desfecho = Ocultar(bruta.Falha ?? "sem resposta", d);
@@ -193,7 +196,7 @@ public sealed class TestesNaHomologacao(
             linhas.Add($"Situação dele: comando.sh testar-protocolo {convenio} --protocolo {protocolo} --operador NOME");
         }
         linhas.Add("Nada foi gravado nas guias nem na fila: é teste.");
-        await TrilhaAsync(operador, $"Lote de TESTE na homologação ({convenio}), {elementos.Count} guia(s){(exemplo is null ? "" : " fictícia")}: "
+        await TrilhaAsync(operador, $"Lote de TESTE na homologação ({convenio}), {Plural.Contar(elementos.Count, "guia", "guias")}{(exemplo is null ? "" : " fictícia")}: "
                                     + (protocolo is null ? Curto(desfecho) : $"protocolo {protocolo}"), ct);
         return new(protocolo is not null, linhas);
     }

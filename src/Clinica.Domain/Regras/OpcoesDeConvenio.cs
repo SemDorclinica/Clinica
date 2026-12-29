@@ -62,6 +62,10 @@ public static class OpcoesDeConvenio
     /// ⚠️ Ela diz também ONDE o dinheiro entra. Sem isso a tela informa que "não gera guia"
     /// e cala sobre o que fazer em seguida — que é exatamente a dúvida de quem nunca lançou
     /// um particular.
+    ///
+    /// ⚠️ Sem a palavra "guia" (D193, homologação do PR 112, dez/2026): a recepção não lida
+    /// com guia, e a frase diz o que acontece com o ATENDIMENTO — vai para o Faturamento do
+    /// convênio, ou o paciente paga a sessão.
     /// </summary>
     public static string Explicar(bool geraGuia, bool ehADefinir)
     {
@@ -71,9 +75,9 @@ public static class OpcoesDeConvenio
                    + "não está em mãos.";
 
         return geraGuia
-            ? "Gera guia para o faturamento."
-            : "Sem guia: o paciente paga a sessão. O valor é combinado no Finalizar, pela "
-              + "tabela de preço do particular.";
+            ? "O atendimento vai para o Faturamento do convênio."
+            : "O paciente paga a sessão. O valor vem da tabela de preço do particular e é "
+              + "confirmado ao receber.";
     }
 
     /// <summary>

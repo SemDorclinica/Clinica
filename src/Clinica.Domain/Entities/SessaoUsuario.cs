@@ -132,6 +132,12 @@ public sealed class SessaoUsuario
     public int? ProfissionalId { get; private set; }
 
     /// <summary>
+    /// D103: o nome do <see cref="Profissional"/> vinculado (o da prescrição e do PDF). Quem ASSINA um registro clínico
+    /// aparece com ele, e não com o nome da conta: o mesmo médico com o mesmo nome no posto e na gestão.
+    /// </summary>
+    public string? NomeDoProfissional { get; private set; }
+
+    /// <summary>
     /// O registro no conselho (CRM, COREN) de quem está usando o app, copiado do
     /// <see cref="Profissional"/> vinculado ao login.
     ///
@@ -248,5 +254,6 @@ public sealed class SessaoUsuario
         Permissoes = usuario.Efetivas;
         ProfissionalId = usuario.ProfissionalId;
         RegistroConselho = usuario.Profissional?.RegistroConselho;
+        NomeDoProfissional = usuario.Profissional?.Nome;
     }
 }

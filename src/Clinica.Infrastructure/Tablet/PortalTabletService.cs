@@ -15,8 +15,11 @@ namespace Clinica.Infrastructure.Tablet;
 public sealed record OpcoesTablet(int[] Modelos, bool AtendimentoHabilitado = false);
 public sealed class PortalTabletService(ClinicaDbContext db, IClinicaRepositorio repo,
     DocumentoClinicoService documentos, AssinaturaDoPacienteService assinaturas,
-    DocumentosClinicosPdfService pdf, ParametrosService parametros, OpcoesTablet opcoes, TimeProvider tempo)
+    DocumentosClinicosPdfService pdf, ParametrosService parametros, OpcoesTablet opcoes, TimeProvider tempo,
+    DuracaoDaSessao? duracao = null)
 {
+    private const long PrazoComPaciente = 7_200_000;
+    private readonly DuracaoDaSessao _duracao = duracao ?? DuracaoDaSessao.Padrao;
     public long Agora => tempo.GetUtcNow().ToUnixTimeMilliseconds();
     public DateOnly Hoje => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(tempo.GetUtcNow(),
         TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo")).DateTime);
@@ -52,7 +55,7 @@ public sealed class PortalTabletService(ClinicaDbContext db, IClinicaRepositorio
         }
         var token = Token();
         var sessao = new SessaoTablet { Id=ContratoTablet.Hash(token), UsuarioId=u.Id,
-            CredencialVersao=ContratoTablet.Hash(u.SenhaHash), Dispositivo=dispositivo, ExpiraEm=Agora+7_200_000,
+            CredencialVersao=ContratoTablet.Hash(u.SenhaHash), Dispositivo=dispositivo, ExpiraEm=Agora+(long)_duracao.Total.TotalMilliseconds,
             AtividadeClinicaEm=Agora };
         db.SessoesTablet.Add(sessao);
         var (acaoDeEntrada, detalheDeEntrada) = AcessoAoPortal.EventoDeEntrada(Destinos(u));
@@ -92,6 +95,14 @@ public sealed class PortalTabletService(ClinicaDbContext db, IClinicaRepositorio
         if (equipe && !PodeColher(u)) throw new UnauthorizedAccessException();
         return s;
     }
+
+    /// <summary>
+    /// O uso prolonga a sessão da EQUIPE onde a <see cref="DuracaoDaSessao"/> manda (só na homologação).
+    /// Recebe a sessão já autorizada; devolve a validade atual. A do paciente volta como estava.
+    /// </summary>
+    public async Task<long> RenovarAsync(SessaoTablet s, CancellationToken ct)
+        => s.Modo!="equipe" ? s.ExpiraEm
+            : await _duracao.RenovarAsync(db,s.Id,s.ExpiraEm,Agora,ct) ?? throw new UnauthorizedAccessException();
 
     public async Task<object> DiaAsync(CancellationToken ct, int? profissionalId = null)
     {
@@ -255,6 +266,11 @@ public sealed class PortalTabletService(ClinicaDbContext db, IClinicaRepositorio
                 PreparadoEm=Agora,ExpiraEm=Agora+3_600_000 });
         }
         s.Modo="paciente"; // Preserva a validade original do acesso da equipe.
+        // Na mão do paciente a sessão longa da homologação volta ao prazo curto. Com a de 2 h nada muda. A coluna vai
+        // marcada mesmo com o valor igual: uma renovação simultânea não pode sobrar na sessão do paciente.
+        s.ExpiraEm=Math.Min(s.ExpiraEm,Agora+PrazoComPaciente);
+        if(_duracao.RenovaComUso && db.Entry(s) is {State:EntityState.Unchanged or EntityState.Modified} linha)
+            linha.Property(x=>x.ExpiraEm).IsModified=true;
         await Auditar("TabletEntregue",p.Id,Operador(s.Usuario!),"Acesso restrito aos documentos preparados; paciente selecionado pela equipe no portal",ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

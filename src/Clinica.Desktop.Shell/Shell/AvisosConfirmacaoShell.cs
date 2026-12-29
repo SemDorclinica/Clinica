@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using System.Windows.Threading;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Desktop.Shell;
 
@@ -153,7 +154,7 @@ public sealed partial class ShellViewModel
         // O que pede ação é anunciado por ÚLTIMO (a lista vem com "não vem" na frente): é ele
         // que fica à vista no aviso passageiro e no topo do histórico do sino.
         foreach (var a in novos.Take(5).Reverse()) Snackbar.Info(AvisosDeConfirmacao.Frase(a, agora));
-        if (novos.Count > 5) Snackbar.Info($"E mais {novos.Count - 5} resposta(s) de pacientes — veja em Confirmações.");
+        if (novos.Count > 5) Snackbar.Info($"E mais {Plural.Contar(novos.Count - 5, "resposta", "respostas")} de pacientes — veja em Confirmações.");
     }
 
     public static RespostaNoSino NoSino(AvisoDeConfirmacao a, DateTime agora)

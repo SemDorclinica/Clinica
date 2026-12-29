@@ -57,6 +57,58 @@ public class AcessoServiceTests : IDisposable
         (await _acesso.ObterAsync(a.Id))!.TelefoneWhatsApp.Should().BeNull("em branco desliga");
     }
 
+    // ===== O Salvar do formulário inteiro (21/12/2026) =====
+
+    private static CadastroDeUsuario NovaRecepcao(string login = "balcao") => new(
+        0, "Balcão", login, "SenhaFicticia#2026", DeveTrocarSenha: true, PerfilAcesso.Recepcao, ProfissionalId: null,
+        Extras: Permissao.VerAuditoria, Negadas: Permissao.Nenhuma, Ativo: true);
+
+    [Fact]
+    public async Task Cadastro_que_falha_no_meio_nao_deixa_login_criado()
+    {
+        var gerente = await CriarGerenteAsync();
+        await _acesso.DefinirWhatsAppAsync(gerente.Id, "(22) 99942-2253");
+
+        // O celular é o ÚLTIMO passo, e é de outra pessoa: nada do cadastro pode ficar.
+        await FluentActions.Awaiting(() => _acesso.SalvarCadastroAsync(NovaRecepcao() with { WhatsApp = "22 99942-2253" }, "direcao"))
+            .Should().ThrowAsync<InvalidOperationException>().WithMessage("*já está no usuário*");
+        (await _db.Usuarios.AsNoTracking().CountAsync(u => u.Login == "balcao")).Should().Be(0);
+
+        // Corrigido o celular, a segunda tentativa entra (antes respondia "já existe um usuário").
+        await _acesso.SalvarCadastroAsync(NovaRecepcao() with { WhatsApp = "22 99942-2254" }, "direcao");
+        var criado = await _db.Usuarios.AsNoTracking().SingleAsync(u => u.Login == "balcao");
+        criado.PermissoesExtras.Should().Be(Permissao.VerAuditoria);
+        criado.DeveTrocarSenha.Should().BeTrue();
+        criado.TelefoneWhatsApp.Should().Be("5522999422254");
+    }
+
+    [Fact]
+    public async Task Edicao_com_senha_recusada_nao_muda_permissao_e_o_que_a_tela_nao_mandou_fica()
+    {
+        await CriarGerenteAsync();
+        var id = (await _acesso.SalvarCadastroAsync(NovaRecepcao() with { WhatsApp = "22 99942-2254" })).Id;
+        var edicao = NovaRecepcao() with { UsuarioId = id, Extras = Permissao.Nenhuma, Senha = "1" };
+
+        await FluentActions.Awaiting(() => _acesso.SalvarCadastroAsync(edicao)).Should().ThrowAsync<ArgumentException>();
+        var intacto = await _db.Usuarios.AsNoTracking().SingleAsync(u => u.Id == id);
+        intacto.PermissoesExtras.Should().Be(Permissao.VerAuditoria, "a senha recusada desfaz a edição inteira");
+
+        await _acesso.SalvarCadastroAsync(edicao with { Senha = null });
+        var salvo = await _db.Usuarios.AsNoTracking().SingleAsync(u => u.Id == id);
+        salvo.PermissoesExtras.Should().Be(Permissao.Nenhuma);
+        salvo.SenhaHash.Should().Be(intacto.SenhaHash, "senha em branco não mexe na senha");
+        salvo.TelefoneWhatsApp.Should().Be("5522999422254", "nulo quer dizer que a tela não mudou o celular");
+    }
+
+    [Fact]
+    public void Fica_sem_gestao_quem_e_desativado_ou_perde_a_permissao()
+    {
+        AcessoService.FicaSemGestao(PerfilAcesso.Gerente, Permissao.Nenhuma, Permissao.Nenhuma, ativo: true).Should().BeFalse();
+        AcessoService.FicaSemGestao(PerfilAcesso.Gerente, Permissao.Nenhuma, Permissao.Nenhuma, ativo: false).Should().BeTrue();
+        AcessoService.FicaSemGestao(PerfilAcesso.Gerente, Permissao.Nenhuma, Permissao.GerenciarUsuarios, ativo: true).Should().BeTrue();
+        AcessoService.FicaSemGestao(PerfilAcesso.Recepcao, Permissao.GerenciarUsuarios, Permissao.Nenhuma, ativo: true).Should().BeFalse();
+    }
+
     // ===== A junção acesso → profissional → certificado (parcela 45) =====
 
     [Fact]

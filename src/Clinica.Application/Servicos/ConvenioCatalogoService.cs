@@ -2,6 +2,7 @@ using Clinica.Application.Abstracoes;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -65,6 +66,19 @@ public sealed class ConvenioCatalogoService
             salvos[ConvenioCadastro.CodigoParticular] = ConvenioCadastro.Particular();
 
         return salvos.Values.OrderBy(c => c.Nome).ToList();
+    }
+
+    /// <summary>
+    /// A entrada do catálogo com este código (embutidos e particular garantidos incluídos), ou nulo
+    /// quando nenhuma porta o conhece. Quem GRAVA um código de convênio confere aqui (homologação da
+    /// 108, D67 e D82): o código que não existe passava, e o pagamento ou a regra ficava num
+    /// convênio que nenhuma tela escolhe.
+    /// </summary>
+    public async Task<ConvenioCadastro?> BuscarAsync(string? codigo, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(codigo)) return null;
+        var procurado = codigo.Trim();
+        return (await ListarAsync(ct)).FirstOrDefault(c => string.Equals(c.Codigo, procurado, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Recarrega o cache em memória a partir do banco (chamar no start e após salvar).</summary>
@@ -249,7 +263,7 @@ public sealed record ResultadoJuncaoConvenios(
             Autorizacoes == 1 ? "1 autorização movida" : $"{Autorizacoes} autorizações movidas"
         };
         if (PrecosMantidos > 0)
-            partes.Add($"{PrecosMantidos} preço(s) do antigo ficaram nele, porque \"{Ficou}\" já tem tabela própria");
+            partes.Add($"{Plural.Contar(PrecosMantidos, "preço do antigo ficou nele", "preços do antigo ficaram nele")}, porque \"{Ficou}\" já tem tabela própria");
         return string.Join("; ", partes) + ".";
     }
 }

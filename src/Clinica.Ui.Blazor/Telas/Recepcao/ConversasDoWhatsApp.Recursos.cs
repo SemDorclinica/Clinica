@@ -28,7 +28,8 @@ public partial class ConversasDoWhatsApp
     private (string Conversa, DateTimeOffset Ultima, string[] Opcoes)? _sugestoes;
     private bool _pedindoSugestoes;
     private DateTimeOffset _ultimoPulso;
-    private string? _quandoAgendar;
+    // Sem @bind:format no campo: o Blazor manda a hora com segundos ("…T14:35:00") e um formato sem eles apaga a data.
+    private DateTime? _quandoAgendar;
     private AppGreeting? _saudacao;
     private int _achadoAtual, _contaAchados;
     private DotNetObjectReference<ConversasDoWhatsApp>? _refDaTela;
@@ -181,8 +182,7 @@ public partial class ConversasDoWhatsApp
     }
 
     private Task AgendarNoCampoAsync(ConversaDoWhatsApp c)
-        => DateTime.TryParse(_quandoAgendar, Formato.PtBr, System.Globalization.DateTimeStyles.None, out var d)
-           || DateTime.TryParse(_quandoAgendar, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d)
+        => _quandoAgendar is { } d
             ? AgendarAsync(c, new DateTimeOffset(d, WhatsAppDaRecepcaoService.Agora.Offset))
             : Task.CompletedTask;
 

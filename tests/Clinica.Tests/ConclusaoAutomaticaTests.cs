@@ -205,6 +205,26 @@ public sealed partial class AtendimentoTabletTests
         Assert.Null((await db.Agendamentos.AsNoTracking().SingleAsync(a => a.Id == horario.Id)).FimAtendimentoEm);
     }
 
+    [Fact] public async Task D132_rascunho_de_sessao_de_dia_que_nao_chegou_espera_o_dia_aberto()
+    {
+        // Aberta pela Semana, a sessão é de daqui a três dias; o texto foi escrito há 25 h e não salvo.
+        var (agora, r) = await PrepararRascunho(horasAtras: 25);
+        horario.DataHora = agora.Date.AddDays(3).AddHours(15);
+        r.Dia = DateOnly.FromDateTime(horario.DataHora);
+        r.Conteudo = Clinica.Application.Modelos.ConteudoDoRascunho.De(new Clinica.Application.Modelos.RascunhoDaSessao
+            { Data = r.Dia, TextoEvolucao = "Escrito antes do dia.", EvaAntes = 5, EvaDepois = 2 }).Serializar();
+        await db.SaveChangesAsync();
+
+        Assert.DoesNotContain(r.Id, await Automatico.RascunhosVencidosAsync(agora));
+        Assert.False(await Automatico.SalvarRascunhoVencidoAsync(r.Id, agora));
+
+        Assert.Empty(await db.Evolucoes.ToListAsync());
+        Assert.Empty(await db.Atendimentos.ToListAsync());
+        Assert.Null((await db.RascunhosEvolucao.AsNoTracking().SingleAsync()).EncerradoEm);
+        var h = await db.Agendamentos.AsNoTracking().SingleAsync(a => a.Id == horario.Id);
+        Assert.Equal((StatusAgendamento.Agendado, (DateTime?)null), (h.Status, h.FimAtendimentoEm));
+    }
+
     [Fact] public async Task Rascunho_mais_velho_que_a_gravacao_encerra_sem_regravar()
     {
         var (agora, r) = await PrepararRascunho(horasAtras: 30);

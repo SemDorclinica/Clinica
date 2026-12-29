@@ -25,7 +25,8 @@ public sealed record EntradaDoFechamento(
     string? Adquirente,
     string? Bandeira,
     int? CategoriaId,
-    IReadOnlyList<InsumoDigitado> Insumos);
+    IReadOnlyList<InsumoDigitado> Insumos,
+    bool JaNoCaixaSemForma = false);
 
 /// <summary>
 /// O que o formulário de FECHAMENTO DA SESSÃO afirma e decide (out/2026, migrado do
@@ -36,8 +37,8 @@ public sealed record EntradaDoFechamento(
 /// - o PACOTE que vence primeiro é o que o serviço debitaria sozinho — a tela não promete outro;
 /// - o PARTICULAR é perguntado SEMPRE sobre o dinheiro, e a pergunta tem DUAS respostas:
 ///   pago agora, ou fica a receber com vencimento (set/2026);
-/// - a forma de pagamento nunca é "Convênio" (o dinheiro do convênio entra pela guia);
-/// - o resumo NÃO promete gerar a guia (parcela 65): quando o formulário abre ela já existe.
+/// - a forma de pagamento nunca é "Convênio" (o dinheiro do convênio entra pela conciliação do pagamento);
+/// - o resumo NÃO promete registrar o atendimento (parcela 65): quando o formulário abre ele já está registrado.
 ///
 /// A leitura do que se digita é a MESMA do WPF (<see cref="LeituraDeValores"/>): valor por
 /// <c>TentarLerDecimal</c>, quantidade de insumo por <c>TentarLerQuantidade</c>.
@@ -58,51 +59,129 @@ public static class FechamentoSessaoNaTela
 
     public const string Titulo = "Concluir atendimento";
 
-    /// <summary>As formas que o balcão escolhe — "Convênio" nunca: aquele dinheiro entra pela guia.</summary>
+    /// <summary>
+    /// O título da MESMA janela quando ela abre para uma sessão JÁ concluída — o "Fechar sessão…" do menu da Agenda
+    /// do dia. Homologação 21/12/2026 (2ª rodada): o menu dizia "Fechar sessão (pacote, insumo, caixa)…" e abria
+    /// "Concluir atendimento" só com o pagamento. A janela mostra só o que falta decidir; o menu e o título dizem o
+    /// mesmo nome, sem prometer as três partes.
+    /// </summary>
+    public const string TituloDoFechamento = "Fechar sessão";
+
+    /// <summary>
+    /// O nome da MESMA janela quando a sessão já está concluída e só falta o dinheiro (22/12/2026): "Fechar sessão" e
+    /// "Concluir sessão" não diziam que ali se recebe. O botão da linha na Agenda do dia é o <see cref="RotuloReceber"/>.
+    /// </summary>
+    public const string TituloReceber = "Receber o pagamento";
+
+    /// <summary>O botão da linha da Agenda do dia que abre o <see cref="TituloReceber"/>.</summary>
+    public const string RotuloReceber = "Receber";
+
+    /// <summary>
+    /// A sessão é particular e nada além do pagamento resta decidir: sem pacote a debitar e sem insumo a baixar. Vale para
+    /// quem ainda não pagou e para a entrada que já está no caixa sem a forma. O parceiro do casal, cobrado na sessão da
+    /// titular, não tem o que receber aqui.
+    /// </summary>
+    public static bool SoFaltaReceber(PropostaFechamento p)
+        => p.EhParticular && !p.TemPacote && p.Insumos.Count == 0 && (p.SugereLancamento || p.EntradaSemForma is not null);
+
+    /// <summary>O título da janela: quem abre da sessão já concluída lê "Receber o pagamento" ou "Fechar sessão".</summary>
+    public static string TituloDaJanela(PropostaFechamento? p, bool jaConcluida)
+        => !jaConcluida ? Titulo : p is not null && SoFaltaReceber(p) ? TituloReceber : TituloDoFechamento;
+
+    /// <summary>O botão principal, com o que o clique vai fazer. A sessão recém-concluída segue com "Concluir sessão".</summary>
+    public static string BotaoPrincipal(PropostaFechamento? p, bool jaConcluida, bool gerarLancamento, bool ficaAReceber, bool ocupado)
+    {
+        if (!jaConcluida) return ocupado ? "Concluindo…" : "Concluir sessão";
+        if (ocupado) return "Gravando…";
+        if (p is null || !SoFaltaReceber(p) || !gerarLancamento) return TituloDoFechamento;
+        return ficaAReceber ? "Deixar a receber" : "Registrar pagamento";
+    }
+
+    /// <summary>
+    /// A categoria que já vem escolhida (22/12/2026): a de receita chamada "Particular", quando a sessão é particular e a
+    /// clínica tem essa categoria ativa. Continua dando para trocar; sem ela, fica "(sem categoria)" como sempre.
+    /// </summary>
+    public static int? CategoriaInicial(PropostaFechamento p, IEnumerable<CategoriaFinanceira> receitas)
+        => !p.EhParticular ? null
+            : receitas.FirstOrDefault(c => c.Tipo == TipoLancamento.Entrada && c.Ativa
+                && (string.Equals(c.Nome?.Trim(), "Particular", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(c.Nome?.Trim(), "Particulares", StringComparison.OrdinalIgnoreCase)))?.Id;
+
+    /// <summary>As formas que o balcão escolhe — "Convênio" nunca: aquele dinheiro entra pela conciliação do pagamento.</summary>
     public static IReadOnlyList<FormaPagamento> Formas { get; } = Enum.GetValues<FormaPagamento>()
         .Where(f => f != FormaPagamento.Convenio).ToArray();
 
-    public const string TextoPacote =
-        "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. Sessão comprada já foi paga: não cobre de novo no caixa.";
+    private const string EscolhaDoPacote = "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. ";
+    private const string SessaoCompradaJaPaga = "Sessão comprada já foi paga: não cobre de novo no caixa.";
+
+    public const string TextoPacote = EscolhaDoPacote + SessaoCompradaJaPaga;
 
     /// <summary>
     /// A legenda do "Debitar pacote" (R34-D2, dez/2026): "já foi paga" só quando NADA falta receber do
     /// pacote. Vendido com "Cobrar depois", a sessão está no pacote e o dinheiro é o do pacote — cobrar de novo
     /// no caixa continua errado, mas dizer "paga" fazia o balcão esquecer o que o paciente ainda deve.
+    ///
+    /// <paramref name="jaDebitadoAMao"/> (D209, dez/2026): o pacote é o que a pessoa debitou na tela de Pacotes, que
+    /// pode não ser o que vence primeiro, e nada mais será debitado; fica só o aviso de não cobrar de novo.
     /// </summary>
-    public static string LegendaDoPacote(SaldoPacote? pacote) => pacote?.ValorAReceber switch
+    public static string LegendaDoPacote(SaldoPacote? pacote, bool jaDebitadoAMao = false)
     {
-        > 0m and var falta => "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. "
-            + $"A sessão já está no pacote ({falta.ToString("C", PtBr)} a receber do pacote): não cobre de novo no caixa.",
-        null => "É o pacote que vence primeiro — o mesmo que o sistema debitaria sozinho. "
-            + "A sessão já está no pacote: não cobre de novo no caixa.",
-        _ => TextoPacote
-    };
+        var escolha = jaDebitadoAMao ? "" : EscolhaDoPacote;
+        return escolha + pacote?.ValorAReceber switch
+        {
+            > 0m and var falta => $"A sessão já está no pacote ({falta.ToString("C", PtBr)} a receber do pacote): não cobre de novo no caixa.",
+            null => "A sessão já está no pacote: não cobre de novo no caixa.",
+            _ => SessaoCompradaJaPaga
+        };
+    }
 
     public const string TextoInsumos =
         "Sugerido a partir do que a última sessão gastou. Corrija o que for diferente; em branco não baixa nada.";
 
     public const string TextoParticular =
-        "Atendimento PARTICULAR, sem guia: o dinheiro desta sessão só entra no sistema por aqui. Sem registro, ela fica na Conciliação do Financeiro (aba Particulares) e o balcão é avisado na próxima visita.";
-
-    public const string TextoSemPermissaoCaixa =
-        "Seu usuário não tem permissão para lançar no caixa — o Financeiro lança pela Conciliação.";
-
-    public const string TextoVencimento =
-        "Vira conta a receber do paciente; vencida, aparece em “Quem me deve” e no aviso do balcão.";
-
-    public const string TituloDosAvisos = "O atendimento foi concluído e a guia existe, MAS:";
+        "Atendimento PARTICULAR: o dinheiro desta sessão só entra no sistema por aqui. Sem registro, ela continua com o botão “Receber” na Agenda do dia, na data da sessão, e o balcão é avisado na próxima visita.";
 
     /// <summary>
-    /// O PARTICULAR não tem guia (homologação 11/12/2026, 2ª rodada): "a guia existe" num particular
-    /// fazia a recepção procurar uma guia que nunca vai existir.
+    /// D80: a sessão particular que já entrou no caixa (recebida, sem forma). O texto de cima dizia que o dinheiro
+    /// "só entra no sistema por aqui", e o valor logo abaixo dizia que ele já estava no caixa.
+    /// </summary>
+    public const string TextoParticularJaNoCaixa =
+        "Atendimento PARTICULAR: esta sessão já está no caixa, como recebida. Falta só dizer como o paciente pagou.";
+
+    /// <summary>D80: o texto do particular conforme a sessão já esteja ou não no caixa.</summary>
+    public static string TextoDoParticular(bool jaNoCaixaSemForma) => jaNoCaixaSemForma ? TextoParticularJaNoCaixa : TextoParticular;
+
+    /// <summary>D80: sem a forma, numa sessão já no caixa — o "fica a receber" está desligado ali, então não é citado.</summary>
+    public const string ErroSemFormaJaNoCaixa =
+        "Diga como o paciente pagou (Pix, cartão, dinheiro…). A sessão já está no caixa: falta só a forma.";
+
+    public const string TextoSemPermissaoCaixa =
+        "Seu usuário não tem permissão para registrar pagamento. Peça a quem cuida do Financeiro: é o botão “Receber” desta sessão, na Agenda do dia.";
+
+    public const string TextoVencimento =
+        "Vira conta a receber do paciente; aparece em Contas a pagar/receber › Contas e, vencida, no aviso do balcão.";
+
+    public const string TituloDosAvisos = "O atendimento foi concluído e está registrado, MAS:";
+
+    /// <summary>
+    /// O PARTICULAR tem o título dele (homologação 11/12/2026, 2ª rodada): o do convênio fazia a
+    /// recepção procurar algo que o particular não tem.
     /// </summary>
     public const string TituloDosAvisosParticular = "O atendimento particular foi concluído, MAS:";
 
-    /// <summary>O título dos avisos certo para a sessão: com guia (convênio) ou sem (particular).</summary>
+    /// <summary>O título dos avisos certo para a sessão: convênio ou particular.</summary>
     public static string TituloDosAvisosDe(bool ehParticular) => ehParticular ? TituloDosAvisosParticular : TituloDosAvisos;
 
-    public const string RodapeDosAvisos = "Resolva pelo módulo Financeiro — a sessão não precisa ser refeita.";
+    public const string RodapeDosAvisos = "Resolva em Contas a pagar/receber — a sessão não precisa ser refeita.";
+
+    /// <summary>
+    /// D80: quem não tem o Financeiro (a recepção) não é mandada a um módulo que não abre: o rodapé pede a quem
+    /// cuida do Financeiro.
+    /// </summary>
+    public const string RodapeDosAvisosSemFinanceiro =
+        "A sessão não precisa ser refeita. Peça a quem cuida do Financeiro para acertar; não lance o dinheiro de novo.";
+
+    public static string RodapeDosAvisosDe(bool podeVerFinanceiro) => podeVerFinanceiro ? RodapeDosAvisos : RodapeDosAvisosSemFinanceiro;
 
     /// <summary>
     /// Os recados do LANÇAMENTO (parcela 62) — a NC reaberta, o anúncio do 2º código. Não são
@@ -115,6 +194,13 @@ public static class FechamentoSessaoNaTela
     /// <summary>"Pacote 10 sessões — 7 de 10 restantes": o que vai ser debitado, por extenso.</summary>
     public static string? RotuloDoPacote(PropostaFechamento p)
         => p.PacoteADebitar is { } pacote ? $"{pacote.Nome} — {pacote.SaldoRotulo}" : null;
+
+    /// <summary>D135: a frase do pacote quando a sessão já foi debitada à mão hoje — e de qual pacote.</summary>
+    public static string? JaDebitadoAMao(PropostaFechamento p)
+        => p.PacoteJaDebitadoAMao && p.PacoteADebitar is { } pacote
+            ? $"Esta sessão já foi debitada hoje pela tela de Pacotes, do {pacote.Nome}. Ao concluir, esse débito fica ligado "
+              + "a este atendimento e nada mais sai do saldo."
+            : null;
 
     /// <summary>O valor sugerido no formato do campo ("120,00"); vazio quando não há sugestão.</summary>
     public static string? ValorInicial(PropostaFechamento p) => p.ValorSugerido?.ToString("0.00", PtBr);
@@ -172,21 +258,24 @@ public static class FechamentoSessaoNaTela
     public static bool EhCartao(FormaPagamento? forma) => forma is FormaPagamento.CartaoCredito or FormaPagamento.CartaoDebito;
 
     /// <summary>
-    /// Uma frase com o que o botão vai fazer — lida ANTES do clique. Não promete gerar a guia
-    /// (parcela 65): a guia já está no faturamento quando o formulário abre.
+    /// Uma frase com o que o botão vai fazer, lida ANTES do clique. Não promete registrar o atendimento
+    /// (parcela 65): ele já está registrado quando o formulário abre.
     ///
-    /// PARTICULAR não tem guia (dez/2026, bateria leiga da homologação): a frase da guia era mentira para ele, e
-    /// vira "Particular · lançado no caixa" quando a entrada já está lá, ou "Particular, sem guia" quando ainda
-    /// não. O texto do convênio continua o mesmo.
+    /// O PARTICULAR tem a frase dele (dez/2026, bateria leiga da homologação): "Particular · lançado no caixa"
+    /// quando a entrada já está lá, ou "Particular." quando ainda não. Desde dez/2026 nenhuma das frases fala de guia.
+    ///
+    /// Com <paramref name="jaDebitadoAMao"/> (D209) o botão não debita: ele liga ao atendimento o débito que a tela de
+    /// Pacotes já fez hoje, o mesmo que o bloco do pacote diz (<see cref="JaDebitadoAMao"/>).
     /// </summary>
     public static string Resumo(bool temPacote, bool debitarPacote, bool gerarLancamento, bool ficaAReceber,
-        bool particular = false, bool jaNoCaixaSemForma = false)
+        bool particular = false, bool jaNoCaixaSemForma = false, bool jaDebitadoAMao = false)
     {
-        var abertura = !particular ? "A guia já está no faturamento."
+        var abertura = !particular ? "O atendimento já está registrado."
             : jaNoCaixaSemForma ? "Particular · lançado no caixa."
-            : "Particular, sem guia.";
+            : "Particular.";
         var partes = new List<string>();
-        if (temPacote && debitarPacote) partes.Add("debita 1 sessão do pacote");
+        if (temPacote && debitarPacote)
+            partes.Add(jaDebitadoAMao ? "liga a este atendimento o débito do pacote já feito hoje" : "debita 1 sessão do pacote");
         if (gerarLancamento)
             partes.Add(jaNoCaixaSemForma ? "grava como foi pago nessa mesma entrada"
                 : ficaAReceber ? "registra a sessão como A RECEBER, com vencimento"
@@ -216,7 +305,8 @@ public static class FechamentoSessaoNaTela
 
             if (!e.FicaAReceber && e.Forma is null)
             {
-                erro = "Diga como o paciente pagou (Pix, cartão, dinheiro…) — ou marque \"fica a receber\".";
+                erro = e.JaNoCaixaSemForma ? ErroSemFormaJaNoCaixa
+                    : "Diga como o paciente pagou (Pix, cartão, dinheiro…) — ou marque \"fica a receber\".";
                 return null;
             }
         }
@@ -262,6 +352,6 @@ public static class FechamentoSessaoNaTela
     /// formulário aberto. Fechar com um "pronto" mandaria a secretária embora achando que o
     /// pacote baixou.
     /// </summary>
-    public static string MensagemDosAvisos(ResultadoFechamento r, bool ehParticular = false)
-        => TituloDosAvisosDe(ehParticular) + "\n• " + string.Join("\n• ", r.Avisos) + "\n\n" + RodapeDosAvisos;
+    public static string MensagemDosAvisos(ResultadoFechamento r, bool ehParticular = false, bool podeVerFinanceiro = true)
+        => TituloDosAvisosDe(ehParticular) + "\n• " + string.Join("\n• ", r.Avisos) + "\n\n" + RodapeDosAvisosDe(podeVerFinanceiro);
 }

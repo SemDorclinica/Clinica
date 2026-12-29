@@ -68,10 +68,12 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(p => p.Lancamento.Status == StatusLancamento.Realizado);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoAbertasAsync(DateOnly ate, CancellationToken ct = default)
-        => await ConsultaParcelasCartao().Where(p => p.RecebidoEm == null && p.Previsao <= ate).ToListAsync(ct);
+        // O paciente vai junto (21/12/2026): o depósito em Recebíveis abre nas vendas, e diz de quem é cada uma.
+        => await ConsultaParcelasCartao().Include(p => p.Lancamento).ThenInclude(l => l.Paciente)
+            .Where(p => p.RecebidoEm == null && p.Previsao <= ate).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoConfirmadasAsync(DateOnly de, DateOnly ate, CancellationToken ct = default)
-        => await ConsultaParcelasCartao()
+        => await ConsultaParcelasCartao().Include(p => p.Lancamento).ThenInclude(l => l.Paciente)
             .Where(p => (p.RecebidoEm >= de && p.RecebidoEm <= ate) || p.RecebidoEm < p.Lancamento.Data).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ParcelaRecebivelCartao>> ParcelasCartaoParaConciliacaoAsync(DateOnly de, DateOnly ate, CancellationToken ct = default)
@@ -137,7 +139,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(l => l.PacienteId == pacienteId && l.Tipo == TipoLancamento.Entrada
                      && l.CodigoFaturamentoId == null && l.FormaPagamento != FormaPagamento.Convenio
                      && l.Status != StatusLancamento.Cancelado)
-            .OrderBy(l => l.Status).ThenByDescending(l => l.Data).ThenByDescending(l => l.Id)
+            // D140: as parcelas da MESMA venda (mesma data) saem na ordem do vencimento — a 1/2 antes da 2/2.
+            .OrderBy(l => l.Status).ThenByDescending(l => l.Data).ThenBy(l => l.DataVencimento).ThenBy(l => l.Id)
             ;
 
     public async Task<IReadOnlyList<Agendamento>> AgendamentosQueSobrepoemAsync(
@@ -260,13 +263,21 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                         && c.Status != StatusCodigo.NaoConformidade)
             // Um paciente só (balcão, novo atendimento): filtrado no banco.
             .Where(c => pacienteId == null || c.Atendimento!.PacienteId == pacienteId)
-            .Select(c => new CodigoComFichaLeve(c, c.Atendimento, c.Atendimento!.Paciente == null ? null : new Paciente
-            {
-                Id = c.Atendimento.Paciente.Id, Nome = c.Atendimento.Paciente.Nome,
-                Telefone = c.Atendimento.Paciente.Telefone, Convenio = c.Atendimento.Paciente.Convenio,
-                ConvenioCodigo = c.Atendimento.Paciente.ConvenioCodigo, Carteirinha = c.Atendimento.Paciente.Carteirinha,
-                ValidadeCarteirinha = c.Atendimento.Paciente.ValidadeCarteirinha, Categoria = c.Atendimento.Paciente.Categoria
-            }));
+            .Select(ComFichaLeve);
+
+    /// <summary>
+    /// O código com o atendimento inteiro e a ficha só com o que os leitores usam (nome, convênio,
+    /// telefone, carteirinha, categoria): sem a miniatura da foto e sem as observações importadas.
+    /// Uma projeção só para as duas leituras da clínica inteira (em aberto e do período).
+    /// </summary>
+    private static readonly System.Linq.Expressions.Expression<Func<CodigoFaturamento, CodigoComFichaLeve>> ComFichaLeve =
+        c => new CodigoComFichaLeve(c, c.Atendimento, c.Atendimento!.Paciente == null ? null : new Paciente
+        {
+            Id = c.Atendimento.Paciente.Id, Nome = c.Atendimento.Paciente.Nome,
+            Telefone = c.Atendimento.Paciente.Telefone, Convenio = c.Atendimento.Paciente.Convenio,
+            ConvenioCodigo = c.Atendimento.Paciente.ConvenioCodigo, Carteirinha = c.Atendimento.Paciente.Carteirinha,
+            ValidadeCarteirinha = c.Atendimento.Paciente.ValidadeCarteirinha, Categoria = c.Atendimento.Paciente.Categoria
+        });
 
     internal sealed record CodigoComFichaLeve(CodigoFaturamento Codigo, Atendimento? Atendimento, Paciente? Paciente);
 
@@ -307,6 +318,23 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(c => c.Atendimento!.Data >= inicio && c.Atendimento!.Data <= fim
                         && c.Status != StatusCodigo.NaoAplicavel)
             .ToListAsync(ct);
+
+    /// <remarks>
+    /// Dez/2026 (Gerente v2, desempenho): a Previsão, os Demonstrativos, o Repasse do mês, a Margem e o
+    /// contador da barra perguntam os códigos do MÊS — às vezes duas ou três vezes na mesma carga (a
+    /// Margem lê o repasse de cada mês do período). A versão de relatório (<see cref="CodigosNoPeriodoAsync"/>)
+    /// traz a ficha inteira rastreada, com a miniatura da foto. Esta é sem rastreio, com a ficha leve, e a
+    /// mesma pergunta no mesmo escopo volta da memória (apagada em qualquer gravação). O filtro é o MESMO.
+    /// </remarks>
+    public async Task<IReadOnlyList<CodigoFaturamento>> CodigosNoPeriodoParaLeituraAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await Memorizar($"{nameof(CodigosNoPeriodoParaLeituraAsync)}:{inicio:O}:{fim:O}",
+            async () => (IReadOnlyList<CodigoFaturamento>)Montar(await ConsultaCodigosNoPeriodo(inicio, fim).ToListAsync(ct)));
+
+    internal IQueryable<CodigoComFichaLeve> ConsultaCodigosNoPeriodo(DateOnly inicio, DateOnly fim)
+        => _db.Codigos.AsNoTracking()
+            .Where(c => c.Atendimento!.Data >= inicio && c.Atendimento!.Data <= fim
+                        && c.Status != StatusCodigo.NaoAplicavel)
+            .Select(ComFichaLeve);
 
     public async Task<IReadOnlyList<CodigoFaturamento>> CodigosGlosadosAsync(bool somenteEmAberto, CancellationToken ct = default)
     {
@@ -565,8 +593,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                 a.Atendimento == null ? null : a.Atendimento.RealizadoEm,
                 a.Atendimento == null ? null : a.Atendimento.EstornadoEm,
                 _db.Evolucoes.Where(e => e.PacienteId == pacienteId && e.AgendamentoId == a.Id
-                    && e.CanceladaEm == null).OrderByDescending(e => e.Id).Select(e => (int?)e.Id).FirstOrDefault(),
-                a.Atendimento == null ? 0 : a.Atendimento.Codigos.Count));
+                    && e.CanceladaEm == null).OrderByDescending(e => e.Id).Select(e => (int?)e.Id).FirstOrDefault()));
 
     public async Task<IReadOnlyList<Agendamento>> AgendamentosDoPacienteNoDiaAsync(
         int pacienteId, DateOnly dia, CancellationToken ct = default)
@@ -1629,10 +1656,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
                 a.EspecialidadeConsulta, a.EspecialidadeConsultaCodigo,
                 a.Profissional == null ? null : (a.Profissional.NomeCurto ?? a.Profissional.Nome),
                 a.Status,
-                a.Atendimento == null ? null : a.Atendimento.Numero,
-                a.Atendimento == null
-                    ? new List<GuiaDoRelatorio>()
-                    : a.Atendimento.Codigos.Select(c => new GuiaDoRelatorio(c.Tipo, c.Ordem, c.Status, c.NumeroGuiaReal, c.DataBaixa)).ToList()));
+                a.Atendimento == null ? null : a.Atendimento.Numero));
     }
 
     public async Task<IReadOnlyList<LinhaBrutaRelatorioAtendimento>> RelatorioDeAtendimentosAsync(FiltroRelatorioAtendimentos filtro, CancellationToken ct = default)
@@ -3149,6 +3173,20 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         => _db.ConsumosPacote.AsNoTracking()
             .FirstOrDefaultAsync(c => c.AtendimentoId == atendimentoId && c.CanceladoEm == null, ct);
 
+    public async Task<IReadOnlyList<int>> AtendimentosComPacoteAsync(
+        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(atendimentoIds);
+        if (atendimentoIds.Count == 0) return [];
+        var ids = atendimentoIds.Distinct().ToList();
+        // A COLUNA `CanceladoEm`, e não a derivada `Cancelado` — o EF recusa a segunda.
+        return await _db.ConsumosPacote.AsNoTracking()
+            .Where(c => c.AtendimentoId != null && ids.Contains(c.AtendimentoId!.Value) && c.CanceladoEm == null)
+            .Select(c => c.AtendimentoId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+    }
+
     // ---- Repasse por profissional ----
 
     public async Task<IReadOnlyList<RegraRepasse>> RegrasRepasseAsync(
@@ -3171,169 +3209,27 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
         if (regra is not null) _db.RegrasRepasse.Remove(regra);
     }
 
-    public Task<bool> ExisteRepasseApuradoAsync(CancellationToken ct = default)
-        => _db.RepassesApurados.AnyAsync(ct);
-
     public async Task<IReadOnlyList<RepasseApurado>> RepassesApuradosAsync(
         int? profissionalId = null, CancellationToken ct = default)
         => await _db.RepassesApurados.AsNoTracking()
             .Include(r => r.Profissional)
+            // D94: o que cada apuração pagou, para o mesmo dinheiro não entrar em dois repasses.
+            .Include(r => r.Itens)
             .Where(r => profissionalId == null || r.ProfissionalId == profissionalId)
             .OrderByDescending(r => r.Inicio).ThenByDescending(r => r.Id)
             .ToListAsync(ct);
 
     public Task<RepasseApurado?> ObterRepasseApuradoAsync(int repasseId, CancellationToken ct = default)
-        => _db.RepassesApurados.FirstOrDefaultAsync(r => r.Id == repasseId, ct);
+        // Com os itens (D94): cancelar a apuração marca cada um, no mesmo SaveChanges.
+        => _db.RepassesApurados.Include(r => r.Itens).FirstOrDefaultAsync(r => r.Id == repasseId, ct);
 
     public async Task AdicionarRepasseApuradoAsync(RepasseApurado repasse, CancellationToken ct = default)
         => await _db.RepassesApurados.AddAsync(repasse, ct);
 
-    // ---- Repasse por guia recebida (nov/2026) ----
+    // ---- Fechamentos por guia recebida: só LEITURA (a tela saiu em 18/12/2026) ----
     //
-    // ⚠️ Só COLUNAS dentro das consultas (`CanceladoEm == null`, `EstornadoEm == null`), nunca
-    // as derivadas `Cancelado`/`Estornado`: o EF recusa em runtime. Todas estão em
-    // `TraducaoNoNpgsqlTests` e executadas nos testes do FechamentoRepasseService.
-
-    /// <summary>Entrada REALIZADA (nem prevista, nem cancelada) — a única que prova recebimento.</summary>
-    private IQueryable<LancamentoFinanceiro> EntradasRealizadas()
-        => _db.Lancamentos.AsNoTracking()
-            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado);
-
-    public async Task<IReadOnlyList<ReceitaParaRepasse>> ReceitasDeGuiaParaRepasseAsync(
-        DateOnly? desde, DateOnly ate, CancellationToken ct = default)
-        => await ConsultaReceitasDeGuiaParaRepasse(desde, ate).ToListAsync(ct);
-
-    public IQueryable<ReceitaParaRepasse> ConsultaReceitasDeGuiaParaRepasse(DateOnly? desde, DateOnly ate)
-        => EntradasRealizadas()
-            .Where(l => l.CodigoFaturamentoId != null
-                        && (l.DataPagamento ?? l.Data) <= ate
-                        && (desde == null || (l.DataPagamento ?? l.Data) >= desde)
-                        && l.CodigoFaturamento!.Atendimento!.EstornadoEm == null
-                        && !_db.ItensRepasse.Any(i => i.CanceladoEm == null
-                                                      && i.Natureza == NaturezaItemRepasse.Credito
-                                                      && i.Origem == OrigemItemRepasse.Convenio
-                                                      && i.CodigoFaturamentoId == l.CodigoFaturamentoId))
-            .OrderBy(l => l.Id)
-            .Select(l => new ReceitaParaRepasse(
-                l.Id,
-                l.CodigoFaturamento!.AtendimentoId,
-                l.CodigoFaturamentoId,
-                l.CodigoFaturamento.Atendimento!.PacienteId,
-                l.CodigoFaturamento.Atendimento.Paciente!.Nome,
-                l.CodigoFaturamento.Atendimento.Data,
-                l.DataPagamento ?? l.Data,
-                l.Valor,
-                l.DocumentoReferencia,
-                l.ConvenioCodigo,
-                l.CodigoFaturamento.Atendimento.Paciente.ConvenioCodigo,
-                l.CodigoFaturamento.Atendimento.Paciente.Convenio,
-                l.CodigoFaturamento.Tipo,
-                l.CodigoFaturamento.NumeroGuiaReal,
-                l.CodigoFaturamento.LoteTissId == null ? null : (int?)l.CodigoFaturamento.Lote!.Numero,
-                l.CodigoFaturamento.Atendimento.ModalidadeCodigo,
-                l.CodigoFaturamento.Atendimento.Modalidade));
-
-    public async Task<IReadOnlyList<ReceitaParaRepasse>> ReceitasParticularesParaRepasseAsync(
-        DateOnly? desde, DateOnly ate, CancellationToken ct = default)
-        => await ConsultaReceitasParticularesParaRepasse(desde, ate).ToListAsync(ct);
-
-    public IQueryable<ReceitaParaRepasse> ConsultaReceitasParticularesParaRepasse(DateOnly? desde, DateOnly ate)
-        => EntradasRealizadas()
-            .Where(l => l.AtendimentoId != null && l.CodigoFaturamentoId == null
-                        && (l.DataPagamento ?? l.Data) <= ate
-                        && (desde == null || (l.DataPagamento ?? l.Data) >= desde)
-                        && l.Atendimento!.EstornadoEm == null
-                        // Particular: a MESMA definição da aba Particulares da Conciliação —
-                        // todos os códigos NaoAplicavel (convênio tem ao menos um faturável).
-                        && l.Atendimento.Codigos.Any()
-                        && !l.Atendimento.Codigos.Any(c => c.Status != StatusCodigo.NaoAplicavel)
-                        && !_db.ItensRepasse.Any(i => i.CanceladoEm == null
-                                                      && i.Natureza == NaturezaItemRepasse.Credito
-                                                      && i.Origem == OrigemItemRepasse.Particular
-                                                      && i.AtendimentoId == l.AtendimentoId))
-            .OrderBy(l => l.Id)
-            .Select(l => new ReceitaParaRepasse(
-                l.Id,
-                l.AtendimentoId!.Value,
-                null,
-                l.Atendimento!.PacienteId,
-                l.Atendimento.Paciente!.Nome,
-                l.Atendimento.Data,
-                l.DataPagamento ?? l.Data,
-                l.Valor,
-                l.DocumentoReferencia,
-                l.ConvenioCodigo,
-                l.Atendimento.Paciente.ConvenioCodigo,
-                l.Atendimento.Paciente.Convenio,
-                null,
-                null,
-                null,
-                l.Atendimento.ModalidadeCodigo,
-                l.Atendimento.Modalidade));
-
-    public async Task<IReadOnlyList<ItemRepasse>> CreditosRepasseSemReceitaAsync(CancellationToken ct = default)
-        => await ConsultaCreditosRepasseSemReceita().ToListAsync(ct);
-
-    public IQueryable<ItemRepasse> ConsultaCreditosRepasseSemReceita()
-        => _db.ItensRepasse.AsNoTracking()
-            .Include(i => i.Fechamento)
-            .Where(i => i.CanceladoEm == null && i.Natureza == NaturezaItemRepasse.Credito
-                        && !_db.ItensRepasse.Any(e => e.CanceladoEm == null && e.ItemEstornadoId == i.Id))
-            .Where(i => _db.Atendimentos.Any(a => a.Id == i.AtendimentoId && a.EstornadoEm != null)
-                        || (i.Origem == OrigemItemRepasse.Convenio
-                            && !_db.Lancamentos.Any(l => l.CodigoFaturamentoId == i.CodigoFaturamentoId
-                                                         && l.Tipo == TipoLancamento.Entrada
-                                                         && l.Status == StatusLancamento.Realizado))
-                        || (i.Origem == OrigemItemRepasse.Particular
-                            && !_db.Lancamentos.Any(l => l.AtendimentoId == i.AtendimentoId
-                                                         && l.CodigoFaturamentoId == null
-                                                         && l.Tipo == TipoLancamento.Entrada
-                                                         && l.Status == StatusLancamento.Realizado)))
-            .OrderBy(i => i.Id);
-
-    public async Task<IReadOnlyList<HorarioDoAtendimento>> HorariosDosAtendimentosAsync(
-        IReadOnlyCollection<int> atendimentoIds, CancellationToken ct = default)
-    {
-        if (atendimentoIds.Count == 0) return [];
-        var ids = atendimentoIds.Distinct().ToList();
-        var diretos = await _db.Agendamentos.AsNoTracking()
-            .Where(g => g.AtendimentoId != null && ids.Contains(g.AtendimentoId.Value))
-            .Select(g => new HorarioDoAtendimento(g.Id, g.AtendimentoId!.Value, g.ProfissionalId, g.ModalidadeCodigo, false))
-            .ToListAsync(ct);
-        var substituidos = await _db.Agendamentos.AsNoTracking()
-            .Where(g => g.AtendimentoSubstitutoId != null && ids.Contains(g.AtendimentoSubstitutoId.Value))
-            .Select(g => new HorarioDoAtendimento(g.Id, g.AtendimentoSubstitutoId!.Value, g.ProfissionalId, g.ModalidadeCodigo, true))
-            .ToListAsync(ct);
-        return [.. diretos, .. substituidos];
-    }
-
-    public async Task<IReadOnlyList<GuiaBaixadaSemRecebimento>> GuiasBaixadasSemRecebimentoAsync(
-        DateOnly de, DateOnly ate, CancellationToken ct = default)
-        => await ConsultaGuiasBaixadasSemRecebimento(de, ate).ToListAsync(ct);
-
-    public IQueryable<GuiaBaixadaSemRecebimento> ConsultaGuiasBaixadasSemRecebimento(DateOnly de, DateOnly ate)
-        => _db.Codigos.AsNoTracking()
-            .Where(c => c.DataBaixa != null && c.DataBaixa >= de && c.DataBaixa <= ate
-                        && c.Status != StatusCodigo.NaoAplicavel
-                        && c.Atendimento!.EstornadoEm == null
-                        && !_db.Lancamentos.Any(l => l.CodigoFaturamentoId == c.Id
-                                                     && l.Tipo == TipoLancamento.Entrada
-                                                     && l.Status == StatusLancamento.Realizado))
-            .OrderBy(c => c.DataBaixa).ThenBy(c => c.Id)
-            .Select(c => new GuiaBaixadaSemRecebimento(
-                c.Id,
-                c.AtendimentoId,
-                c.Atendimento!.Paciente!.Nome,
-                c.Atendimento.Data,
-                c.DataBaixa,
-                c.Atendimento.Paciente.ConvenioCodigo,
-                c.Atendimento.Paciente.Convenio,
-                c.Tipo,
-                c.NumeroGuiaReal,
-                _db.Lancamentos.Any(l => l.CodigoFaturamentoId == c.Id
-                                         && l.Tipo == TipoLancamento.Entrada
-                                         && l.Status == StatusLancamento.Previsto),
-                c.Glosa));
+    // Os fechamentos gravados ficam (guarda e trilha); o Repasse do mês lê para nunca pagar duas vezes
+    // a mesma sessão, e a regra usada num item vivo não se exclui.
 
     public async Task<IReadOnlyList<RepasseFechamento>> FechamentosRepasseAsync(
         DateOnly? competencia = null, int? profissionalId = null, CancellationToken ct = default)
@@ -3346,122 +3242,35 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .AsSplitQuery()
             .ToListAsync(ct);
 
-    public Task<RepasseFechamento?> ObterFechamentoRepasseAsync(int fechamentoId, CancellationToken ct = default)
-        => _db.RepassesFechamentos
-            .Include(f => f.Itens)
-            .Include(f => f.Lancamento)
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(f => f.Id == fechamentoId, ct);
-
-    public async Task AdicionarFechamentoRepasseAsync(RepasseFechamento fechamento, CancellationToken ct = default)
-        => await _db.RepassesFechamentos.AddAsync(fechamento, ct);
-
     public Task<bool> RegraRepasseEmUsoAsync(int regraId, CancellationToken ct = default)
         => _db.ItensRepasse.AnyAsync(i => i.RegraRepasseId == regraId && i.CanceladoEm == null, ct);
 
-    public async Task<IReadOnlyList<LinhaRelatorioRepasse>> RelatorioRepasseAsync(
-        FiltroRelatorioRepasse filtro, CancellationToken ct = default)
-        => await ConsultaRelatorioRepasse(filtro).ToListAsync(ct);
-
-    /// <summary>
-    /// O relatório de repasse no BANCO. ⚠️ A situação lê a COLUNA <c>CanceladoEm</c> do
-    /// fechamento (o item copia a mesma data) e o status do lançamento — nunca as derivadas
-    /// <c>Cancelado</c>/<c>Pago</c>, que o EF recusa. O trecho do paciente vai como LIKE tolerante a
-    /// acento (<see cref="PadraoDoPaciente"/>); o serviço confere o trecho exato depois.
-    /// </summary>
-    public IQueryable<LinhaRelatorioRepasse> ConsultaRelatorioRepasse(FiltroRelatorioRepasse f)
-    {
-        var de = new DateOnly(f.CompetenciaDe.Year, f.CompetenciaDe.Month, 1);
-        var ate = new DateOnly(f.CompetenciaAte.Year, f.CompetenciaAte.Month, 1);
-        var q = _db.ItensRepasse.AsNoTracking()
-            .Where(i => i.Fechamento!.Competencia >= de && i.Fechamento.Competencia <= ate);
-
-        if (f.ProfissionalId is { } profissional)
-            q = q.Where(i => i.Fechamento!.ProfissionalId == profissional);
-        if (!string.IsNullOrWhiteSpace(f.ConvenioCodigo))
-        {
-            var codigo = f.ConvenioCodigo.Trim();
-            q = q.Where(i => i.ConvenioCodigo == codigo);
-        }
-
-        q = f.Situacao switch
-        {
-            SituacaoNoRelatorioRepasse.SoPagos => q.Where(i => i.Fechamento!.CanceladoEm == null
-                && i.Fechamento.Lancamento != null && i.Fechamento.Lancamento.Status == StatusLancamento.Realizado),
-            SituacaoNoRelatorioRepasse.SoAPagar => q.Where(i => i.Fechamento!.CanceladoEm == null
-                && (i.Fechamento.Lancamento == null || i.Fechamento.Lancamento.Status != StatusLancamento.Realizado)),
-            SituacaoNoRelatorioRepasse.IncluirCancelados => q,
-            _ => q.Where(i => i.Fechamento!.CanceladoEm == null)
-        };
-
-        var termo = Clinica.Application.Servicos.RelatorioRepasseService.TextoDeBusca(f.Paciente);
-        if (termo.Length > 0)
-        {
-            var padrao = PadraoDoPaciente(termo);
-            q = q.Where(i => EF.Functions.Like(i.PacienteNome.ToLower(), padrao, "\\"));
-        }
-
-        return q.Select(i => new LinhaRelatorioRepasse(
-            i.RepasseFechamentoId,
-            i.Fechamento!.ProfissionalId,
-            i.Fechamento.ProfissionalNome,
-            i.Fechamento.ProfissionalRegistro,
-            i.Fechamento.Competencia,
-            i.Fechamento.CanceladoEm != null ? "Cancelado"
-                : i.Fechamento.Lancamento != null && i.Fechamento.Lancamento.Status == StatusLancamento.Realizado
-                    ? "Pago" : "Conferido",
-            i.Fechamento.CanceladoEm != null,
-            i.Fechamento.ConferidoEm,
-            i.Fechamento.ConferidoPor,
-            i.Fechamento.CanceladoEm == null && i.Fechamento.Lancamento != null
-                && i.Fechamento.Lancamento.Status == StatusLancamento.Realizado
-                ? (DateOnly?)(i.Fechamento.Lancamento.DataPagamento ?? i.Fechamento.Lancamento.Data)
-                : null,
-            i.Origem,
-            i.Natureza,
-            i.PacienteNome,
-            i.DataAtendimento,
-            i.ConvenioCodigo,
-            i.ConvenioNome,
-            i.Descricao,
-            i.NumeroGuia,
-            i.ReferenciaPagamento,
-            i.DataRecebimento,
-            i.ValorRecebido,
-            i.RegraDescricao,
-            i.Valor));
-    }
-
-    /// <summary>
-    /// O padrão LIKE do trecho do paciente, que tolera acento nos DOIS bancos: cada letra que
-    /// pode vir acentuada no nome (vogais, ç, ñ) vira o curinga de UM caractere. O
-    /// <c>lower</c> do SQLite só baixa ASCII, mas as letras que ele não baixa são justamente as
-    /// que viraram curinga. O resultado é um SUPERCONJUNTO ("jose" casa "Jusa"); o serviço
-    /// confere o trecho exato, sem acento, sobre o recorte já pequeno. (A primeira versão
-    /// encadeava um <c>replace</c> por letra acentuada: o SQLite recusa com "parser stack overflow".)
-    /// </summary>
-    public static string PadraoDoPaciente(string termoSemAcento)
-    {
-        var sb = new System.Text.StringBuilder("%");
-        foreach (var ch in termoSemAcento)
-            sb.Append(ch switch
-            {
-                'a' or 'e' or 'i' or 'o' or 'u' or 'c' or 'n' => "_",
-                '%' or '_' or '\\' => "\\" + ch,
-                _ => ch.ToString()
-            });
-        return sb.Append('%').ToString();
-    }
-
+    /// <remarks>
+    /// Dez/2026 (Gerente v2, desempenho): é o alimentador do Repasse do mês, da Margem e dos atendimentos
+    /// por profissional — toda sessão realizada do período. Trazia a ficha INTEIRA de cada horário (com a
+    /// miniatura da foto e as observações importadas); os leitores usam só nome e convênio. Agora a ficha é
+    /// leve, e a mesma pergunta no mesmo escopo volta da memória (a Margem lê o período e o Repasse de cada
+    /// mês dele: a mesma consulta, duas vezes). Filtro e ordem são os mesmos.
+    /// </remarks>
     public async Task<IReadOnlyList<Agendamento>> AgendamentosComAtendimentoAsync(
         DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await Memorizar($"{nameof(AgendamentosComAtendimentoAsync)}:{inicio:O}:{fim:O}", async () =>
+        {
+            var linhas = await ConsultaAgendamentosComAtendimento(inicio, fim).ToListAsync(ct);
+            foreach (var l in linhas)
+            {
+                l.Agendamento.Paciente = l.Paciente;
+                l.Agendamento.Profissional = l.Profissional;
+            }
+            return (IReadOnlyList<Agendamento>)linhas.Select(l => l.Agendamento).ToList();
+        });
+
+    internal IQueryable<AgendamentoLeve> ConsultaAgendamentosComAtendimento(DateOnly inicio, DateOnly fim)
     {
         var de = inicio.ToDateTime(TimeOnly.MinValue);
         var ate = fim.ToDateTime(TimeOnly.MaxValue);
 
-        return await _db.Agendamentos.AsNoTracking()
-            .Include(a => a.Profissional)
-            .Include(a => a.Paciente)
+        return _db.Agendamentos.AsNoTracking()
             .Where(a => a.DataHora >= de && a.DataHora <= ate)
             // ⚠️ REALIZADO, não só "com atendimento" (parcela 70): com a guia nascendo na
             // MARCAÇÃO, o horário marcado — e até o cancelado, que mantém o AtendimentoId
@@ -3472,7 +3281,8 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(a => a.Status == StatusAgendamento.Realizado)
             .Where(a => a.AtendimentoId != null && a.ProfissionalId != null)
             .OrderBy(a => a.DataHora)
-            .ToListAsync(ct);
+            .Select(a => new AgendamentoLeve(a, a.Profissional, null,
+                new Paciente { Id = a.Paciente!.Id, Nome = a.Paciente.Nome, Convenio = a.Paciente.Convenio, ConvenioCodigo = a.Paciente.ConvenioCodigo }));
     }
 
     // ---- Conciliação da agenda (parcela 93) ----
@@ -3626,15 +3436,18 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     // ---- Rentabilidade por convenio (parcela 19) ----
 
+    // Dez/2026 (Gerente v2): a Mesa pede as guias do mês e a previsão do mês na mesma carga, e as duas
+    // perguntam o dinheiro dos MESMOS códigos — a segunda volta da memória (a chave é o conjunto de ids).
     public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosDeCodigosAsync(
         IReadOnlyCollection<int> codigoIds, CancellationToken ct = default)
     {
         if (codigoIds.Count == 0) return [];
-        return await _db.Lancamentos.AsNoTracking()
+        var chave = $"{nameof(LancamentosDeCodigosAsync)}:{string.Join(',', codigoIds.Distinct().Order())}";
+        return await Memorizar(chave, async () => (IReadOnlyList<LancamentoFinanceiro>)await _db.Lancamentos.AsNoTracking()
             .Where(l => l.CodigoFaturamentoId != null
                      && codigoIds.Contains(l.CodigoFaturamentoId.Value)
                      && l.Status != StatusLancamento.Cancelado)
-            .ToListAsync(ct);
+            .ToListAsync(ct));
     }
 
     // ---- Custo de transacao, visao da direcao (parcela 17) ----
@@ -3658,6 +3471,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<LancamentoFinanceiro>> RecebiveisEmAbertoAsync(
         DateOnly ate, CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
+            .Include(l => l.Paciente) // de quem é cada venda do depósito (Recebíveis, 21/12/2026)
             .Where(l => l.Status != StatusLancamento.Cancelado)
             .Where(l => !_db.ParcelasRecebiveisCartao.Any(p => p.LancamentoFinanceiroId == l.Id))
             .Where(l => l.PrevisaoRecebimento != null && l.PrevisaoRecebimento <= ate)
@@ -3668,6 +3482,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<IReadOnlyList<LancamentoFinanceiro>> RecebiveisConfirmadosAsync(
         DateOnly de, DateOnly ate, CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
+            .Include(l => l.Paciente) // de quem é cada venda do depósito (Recebíveis, 21/12/2026)
             .Where(l => l.Status != StatusLancamento.Cancelado)
             .Where(l => !_db.ParcelasRecebiveisCartao.Any(p => p.LancamentoFinanceiroId == l.Id))
             // B7: a confirmação datada ANTES da venda (digitação errada, gravada antes da trava de
@@ -3689,14 +3504,16 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     // ---- Tabela de preco por convenio (parcela 20) ----
 
+    // A tabela é lida por cada leitor da Gestão (guias do mês, avisos, previsão, repasse de cada mês da Margem):
+    // a mesma pergunta no mesmo escopo volta da memória, apagada em qualquer gravação.
     public async Task<IReadOnlyList<PrecoConvenio>> PrecosConvenioAsync(
         bool somenteAtivos = false, CancellationToken ct = default)
-        => await _db.PrecosConvenio.AsNoTracking()
+        => await Memorizar($"{nameof(PrecosConvenioAsync)}:{somenteAtivos}", async () => (IReadOnlyList<PrecoConvenio>)await _db.PrecosConvenio.AsNoTracking()
             .Where(p => !somenteAtivos || p.Ativo)
             .OrderBy(p => p.ConvenioCodigo)
             .ThenBy(p => p.Tipo)
             .ThenBy(p => p.Especialidade)
-            .ToListAsync(ct);
+            .ToListAsync(ct));
 
     public Task<PrecoConvenio?> ObterPrecoConvenioAsync(int precoId, CancellationToken ct = default)
         => _db.PrecosConvenio.FirstOrDefaultAsync(p => p.Id == precoId, ct);
@@ -4218,6 +4035,17 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
     public async Task<LancamentoFinanceiro?> ObterLancamentoAsync(int lancamentoId, CancellationToken ct = default)
         => await _db.Lancamentos.FirstOrDefaultAsync(l => l.Id == lancamentoId, ct);
 
+    public async Task<IReadOnlyList<LancamentoFinanceiro>> PagamentosDeConvenioPorCompetenciaAsync(
+        DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await _db.Lancamentos.AsNoTracking()
+            .Where(l => l.Tipo == TipoLancamento.Entrada && l.Status == StatusLancamento.Realizado
+                        && l.Data >= inicio && l.Data <= fim
+                        && l.ConvenioCodigo != null
+                        && l.CodigoFaturamentoId == null && l.AtendimentoId == null
+                        && l.AgendamentoId == null && l.PacotePacienteId == null)
+            .OrderBy(l => l.DataPagamento ?? l.Data).ThenBy(l => l.Id)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<LancamentoFinanceiro>> LancamentosNoPeriodoAsync(
         DateOnly inicio, DateOnly fim, int? limite = null, CancellationToken ct = default)
     {
@@ -4261,6 +4089,11 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(f => f.LancamentoFinanceiroId != null && ids.Contains(f.LancamentoFinanceiroId.Value))
             .Select(f => f.LancamentoFinanceiroId!.Value)
             .ToListAsync(ct);
+        // O repasse do mês pelo atendimento (dez/2026) lança a conta pela APURAÇÃO: ela também é saída de repasse.
+        achados.AddRange(await _db.RepassesApurados.AsNoTracking()
+            .Where(r => r.LancamentoFinanceiroId != null && ids.Contains(r.LancamentoFinanceiroId.Value))
+            .Select(r => r.LancamentoFinanceiroId!.Value)
+            .ToListAsync(ct));
         return achados.ToHashSet();
     }
 
@@ -4338,6 +4171,7 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
 
     public async Task<IReadOnlyList<LancamentoFinanceiro>> PrevistosSemVencimentoAsync(CancellationToken ct = default)
         => await _db.Lancamentos.AsNoTracking()
+            .Include(l => l.Categoria).Include(l => l.Paciente) // quem e o quê, nas Contas da Gestão (dez/2026)
             .Where(l => l.Status == StatusLancamento.Previsto && l.DataVencimento == null)
             .OrderBy(l => l.Data).ThenBy(l => l.Id)
             .ToListAsync(ct);
@@ -4379,6 +4213,36 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .Where(f => f.Data >= inicio && f.Data <= fim)
             .OrderByDescending(f => f.Data).ThenByDescending(f => f.Id)
             .ToListAsync(ct);
+
+    // ---- Fechar o mês e glosa do convênio pelo mês (dez/2026) ----
+
+    public Task<FechamentoDoMes?> FechamentoVigenteDoMesAsync(DateOnly mes, CancellationToken ct = default)
+        // Rastreado: a reabertura marca justamente este.
+        => _db.FechamentosDoMes
+            .Where(f => f.Mes == mes && f.ReabertoEm == null)
+            .OrderByDescending(f => f.Id)
+            .FirstOrDefaultAsync(ct);
+
+    public async Task AdicionarFechamentoDoMesAsync(FechamentoDoMes fechamento, CancellationToken ct = default)
+        => await _db.FechamentosDoMes.AddAsync(fechamento, ct);
+
+    public async Task<IReadOnlyList<FechamentoDoMes>> FechamentosDoMesAsync(CancellationToken ct = default)
+        => await _db.FechamentosDoMes.AsNoTracking()
+            .OrderByDescending(f => f.Mes).ThenByDescending(f => f.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<GlosaDoConvenioNoMes>> GlosasDoConvenioAsync(
+        DateOnly de, DateOnly ate, CancellationToken ct = default)
+        => await _db.GlosasDoConvenioNoMes.AsNoTracking()
+            .Where(g => g.DesfeitaEm == null && g.Mes >= de && g.Mes <= ate)
+            .OrderBy(g => g.Mes).ThenBy(g => g.Id)
+            .ToListAsync(ct);
+
+    public Task<GlosaDoConvenioNoMes?> ObterGlosaDoConvenioAsync(int glosaId, CancellationToken ct = default)
+        => _db.GlosasDoConvenioNoMes.FirstOrDefaultAsync(g => g.Id == glosaId, ct);
+
+    public async Task AdicionarGlosaDoConvenioAsync(GlosaDoConvenioNoMes glosa, CancellationToken ct = default)
+        => await _db.GlosasDoConvenioNoMes.AddAsync(glosa, ct);
 
     // ---- Contas a pagar e a receber (parcela 12) ----
 
@@ -4436,6 +4300,26 @@ public sealed class ClinicaRepositorio : IClinicaRepositorio
             .OrderBy(l => l.DataVencimento).ThenBy(l => l.Id)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyDictionary<TipoLancamento, int>> ContasVencidasPorTipoAsync(DateOnly hoje, CancellationToken ct = default)
+        => await ConsultaContasVencidasPorTipo(hoje).ToDictionaryAsync(x => x.Tipo, x => x.Quantas, ct);
+
+    internal sealed record ContagemPorTipo(TipoLancamento Tipo, int Quantas);
+
+    internal IQueryable<ContagemPorTipo> ConsultaContasVencidasPorTipo(DateOnly hoje)
+        => _db.Lancamentos.AsNoTracking()
+            .Where(l => l.Status == StatusLancamento.Previsto && l.DataVencimento != null && l.DataVencimento < hoje)
+            .GroupBy(l => l.Tipo)
+            .Select(g => new ContagemPorTipo(g.Key, g.Count()));
+
+    public async Task<IReadOnlyList<LancamentoFinanceiro>> SaidasPagasNoPeriodoAsync(DateOnly inicio, DateOnly fim, CancellationToken ct = default)
+        => await ConsultaSaidasPagasNoPeriodo(inicio, fim).ToListAsync(ct);
+
+    internal IQueryable<LancamentoFinanceiro> ConsultaSaidasPagasNoPeriodo(DateOnly inicio, DateOnly fim)
+        => _db.Lancamentos.AsNoTracking()
+            .Where(l => l.Tipo == TipoLancamento.Saida && l.Status == StatusLancamento.Realizado
+                        && (l.DataPagamento ?? l.Data) >= inicio && (l.DataPagamento ?? l.Data) <= fim)
+            .OrderByDescending(l => l.DataPagamento ?? l.Data).ThenByDescending(l => l.Id);
 
     public async Task<IReadOnlyList<string>> OrigensRecorrenciaExistentesAsync(
         IReadOnlyCollection<string> origens, CancellationToken ct = default)

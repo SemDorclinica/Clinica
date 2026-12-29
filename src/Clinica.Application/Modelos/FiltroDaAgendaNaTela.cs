@@ -1,4 +1,5 @@
 using System.Globalization;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Modelos;
 
@@ -100,8 +101,8 @@ public static class FiltroDaAgendaNaTela
         var resumo = itens.Count == 0
             ? string.Empty
             : f.TemFiltros
-                ? $"{visiveis} de {itens.Count} horário(s) com o filtro"
-                : $"{itens.Count} horário(s) no período";
+                ? $"{visiveis} de {Plural.Contar(itens.Count, "horário", "horários")} com o filtro"
+                : $"{Plural.Contar(itens.Count, "horário", "horários")} no período";
 
         return new RecorteAgendaDoPosto(modalidades, opcoes, visiveis, itens.Count, resumo,
             SemResultado: f.TemFiltros && itens.Count > 0 && visiveis == 0);

@@ -29,6 +29,24 @@ public class GlosasNaTelaTests
             Atendimento = new Atendimento { PacienteId = id, Paciente = new Paciente { Id = id, Nome = paciente } }
         };
 
+    [Fact]
+    public void D77_a_pergunta_diz_qual_guia_quando_o_paciente_tem_duas_glosas()
+    {
+        var a = Glosa(1, StatusGlosa.Glosada, 10, "TESTE 108 F1", guia: "1081217001", motivo: "1810");
+        var b = Glosa(2, StatusGlosa.Glosada, 10, "TESTE 108 F1", guia: "1081217002", motivo: "2001");
+        a.Atendimento!.Data = new DateOnly(2026, 12, 10);
+        b.Atendimento!.Data = new DateOnly(2026, 12, 11);
+
+        var qualA = GlosasNaTela.Linha(a, Hoje).QualGuia;
+        var qualB = GlosasNaTela.Linha(b, Hoje).QualGuia;
+
+        Assert.Equal("a guia nº 1081217001 de TESTE 108 F1 (atendimento de 10/12/2026, motivo 1810)", qualA);
+        Assert.NotEqual(qualA, qualB);
+        var semNumero = Glosa(3, StatusGlosa.Glosada, 10, "TESTE 108 F1", guia: null, motivo: "1810");
+        semNumero.Atendimento!.Data = new DateOnly(2026, 12, 10);
+        Assert.Equal("a guia sem número de TESTE 108 F1 (atendimento de 10/12/2026, motivo 1810)", GlosasNaTela.Linha(semNumero, Hoje).QualGuia);
+    }
+
     [Theory]
     [InlineData(-1, NivelUrgencia.Vermelho)]
     [InlineData(3, NivelUrgencia.Vermelho)]
@@ -113,9 +131,9 @@ public class GlosasNaTelaTests
 
         Assert.Single(mostradas);
         Assert.False(padrao.Ativo); // o "em aberto" é o recorte padrão, não acende o Limpar
-        Assert.Equal("1 glosa(s) em aberto de 2 no total", GlosasNaTela.Resumo(mostradas.Count, todas.Count, padrao));
-        Assert.Equal("2 glosa(s)", GlosasNaTela.Resumo(2, 2, padrao with { SomenteEmAberto = false }));
-        Assert.Equal("0 de 2 glosa(s) no filtro", GlosasNaTela.Resumo(0, 2, padrao with { Guia = "777" }));
+        Assert.Equal("1 glosa em aberto de 2 no total", GlosasNaTela.Resumo(mostradas.Count, todas.Count, padrao));
+        Assert.Equal("2 glosas", GlosasNaTela.Resumo(2, 2, padrao with { SomenteEmAberto = false }));
+        Assert.Equal("0 de 2 glosas no filtro", GlosasNaTela.Resumo(0, 2, padrao with { Guia = "777" }));
     }
 
     [Fact]
@@ -209,8 +227,8 @@ public class GlosasNaTelaTests
     [Fact]
     public void O_resumo_e_o_vazio_de_NC_dizem_que_esta_filtrado()
     {
-        Assert.Equal("12 não conformidade(s)", NaoConformidadesNaTela.Resumo(12, 12, ""));
-        Assert.Equal("3 de 12 não conformidade(s) no filtro", NaoConformidadesNaTela.Resumo(3, 12, "x"));
+        Assert.Equal("12 não conformidades", NaoConformidadesNaTela.Resumo(12, 12, ""));
+        Assert.Equal("3 de 12 não conformidades no filtro", NaoConformidadesNaTela.Resumo(3, 12, "x"));
         Assert.StartsWith("Nada justificado", NaoConformidadesNaTela.VazioDescricao(null));
         Assert.StartsWith("Nenhuma não conformidade bate", NaoConformidadesNaTela.VazioDescricao("x"));
         Assert.Equal("(sem justificativa registrada)", NaoConformidadesNaTela.Justificativa(Nc(1, "A", " ")));

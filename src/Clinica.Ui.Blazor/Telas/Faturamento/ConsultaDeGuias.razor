@@ -33,11 +33,15 @@
                 <input class="campo" placeholder="Ex.: portal fora do ar…" maxlength="80"
                        @bind:get="_observacao" @bind:set="@(v => TextoMudou(() => _observacao = v))" @bind:event="oninput" @onkeydown="Enter" />
             </Campo>
-            <Campo Rotulo="De (atendimento)" Classe="data">
-                <input type="date" class="campo" value="@Iso(_inicio)" @onchange="@(e => Mudou(() => _inicio = Data(e)))" />
+            <Campo Rotulo="De (atendimento)" Classe="data" Erro="@_erroInicio" Dica="@ConsultaDeGuiasNaTela.DicaDaData(_textoInicio, _inicio)">
+                <input type="text" inputmode="numeric" class="campo" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" aria-label="Atendimento a partir de (dia/mês/ano)"
+                       aria-invalid="@(_erroInicio is null ? "false" : "true")"
+                       @bind:get="_textoInicio" @bind:set="@(v => DataMudouAsync(v, inicio: true))" />
             </Campo>
-            <Campo Rotulo="Até" Classe="data">
-                <input type="date" class="campo" value="@Iso(_fim)" @onchange="@(e => Mudou(() => _fim = Data(e)))" />
+            <Campo Rotulo="Até" Classe="data" Erro="@_erroFim" Dica="@ConsultaDeGuiasNaTela.DicaDaData(_textoFim, _fim)">
+                <input type="text" inputmode="numeric" class="campo" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" aria-label="Atendimento até (dia/mês/ano)"
+                       aria-invalid="@(_erroFim is null ? "false" : "true")"
+                       @bind:get="_textoFim" @bind:set="@(v => DataMudouAsync(v, inicio: false))" />
             </Campo>
             <Campo Rotulo="Situação" Classe="estreito">
                 <select class="campo" value="@_status" @onchange="@(e => Mudou(() => _status = Enum.TryParse<FiltroStatusGuia>(e.Value?.ToString(), out var s) ? s : FiltroStatusGuia.Todos))">
@@ -110,7 +114,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var c in _linhas)
+                        @foreach (var c in LinhasDaPagina)
                         {
                             var (situacao, tom) = ConsultaDeGuiasNaTela.Situacao(c);
                             var glosa = ConsultaDeGuiasNaTela.Glosa(c.Glosa);
@@ -160,6 +164,14 @@
                     </tbody>
                 </table>
             </div>
+            @if (TotalDePaginas > 1)
+            {
+                <nav class="rodape-lista paginacao" aria-label="Páginas da lista de guias">
+                    <button type="button" class="botao mini" disabled="@(_pagina <= 1)" @onclick="() => _pagina--">Anterior</button>
+                    <span>Página @_pagina de @TotalDePaginas · guias @((_pagina - 1) * GuiasPorPagina + 1) a @Math.Min(_pagina * GuiasPorPagina, _linhas.Count) de @_linhas.Count</span>
+                    <button type="button" class="botao mini" disabled="@(_pagina >= TotalDePaginas)" @onclick="() => _pagina++">Próxima</button>
+                </nav>
+            }
             @if (_linhas.Count >= ConsultaDeGuiasNaTela.Limite)
             {
                 <div class="rodape-lista">Mostrando as @ConsultaDeGuiasNaTela.Limite guias mais recentes pelo atendimento. Estreite o filtro para achar uma guia antiga.</div>
@@ -184,6 +196,8 @@
     private string? _observacao;
     private DateOnly? _inicio;
     private DateOnly? _fim;
+    // D176: o que a pessoa escreveu nas datas fica na caixa (nada de reescrever); o erro sai abaixo do campo.
+    private string? _textoInicio, _textoFim, _erroInicio, _erroFim;
     private FiltroStatusGuia _status = FiltroStatusGuia.Todos;
     private Convenio? _convenio;
     private ModalidadeAtendimento? _modalidade;
@@ -192,6 +206,12 @@
     /// <summary>O filtro com que a lista à vista foi buscada — é dele que o resumo fala.</summary>
     private FiltroConsultaGuias _aplicado = new();
     private List<CodigoFaturamento> _linhas = [];
+
+    /// <summary>Guias por página: a lista de até 500 não vira uma página de milhares de linhas.</summary>
+    private const int GuiasPorPagina = 50;
+    private int _pagina = 1;
+    private int TotalDePaginas => Math.Max(1, (_linhas.Count + GuiasPorPagina - 1) / GuiasPorPagina);
+    private IEnumerable<CodigoFaturamento> LinhasDaPagina => _linhas.Skip((_pagina - 1) * GuiasPorPagina).Take(GuiasPorPagina);
     private string? _resumo;
     private bool _carregou;
     private bool Carregando;
@@ -270,6 +290,8 @@
             if (g != _geracao || Descartada) return;
 
             _linhas = lista.ToList();
+            if (!silenciosa) _pagina = 1;
+            else _pagina = Math.Min(_pagina, TotalDePaginas);
             _aplicado = filtro;
             _resumo = ConsultaDeGuiasNaTela.Resumo(filtro, lista.Count);
             _naoVerificado = false;
@@ -314,6 +336,7 @@
     {
         _paciente = _numero = _observacao = null;
         _inicio = _fim = null;
+        _textoInicio = _textoFim = _erroInicio = _erroFim = null;
         _status = FiltroStatusGuia.Todos;
         _convenio = null;
         _modalidade = null;
@@ -352,10 +375,21 @@
         finally { _gerandoCapa = false; }
     }
 
-    private static string Iso(DateOnly? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+    // As datas do filtro são texto dia/mês/ano com a cultura pt-BR fixa: o <input type="date"> mostra o formato
+    // do NAVEGADOR (mm/dd/yyyy num Chrome em inglês) e a clínica lê dia primeiro. QA #63 (18/12/2026).
+    // A leitura mora em ConsultaDeGuiasNaTela.LerDataDoFiltro (D176).
 
-    private static DateOnly? Data(ChangeEventArgs e)
-        => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+    /// <summary>
+    /// D176: a data entendida (também "17/12" e "1712", no ano de hoje) filtra; em branco tira o filtro; o que não é
+    /// data fica na caixa com o aviso abaixo dela, e a lista não muda (antes o filtro sumia calado).
+    /// </summary>
+    private Task DataMudouAsync(string? texto, bool inicio)
+    {
+        var (data, erro) = ConsultaDeGuiasNaTela.LerDataDoFiltro(texto, DateOnly.FromDateTime(DateTime.Today));
+        if (inicio) { _textoInicio = texto; _erroInicio = erro; } else { _textoFim = texto; _erroFim = erro; }
+        if (erro is not null) return Task.CompletedTask;
+        return Mudou(() => { if (inicio) _inicio = data; else _fim = data; });
+    }
 
     public override void Dispose()
     {

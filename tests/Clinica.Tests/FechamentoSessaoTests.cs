@@ -1,3 +1,4 @@
+using Clinica.Application.Formatacao;
 using Clinica.Application.Servicos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
@@ -276,6 +277,37 @@ public class FechamentoSessaoTests : IDisposable
 
         var resultado = await _fechamento.ConcluirAsync(new DecisaoFechamento(agendamentoId));
         resultado.Consumo!.PacotePacienteId.Should().Be(perto.Id);
+    }
+
+    /// <summary>
+    /// D135: dois pacotes ativos e a sessão do dia já debitada à mão (tela de Pacotes) do que vence DEPOIS. A
+    /// janela apontava o que vence primeiro e o concluir ligava o débito manual do outro: a tela prometia um
+    /// pacote e o serviço usava outro. Agora a janela diz que já foi debitada, e de qual pacote.
+    /// </summary>
+    [Fact]
+    public async Task D135_com_baixa_manual_no_dia_a_janela_e_o_debito_apontam_o_mesmo_pacote()
+    {
+        var pacienteId = await CriarPacienteAsync();
+        var longe = await VenderPacoteAsync(pacienteId, validoAte: Dia.AddDays(90));
+        var perto = await VenderPacoteAsync(pacienteId, validoAte: Dia.AddDays(5));
+        var agendamentoId = await AgendarAsync(pacienteId);
+        await _pacotes.ConsumirAsync(longe.Id, Dia, observacao: "Baixa pela tela de Pacotes");
+
+        var proposta = await _fechamento.PrepararAsync(agendamentoId);
+
+        proposta.PacoteADebitar!.PacoteId.Should().Be(longe.Id);
+        proposta.PacoteJaDebitadoAMao.Should().BeTrue();
+        FechamentoSessaoNaTela.JaDebitadoAMao(proposta).Should().Contain("já foi debitada").And.Contain(longe.Nome);
+
+        var resultado = await _fechamento.ConcluirAsync(new DecisaoFechamento(agendamentoId));
+        resultado.Consumo!.PacotePacienteId.Should().Be(longe.Id);
+        var saldos = await _pacotes.DoPacienteAsync(pacienteId, Dia);
+        saldos.Single(s => s.PacoteId == longe.Id).SaldoSessoes.Should().Be(9, "o débito manual foi só ligado ao atendimento");
+        saldos.Single(s => s.PacoteId == perto.Id).SaldoSessoes.Should().Be(10);
+
+        // Sem baixa manual, continua propondo o que vence primeiro, sem a frase.
+        var outroDia = await AgendarAsync(await CriarPacienteAsync("João"));
+        (await _fechamento.PrepararAsync(outroDia)).PacoteJaDebitadoAMao.Should().BeFalse();
     }
 
     [Fact]

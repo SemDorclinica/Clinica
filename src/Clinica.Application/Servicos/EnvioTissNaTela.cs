@@ -2,6 +2,7 @@ using Clinica.Application.Modelos;
 using Clinica.Domain;
 using Clinica.Domain.Entities;
 using Clinica.Domain.Regras;
+using Clinica.Application.Formatacao;
 
 namespace Clinica.Application.Servicos;
 
@@ -239,9 +240,9 @@ public static class EnvioTissNaTela
                 $"{(envio.Erro ?? envio.Resultado ?? "A operadora não informou o motivo.").TrimEnd()} Nada ficou na operadora: corrija e envie de novo."),
             EstadoTransacaoTiss.Falhou => new("Não enviado", "perigo", false, envio.Erro ?? envio.Resultado ?? "O envio não se completou."),
             _ when glosadas > 0 => new("Recebido com glosa", "aviso", false,
-                $"Protocolo {protocolo ?? "não informado"}. {glosadas} guia(s) com glosa: veja o motivo na linha."),
+                $"Protocolo {protocolo ?? "não informado"}. {Plural.Contar(glosadas, "guia", "guias")} com glosa: veja o motivo na linha."),
             _ when semResposta > 0 => new("Protocolado", "aviso", false,
-                $"Protocolo {protocolo ?? "não informado"}. {semResposta} guia(s) ainda sem resposta: consulte a situação na operadora."),
+                $"Protocolo {protocolo ?? "não informado"}. {Plural.Contar(semResposta, "guia", "guias")} ainda sem resposta: consulte a situação na operadora."),
             _ => new("Recebido", "sucesso", false, $"Protocolo {protocolo ?? "não informado"}.")
         };
     }
@@ -266,7 +267,7 @@ public static class EnvioTissNaTela
     /// que desfazer depois não é um clique.
     /// </summary>
     public static string PerguntaDoEnvio(int guias, string convenioNome)
-        => $"Enviar {guias} guia(s) à {convenioNome} pelo web service"
+        => $"Enviar {Plural.Contar(guias, "guia", "guias")} à {convenioNome} pelo web service"
            + (FilaTiss.Lotes(guias) > 1 ? $", em {FilaTiss.Lotes(guias)} lotes de até {TransacaoTissLimites.GuiasPorLote}" : string.Empty)
            + "?\n\n"
            + "É a COBRANÇA de verdade: a operadora recebe essas guias como apresentadas pela clínica. "
